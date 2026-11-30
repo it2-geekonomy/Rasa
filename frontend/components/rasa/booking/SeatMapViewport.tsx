@@ -213,7 +213,7 @@ export function SeatMapViewport({ children, variant = "default" }: Props) {
       <div
         ref={containerRef}
         data-rasa-seat-viewport
-        className={`box-border w-full min-w-0 min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain bg-[#faf8fa] scroll-ps-3 scroll-pe-2 [scrollbar-color:var(--color-plum)_var(--color-tint2)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:block [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-plum [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tint2/90 lg:max-h-[min(58vh,560px)] lg:min-h-[280px] ${viewportTailwind}`}
+        className={`box-border w-full min-w-0 min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-x-contain bg-[#faf8fa] scroll-ps-3 scroll-pe-2 [scrollbar-color:var(--color-plum)_var(--color-tint2)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:block [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-plum [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tint2/90 lg:max-h-[min(58vh,560px)] lg:min-h-[280px] ${viewportTailwind}`}
       >
         <div
           ref={innerRef}

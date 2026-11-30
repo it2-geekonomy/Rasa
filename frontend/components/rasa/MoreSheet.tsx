@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -22,12 +23,24 @@ type Props = { open: boolean; onClose: () => void };
 export function MoreSheet({ open, onClose }: Props) {
   const pathname = usePathname();
 
+  useEffect(() => {
+    if (!open) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open ? (
         <motion.div
           key="more-sheet"
-          className="fixed inset-0 z-50 flex items-end bg-[rgba(36,20,38,.55)] md:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-[rgba(36,20,38,.55)] lg:hidden"
           role="dialog"
           aria-label="More pages"
           initial="hidden"
@@ -39,7 +52,7 @@ export function MoreSheet({ open, onClose }: Props) {
           }}
         >
           <motion.div
-            className="w-full rounded-t-[20px] bg-white px-[18px] pb-[calc(96px+env(safe-area-inset-bottom))] pt-[18px]"
+            className="max-h-[85dvh] w-full overflow-y-auto overscroll-contain rounded-t-[20px] bg-white px-[18px] pb-[calc(96px+env(safe-area-inset-bottom))] pt-[18px]"
             initial="hidden"
             animate="visible"
             exit="exit"

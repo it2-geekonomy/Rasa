@@ -137,7 +137,7 @@ export function BookingExperience() {
 
           <AuditoriumSeatMap selected={draft} onToggle={toggleSeat} lockedIds={lockedIds} />
 
-          <div className="sticky bottom-[calc(84px+0.75rem)] z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-plum/15 bg-white/95 p-4 shadow-lg backdrop-blur-md md:bottom-4">
+          <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-plum/15 bg-white/95 p-4 shadow-lg backdrop-blur-md lg:bottom-4">
             <DraftFooterSummary draft={draft.size} total={draftTotal} />
             <SeatStepActions onBack={goToEventList} onContinue={saveSeatsAndContinue} disabled={!draft.size} />
           </div>

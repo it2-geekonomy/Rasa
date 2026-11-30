@@ -53,21 +53,21 @@ export function PageHero({ title, lead, children, tight }: Props) {
   }, [reduced, title]);
 
   return (
-    <div ref={rootRef} className={`${ph1}${tight ? " max-lg:py-4 max-lg:[&_h1]:text-[1.35rem]" : ""}`}>
+    <div ref={rootRef} className={`${ph1}${tight ? " max-lg:py-5" : ""}`}>
       <div className={ph1In}>
-        <div data-ph-logo className={`mb-3.5 w-fit${tight ? " max-lg:hidden" : ""}`}>
+        <div data-ph-logo className="mb-3.5 w-fit max-lg:mb-2.5">
           <RasaImage
             img="logo-white"
             alt="RASA, Roots to Rhythm"
             width={900}
             height={450}
-            className="!h-11 !w-auto"
+            className={tight ? "!h-9 !w-auto lg:!h-11" : "!h-11 !w-auto"}
           />
         </div>
         <h1 data-ph-anim className="font-display font-semibold">
           {title}
         </h1>
-        {lead ? <p data-ph-anim className={tight ? "max-lg:hidden" : undefined}>{lead}</p> : null}
+        {lead ? <p data-ph-anim>{lead}</p> : null}
         {children ? <div data-ph-anim>{children}</div> : null}
       </div>
     </div>
