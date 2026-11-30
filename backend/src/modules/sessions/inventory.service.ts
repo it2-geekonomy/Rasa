@@ -575,7 +575,7 @@ export class InventoryService {
   }
 
   private ttlMs() {
-    const minutes = this.config.get<number>('holds.ttlMinutes') ?? 5;
+    const minutes = this.config.get<number>('holds.ttlMinutes') ?? 10;
     return minutes * 60 * 1000;
   }
 
