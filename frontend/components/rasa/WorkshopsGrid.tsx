@@ -14,6 +14,7 @@ import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
+import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 
 type PosterPreview = {
   src: string;
@@ -79,6 +80,7 @@ export function WorkshopsGrid() {
   const [comboSession, setComboSession] = useState<{ sessionId: string; price: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [bookingItem, setBookingItem] = useState<WorkshopCardItem | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -107,21 +109,14 @@ export function WorkshopsGrid() {
           const banners = parseBannerImages(row.bannerImage);
 
           const priceLabel =
-            staticMatch?.price ??
-            (price > 0 ? `${formatInr(price)} per person` : "Free");
+            price > 0 ? `${formatInr(price)} per person` : "Free";
 
           const capacityLabel =
             session.capacity != null
               ? `Limited to ${session.capacity} participants`
-              : staticMatch?.seats ?? null;
+              : null;
 
-          const artists =
-            row.artists.length > 0
-              ? row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name }))
-              : (staticMatch?.a ?? [])
-                  .map((id) => ARTISTS.find((a) => a.id === id))
-                  .filter((a): a is NonNullable<typeof a> => Boolean(a))
-                  .map((a) => ({ slug: a.id, name: a.n }));
+          const artists = row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name }));
 
           items.push({
             id: catalogId ?? row.slug,
@@ -131,10 +126,9 @@ export function WorkshopsGrid() {
             startMinutes: start.minutes,
             endMinutes: end,
             title: row.title,
-            subtitle: staticMatch?.w ?? row.shortDescription ?? "",
-            venue: session.venue?.name ?? staticMatch?.v ?? "",
-            description:
-              row.description ?? (staticMatch?.x ? staticMatch.x.replace(/<[^>]+>/g, "") : ""),
+            subtitle: row.shortDescription ?? "",
+            venue: session.venue?.name ?? "",
+            description: row.description ?? "",
             price,
             priceLabel,
             capacityLabel,
@@ -257,15 +251,13 @@ export function WorkshopsGrid() {
                   </p>
                 ) : null}
                 <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  {e.price > 0 ? (
-                    <button
-                      type="button"
-                      className="min-h-11 rounded-full border-2 border-burg bg-burg px-4 py-2 font-bold text-white"
-                      onClick={() => setBookingItem(e)}
-                    >
-                      Book workshop
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full border-2 border-burg bg-burg px-4 py-2 font-bold text-white"
+                    onClick={() => setBookingItem(e)}
+                  >
+                    {e.price === 0 ? "Get free tickets" : "Book workshop"}
+                  </button>
                   <Link
                     href={`/events/${e.day}?focus=${e.id}`}
                     className="inline-flex min-h-11 items-center rounded-full border-2 border-plum bg-white px-4 py-2 font-bold text-plum no-underline"
@@ -336,7 +328,9 @@ export function WorkshopsGrid() {
             : null
         }
         onClose={() => setBookingItem(null)}
+        onOpenCart={() => setCartOpen(true)}
       />
+      <CartCheckoutModal open={cartOpen} onClose={() => setCartOpen(false)} />
     </>
   );
 }

@@ -60,16 +60,20 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   async function handleCheckout(event: FormEvent) {
     event.preventDefault();
     const items = lines
-      .map((line) => ({
-        eventSessionId: line.sessionId ?? "",
-        eventSeatIds: line.seats.map((s) => s.eventSeatId ?? "").filter(Boolean),
-        holdToken: line.holdToken,
-        holdExpiresAt: line.holdExpiresAt,
-      }))
-      .filter((i) => i.eventSessionId && i.eventSeatIds.length > 0);
+      .map((line) => {
+        const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+        return {
+          eventSessionId: line.sessionId ?? "",
+          eventSeatIds: isCapacity ? [] : line.seats.map((s) => s.eventSeatId ?? "").filter(Boolean),
+          holdToken: line.holdToken,
+          holdExpiresAt: line.holdExpiresAt,
+          quantity: isCapacity ? line.quantity ?? 1 : undefined,
+        };
+      })
+      .filter((i) => i.eventSessionId && ((i.eventSeatIds && i.eventSeatIds.length > 0) || (i.quantity && i.quantity > 0)));
 
     if (!items.length) {
-      setError("Please select seats for at least one show.");
+      setError("Please select at least one show or workshop.");
       return;
     }
 
@@ -201,32 +205,48 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                   <div className="space-y-4">
                     {lines.map((line) => {
                       const ev = byEventId(line.eventId);
-                      if (!ev) return null;
-                      const d = dayOf(ev.d);
-                      const subtotal = line.seats.reduce((s, x) => s + x.price, 0);
+                      const title = line.title ?? ev?.t ?? "Event";
+                      const d = ev ? dayOf(ev.d) : null;
+                      const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+                      const subtotal = isCapacity
+                        ? (line.quantity ?? 1) * (line.unitPrice ?? 0)
+                        : line.seats.reduce((s, x) => s + x.price, 0);
                       return (
                         <article key={line.eventId} className="rounded-rasa border border-line bg-tint/40 p-4">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="font-lab text-xs font-semibold uppercase tracking-wider text-burg">
-                                {d.long} · {fmtMinutes(ev.s)}
-                              </p>
-                              <h3 className="font-display text-lg font-semibold text-plum">{ev.t}</h3>
+                              {d && ev ? (
+                                <p className="font-lab text-xs font-semibold uppercase tracking-wider text-burg">
+                                  {d.long} · {fmtMinutes(ev.s)}
+                                </p>
+                              ) : null}
+                              <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
                             </div>
                             <span className="font-display text-lg font-bold tabular-nums text-burg">
-                              {formatInr(subtotal)}
+                              {subtotal === 0 ? "Free" : formatInr(subtotal)}
                             </span>
                           </div>
-                          <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white px-3 text-sm">
-                            {line.seats.map((s) => (
-                              <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-                                <span className="font-medium text-plum">{seatLabel(s.id)}</span>
-                                <span className="tabular-nums text-muted">{formatInr(s.price)}</span>
-                              </li>
-                            ))}
-                          </ul>
+                          {isCapacity ? (
+                            <div className="mt-3 rounded-lg border border-line bg-white px-3 py-2 text-sm flex justify-between items-center">
+                              <span className="font-medium text-plum">
+                                {line.quantity ?? 1} {line.quantity === 1 ? "Ticket" : "Tickets"}
+                              </span>
+                              <span className="tabular-nums text-muted">
+                                {line.unitPrice ? `${formatInr(line.unitPrice)} each` : "Free"}
+                              </span>
+                            </div>
+                          ) : (
+                            <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white px-3 text-sm">
+                              {line.seats.map((s) => (
+                                <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
+                                  <span className="font-medium text-plum">{seatLabel(s.id)}</span>
+                                  <span className="tabular-nums text-muted">{formatInr(s.price)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                           <div className="mt-3 flex flex-wrap gap-3">
-                            {onEditShow ? (
+                            {onEditShow && !isCapacity ? (
                               <button
                                 type="button"
                                 className="text-xs font-bold text-plum hover:underline"
@@ -243,7 +263,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               className="text-xs font-bold text-burg hover:underline"
                               onClick={() => removeLine(line.eventId)}
                             >
-                              Remove show
+                              Remove item
                             </button>
                           </div>
                         </article>

@@ -356,14 +356,13 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Saturday 9 January, 7:45 PM to 10:00 PM in the Auditorium.',
     description:
-      'Fusion Express, 7:45 PM onwards: Bickram Ghosh, Ghatam Giridhar Udupa, Sumanth Manjunath, Venkatraman S, Banjo Rancho, Ned McGowan and Quinten Rutgers. Mysore Manjunath joins for the last 30 minutes.',
+      'Fusion Express, 7:45 PM onwards: Bickram Ghosh, Ghatam Giridhar Udupa, Sumanth Manjunath, Venkatraman S, Banjo Rancho and Quinten Rutgers. Mysore Manjunath joins for the last 30 minutes.',
     artistSlugs: [
       'bickram',
       'sumanth',
       'venkat',
       'ghatam',
       'banjo',
-      'ned',
       'quinten',
       'mysoremanjunath',
     ],

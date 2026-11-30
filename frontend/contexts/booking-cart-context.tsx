@@ -41,6 +41,11 @@ export type BookingLine = {
   holdToken?: string;
   holdExpiresAt?: string;
   seats: BookedSeat[];
+  // For capacity-based workshops & open sessions:
+  lineType?: "seats" | "capacity" | "free";
+  quantity?: number;
+  unitPrice?: number;
+  title?: string;
 };
 
 type SessionSeatInput = {
@@ -60,6 +65,13 @@ type BookingCartContextValue = {
     seats: SessionSeatInput[],
     hold?: { holdToken: string; expiresAt: string },
     releaseOld?: boolean,
+  ) => void;
+  setCapacitySession: (
+    eventId: string,
+    sessionId: string,
+    quantity: number,
+    unitPrice: number,
+    title?: string,
   ) => void;
   removeLine: (eventId: string) => void;
   clearCart: (releaseHolds?: boolean) => void;
@@ -153,7 +165,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       const seats = idsToSeats(seatIds);
       setLines((prev) => {
         const rest = prev.filter((l) => l.eventId !== eventId);
-        const next = seats.length ? [...rest, { eventId, seats }] : rest;
+        const next = seats.length
+          ? [...rest, { eventId, seats, lineType: "seats" as const }]
+          : rest;
         persist(next);
         return next;
       });
@@ -198,9 +212,43 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
                 holdToken: hold?.holdToken,
                 holdExpiresAt: hold?.expiresAt,
                 seats: mapped,
+                lineType: "seats" as const,
               },
             ]
           : rest;
+        persist(next);
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const setCapacitySession = useCallback(
+    (
+      eventId: string,
+      sessionId: string,
+      quantity: number,
+      unitPrice: number,
+      title?: string,
+    ) => {
+      setLines((prev) => {
+        const rest = prev.filter((l) => l.eventId !== eventId);
+        if (quantity <= 0) {
+          persist(rest);
+          return rest;
+        }
+        const next = [
+          ...rest,
+          {
+            eventId,
+            sessionId,
+            seats: [],
+            quantity,
+            unitPrice,
+            lineType: unitPrice > 0 ? ("capacity" as const) : ("free" as const),
+            title,
+          },
+        ];
         persist(next);
         return next;
       });
@@ -250,9 +298,16 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
           earliestExpiryMs = ms;
         }
       }
-      for (const s of line.seats) {
-        cartTotal += s.price;
-        seatCount += 1;
+      if (line.lineType === "capacity" || line.lineType === "free") {
+        const qty = line.quantity ?? 1;
+        const up = line.unitPrice ?? 0;
+        cartTotal += qty * up;
+        seatCount += qty;
+      } else {
+        for (const s of line.seats) {
+          cartTotal += s.price;
+          seatCount += 1;
+        }
       }
     }
     return { cartTotal, seatCount, earliestExpiryMs };
@@ -263,6 +318,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       lines,
       setEventSeats,
       setSessionSeats,
+      setCapacitySession,
       removeLine,
       clearCart,
       lineForEvent,
@@ -270,7 +326,18 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       seatCount,
       earliestExpiryMs,
     }),
-    [lines, setEventSeats, setSessionSeats, removeLine, clearCart, lineForEvent, cartTotal, seatCount, earliestExpiryMs],
+    [
+      lines,
+      setEventSeats,
+      setSessionSeats,
+      setCapacitySession,
+      removeLine,
+      clearCart,
+      lineForEvent,
+      cartTotal,
+      seatCount,
+      earliestExpiryMs,
+    ],
   );
 
   return <BookingCartContext.Provider value={value}>{children}</BookingCartContext.Provider>;

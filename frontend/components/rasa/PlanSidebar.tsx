@@ -64,28 +64,35 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
         {lines.length ? (
           <>
             <p className="mt-1 text-[0.88rem] text-muted">
-              {seatCount} seat{seatCount === 1 ? "" : "s"} reserved across {lines.length} show
-              {lines.length === 1 ? "" : "s"}. Complete payment before the hold expires.
+              {seatCount} ticket{seatCount === 1 ? "" : "s"} selected across {lines.length} item
+              {lines.length === 1 ? "" : "s"}.
             </p>
             <ul className="my-3 grid list-none gap-2">
               {lines.map((line) => {
                 const ev = EV.find((e) => e.id === line.eventId);
-                if (!ev) return null;
-                const sub = line.seats.reduce((s, x) => s + x.price, 0);
+                const title = line.title ?? ev?.t ?? "Event";
+                const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+                const sub = isCapacity
+                  ? (line.quantity ?? 1) * (line.unitPrice ?? 0)
+                  : line.seats.reduce((s, x) => s + x.price, 0);
                 return (
                   <li key={line.eventId} className="rounded-xl border border-line bg-white p-3 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-lab text-[0.7rem] font-bold uppercase tracking-wider text-burg">
-                          {DAYS.find((d) => d.id === ev.d)?.short} · {fmtMinutes(ev.s)}
-                        </p>
-                        <p className="font-semibold leading-snug text-plum">{ev.t}</p>
+                        {ev ? (
+                          <p className="font-lab text-[0.7rem] font-bold uppercase tracking-wider text-burg">
+                            {DAYS.find((d) => d.id === ev.d)?.short} · {fmtMinutes(ev.s)}
+                          </p>
+                        ) : null}
+                        <p className="font-semibold leading-snug text-plum">{title}</p>
                         <p className="mt-1 text-xs text-muted">
-                          Seats: {line.seats.map((s) => `${s.row}-${s.col}`).join(", ")}
+                          {isCapacity
+                            ? `${line.quantity ?? 1} ticket${(line.quantity ?? 1) === 1 ? "" : "s"}`
+                            : `Seats: ${line.seats.map((s) => `${s.row}-${s.col}`).join(", ")}`}
                         </p>
                       </div>
                       <span className="shrink-0 font-display text-base font-bold tabular-nums text-burg">
-                        {formatInr(sub)}
+                        {sub === 0 ? "Free" : formatInr(sub)}
                       </span>
                     </div>
                     <div className="mt-2 flex gap-3 border-t border-line/70 pt-2 text-xs">
@@ -95,7 +102,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                           className="font-bold text-plum hover:underline"
                           onClick={() => onEditShow(line.eventId)}
                         >
-                          Edit seats
+                          {isCapacity ? "Edit tickets" : "Edit seats"}
                         </button>
                       ) : null}
                       <button
@@ -103,7 +110,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                         className="font-bold text-burg hover:underline"
                         onClick={() => {
                           removeLine(line.eventId);
-                          toast(`Released seats for ${ev.t}`);
+                          toast(`Removed ${title}`);
                         }}
                       >
                         Remove
@@ -120,7 +127,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                   className="min-h-11 flex-1 rounded-full bg-burg px-4 py-2 text-sm font-bold text-white shadow hover:bg-burg-d"
                   onClick={onOpenCart}
                 >
-                  Pay {formatInr(cartTotal)}
+                  {cartTotal === 0 ? "Get Tickets (Free)" : `Pay ${formatInr(cartTotal)}`}
                 </button>
               ) : null}
               <button
@@ -128,7 +135,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 className="min-h-11 rounded-full border-2 border-plum bg-white px-4 py-2 text-sm font-bold text-plum"
                 onClick={() => {
                   clearCart(true);
-                  toast("Released all held seats");
+                  toast("Cleared cart");
                 }}
               >
                 Clear
@@ -137,7 +144,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
           </>
         ) : (
           <p className="mt-1 text-[0.88rem] text-muted">
-            No seats in cart yet. Tap &ldquo;Get tickets&rdquo; on any auditorium show to reserve seats.
+            No items in cart yet. Tap &ldquo;Get tickets&rdquo; or &ldquo;Add to Cart&rdquo; on any show or workshop.
           </p>
         )}
       </div>

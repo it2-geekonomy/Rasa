@@ -33,24 +33,51 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
     <div className="space-y-6">
       {lines.map((line) => {
         const ev = byEventId(line.eventId);
-        if (!ev) return null;
-        const d = dayOf(ev.d);
-        const subtotal = line.seats.reduce((n, s) => n + s.price, 0);
+        const title = line.title ?? ev?.t ?? "Event";
+        const d = ev ? dayOf(ev.d) : null;
+        const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+        const subtotal = isCapacity
+          ? (line.quantity ?? 1) * (line.unitPrice ?? 0)
+          : line.seats.reduce((n, s) => n + s.price, 0);
         return (
           <article key={line.eventId} className={`${card} border-2 border-line/80 shadow-sm`}>
-            <CartLineHead ev={ev} d={d} />
-            <ul className="mt-4 space-y-2 border-t border-line pt-4">
-              {line.seats.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                  <span>
-                    <b className="text-plum">{seatLabel(s.id)}</b>
-                    <span className="text-muted"> · {TIER_LABEL[s.tier]}</span>
-                  </span>
-                  <span className="font-semibold tabular-nums">{formatInr(s.price)}</span>
-                </li>
-              ))}
-            </ul>
-            <CartLineFoot subtotal={subtotal} onEdit={() => onEditSeats(line.eventId)} onRemove={() => removeLine(line.eventId)} />
+            {ev && d ? (
+              <CartLineHead ev={ev} d={d} />
+            ) : (
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="font-display text-lg font-semibold text-plum">{title}</h4>
+              </div>
+            )}
+            {isCapacity ? (
+              <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-sm">
+                <span>
+                  <b className="text-plum">
+                    {line.quantity ?? 1} {line.quantity === 1 ? "Ticket" : "Tickets"}
+                  </b>
+                  <span className="text-muted"> · {line.unitPrice ? `${formatInr(line.unitPrice)} each` : "Free Registration"}</span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {subtotal === 0 ? "Free" : formatInr(subtotal)}
+                </span>
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-2 border-t border-line pt-4">
+                {line.seats.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <span>
+                      <b className="text-plum">{seatLabel(s.id)}</b>
+                      <span className="text-muted"> · {TIER_LABEL[s.tier]}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums">{formatInr(s.price)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <CartLineFoot
+              subtotal={subtotal}
+              onEdit={isCapacity ? undefined : () => onEditSeats(line.eventId)}
+              onRemove={() => removeLine(line.eventId)}
+            />
           </article>
         );
       })}
@@ -112,16 +139,18 @@ function CartLineFoot({
   onRemove,
 }: {
   subtotal: number;
-  onEdit: () => void;
+  onEdit?: () => void;
   onRemove: () => void;
 }) {
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-      <span className="font-display text-lg text-plum tabular-nums">Subtotal {formatInr(subtotal)}</span>
+      <span className="font-display text-lg text-plum tabular-nums">Subtotal {subtotal === 0 ? "Free" : formatInr(subtotal)}</span>
       <div className="flex gap-2">
-        <button type="button" className={btnLine} onClick={onEdit}>
-          Change seats
-        </button>
+        {onEdit ? (
+          <button type="button" className={btnLine} onClick={onEdit}>
+            Change seats
+          </button>
+        ) : null}
         <button
           type="button"
           className="min-h-11 rounded-full px-4 py-2 text-sm font-bold text-burg hover:underline"
