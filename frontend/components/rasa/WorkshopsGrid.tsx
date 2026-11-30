@@ -9,7 +9,8 @@ import { card, gridAnimItem, lnk } from "@/lib/rasa/ui";
 import { duration, easeOut } from "@/lib/rasa/motion";
 import { ScrollStagger } from "@/components/rasa/motion/ScrollStagger";
 import { publicApi } from "@/lib/public-api";
-import { PROGRAMME_WORKSHOP_SLUG } from "@/lib/rasa/booking-events";
+import { PROGRAMME_WORKSHOP_SLUG, whatsappHrefForWorkshop } from "@/lib/rasa/booking-events";
+import { WhatsAppIconLink } from "@/components/rasa/WhatsAppIconLink";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
@@ -205,69 +206,82 @@ export function WorkshopsGrid() {
       {loading && workshops.length === 0 ? (
         <p className="text-sm text-muted">Loading workshops…</p>
       ) : (
-        <ScrollStagger className="grid grid-cols-3 items-stretch gap-[18px] max-md:grid-cols-1">
-          {list.map((e) => (
-            <div key={e.id} data-scroll-item className={gridAnimItem}>
-              <div className={`${card} flex h-full min-h-0 flex-col gap-1.5`}>
-                {e.posterUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => setPreview({ src: e.posterUrl!, alt: e.title, title: e.title })}
-                    className="group block w-full cursor-zoom-in overflow-hidden rounded-rasa p-0 text-left"
-                    aria-label={`View full poster for ${e.title}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={e.posterUrl}
-                      alt={e.title}
-                      className="aspect-[16/9] h-auto w-full object-cover object-[50%_40%] transition-transform duration-300 group-hover:scale-[1.02]"
-                      loading="lazy"
-                    />
-                  </button>
-                ) : null}
-                <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">
-                  {dayOf(e.day).short} {dayOf(e.day).num}, {fmtMinutes(e.startMinutes)} to{" "}
-                  {fmtMinutes(e.endMinutes)}
-                </div>
-                <h3 className="font-display text-xl font-semibold text-plum">{e.title}</h3>
-                {e.subtitle ? <p className="text-muted">{e.subtitle}</p> : null}
-                <p className="text-muted">{e.venue}</p>
-                {e.description ? (
-                  <p className="text-[0.95rem] text-muted">{e.description}</p>
-                ) : null}
-                <div className="font-display text-[1.4rem] font-bold text-burg">
-                  {e.priceLabel}
-                </div>
-                {e.capacityLabel ? (
-                  <p className="text-[0.9rem] text-muted">{e.capacityLabel}</p>
-                ) : null}
-                {e.artists.length ? (
-                  <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                    {e.artists.map((a) => (
-                      <Link key={a.slug} href={`/artists/${a.slug}`} className={lnk}>
-                        About {a.name}
-                      </Link>
-                    ))}
-                  </p>
-                ) : null}
-                <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  <button
-                    type="button"
-                    className="min-h-11 rounded-full border-2 border-burg bg-burg px-4 py-2 font-bold text-white"
-                    onClick={() => setBookingItem(e)}
-                  >
-                    {e.price === 0 ? "Get free tickets" : "Book workshop"}
-                  </button>
-                  <Link
-                    href={`/events/${e.day}?focus=${e.id}`}
-                    className="inline-flex min-h-11 items-center rounded-full border-2 border-plum bg-white px-4 py-2 font-bold text-plum no-underline"
-                  >
-                    See in programme
-                  </Link>
+        <ScrollStagger className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((e) => {
+            const waHref = whatsappHrefForWorkshop(e.slug) ?? whatsappHrefForWorkshop(e.id);
+            return (
+              <div key={e.id} data-scroll-item className={gridAnimItem}>
+                <div className={`${card} flex h-full min-h-0 flex-col gap-2`}>
+                  {e.posterUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreview({ src: e.posterUrl!, alt: e.title, title: e.title })}
+                      className="group mb-1 block w-full cursor-zoom-in overflow-hidden rounded-rasa p-0 text-left"
+                      aria-label={`View full poster for ${e.title}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={e.posterUrl}
+                        alt={e.title}
+                        className="aspect-[16/9] h-auto w-full object-cover object-[50%_40%] transition-transform duration-300 group-hover:scale-[1.02]"
+                        loading="lazy"
+                      />
+                    </button>
+                  ) : null}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-lab text-xs font-semibold uppercase tracking-wider text-burg">
+                      {dayOf(e.day).short} {dayOf(e.day).num} · {fmtMinutes(e.startMinutes)}–{fmtMinutes(e.endMinutes)}
+                    </span>
+                    <span className="rounded-full bg-tint2 px-2.5 py-0.5 text-xs font-medium text-plum">
+                      {e.venue}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl font-semibold leading-snug text-plum">{e.title}</h3>
+                  {e.subtitle ? <p className="text-sm font-medium text-ink/80">{e.subtitle}</p> : null}
+                  {e.description ? (
+                    <p className="text-[0.92rem] leading-relaxed text-muted">{e.description}</p>
+                  ) : null}
+                  <div className="pt-1">
+                    <div className="font-display text-xl font-bold leading-snug text-burg">
+                      {e.priceLabel}
+                    </div>
+                    {e.capacityLabel ? (
+                      <p className="mt-0.5 text-xs text-muted">{e.capacityLabel}</p>
+                    ) : null}
+                  </div>
+                  {e.artists.length ? (
+                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                      {e.artists.map((a) => (
+                        <Link key={a.slug} href={`/artists/${a.slug}`} className={lnk}>
+                          About {a.name}
+                        </Link>
+                      ))}
+                    </p>
+                  ) : null}
+                  <div className="mt-auto flex items-center gap-1.5 border-t border-line/60 pt-3">
+                    <button
+                      type="button"
+                      className="min-h-9 whitespace-nowrap rounded-full bg-burg px-3.5 py-2 text-[0.82rem] font-bold text-white transition-colors hover:bg-burg-d"
+                      onClick={() => setBookingItem(e)}
+                    >
+                      {e.price === 0 ? "Get free tickets" : "Book workshop"}
+                    </button>
+                    <Link
+                      href={`/events/${e.day}?focus=${e.id}`}
+                      className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full border border-plum/30 bg-white px-3.5 py-2 text-[0.82rem] font-semibold text-plum no-underline transition-colors hover:bg-tint"
+                    >
+                      See in programme
+                    </Link>
+                    {waHref ? (
+                      <div className="ml-auto shrink-0">
+                        <WhatsAppIconLink href={waHref} label={`WhatsApp for ${e.title}`} size="sm" />
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </ScrollStagger>
       )}
       <AnimatePresence>

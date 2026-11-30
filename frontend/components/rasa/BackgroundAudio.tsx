@@ -1,0 +1,197 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+
+const AUDIO_SRC = "/bg%20audio/rasa-roots-theme-1_Lur3BLkc.wav";
+const STORAGE_KEY = "rasa.bg-audio";
+const TARGET_VOLUME = 0.22;
+
+function subscribeStorage(cb: () => void) {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+}
+
+function getMutedSnapshot() {
+  return window.localStorage.getItem(STORAGE_KEY) === "muted";
+}
+
+function getMutedServerSnapshot() {
+  return false;
+}
+
+const BAR_SPECS = [
+  { rest: 0.42, peaks: [0.35, 0.95, 0.5, 0.85, 0.35], duration: 0.95, delay: 0 },
+  { rest: 0.72, peaks: [0.55, 1, 0.4, 0.9, 0.55], duration: 0.8, delay: 0.14 },
+  { rest: 0.52, peaks: [0.85, 0.38, 1, 0.45, 0.85], duration: 1.05, delay: 0.08 },
+  { rest: 0.82, peaks: [0.45, 0.88, 0.55, 1, 0.45], duration: 0.88, delay: 0.22 },
+  { rest: 0.48, peaks: [0.7, 0.4, 0.9, 0.5, 0.7], duration: 0.98, delay: 0.12 },
+] as const;
+
+export function BackgroundAudio() {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const reduced = useReducedMotion();
+  const storedMuted = useSyncExternalStore(subscribeStorage, getMutedSnapshot, getMutedServerSnapshot);
+  const [localMuted, setLocalMuted] = useState<boolean | null>(null);
+  const muted = localMuted ?? storedMuted;
+  const [playing, setPlaying] = useState(false);
+
+  const clearFade = useCallback(() => {
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  }, []);
+
+  const fadeInToTarget = useCallback(
+    (audio: HTMLAudioElement) => {
+      clearFade();
+      audio.volume = 0;
+      const step = TARGET_VOLUME / 16;
+      fadeTimerRef.current = window.setInterval(() => {
+        const next = Math.min(TARGET_VOLUME, audio.volume + step);
+        audio.volume = next;
+        if (next >= TARGET_VOLUME) clearFade();
+      }, 75);
+    },
+    [clearFade],
+  );
+
+  const startPlayback = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) return false;
+    try {
+      audio.muted = false;
+      audio.volume = 0;
+      await audio.play();
+      fadeInToTarget(audio);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [fadeInToTarget]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.loop = true;
+    audio.preload = "auto";
+
+    if (muted) {
+      audio.pause();
+      return;
+    }
+
+    let cleanedUp = false;
+    let listening = false;
+
+    const onFirstGesture = () => {
+      if (cleanedUp) return;
+      void startPlayback().then((ok) => {
+        if (ok && listening) {
+          listening = false;
+          window.removeEventListener("pointerdown", onFirstGesture);
+          window.removeEventListener("keydown", onFirstGesture);
+        }
+      });
+    };
+
+    void startPlayback().then((ok) => {
+      if (!ok && !cleanedUp) {
+        listening = true;
+        window.addEventListener("pointerdown", onFirstGesture, { passive: true });
+        window.addEventListener("keydown", onFirstGesture, { passive: true });
+      }
+    });
+
+    return () => {
+      cleanedUp = true;
+      clearFade();
+      if (listening) {
+        window.removeEventListener("pointerdown", onFirstGesture);
+        window.removeEventListener("keydown", onFirstGesture);
+      }
+    };
+  }, [muted, startPlayback, clearFade]);
+
+  function toggleMute() {
+    const nextMuted = !muted;
+    setLocalMuted(nextMuted);
+    window.localStorage.setItem(STORAGE_KEY, nextMuted ? "muted" : "on");
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (nextMuted) {
+      clearFade();
+      audio.pause();
+    } else {
+      void startPlayback();
+    }
+  }
+
+  return (
+    <>
+      <audio
+        ref={audioRef}
+        src={AUDIO_SRC}
+        loop
+        preload="auto"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        aria-hidden
+      />
+      <button
+        type="button"
+        onClick={toggleMute}
+        aria-pressed={muted}
+        aria-label={muted ? "Unmute background music" : "Mute background music"}
+        title={muted ? "Unmute background music" : "Mute background music"}
+        className={`group fixed right-4 bottom-4 z-45 inline-flex size-11 items-center justify-center rounded-full border shadow-[0_6px_20px_rgba(36,20,38,0.16)] backdrop-blur-md transition-all active:scale-95 max-lg:bottom-[calc(70px+env(safe-area-inset-bottom))] max-lg:right-3 ${
+          muted
+            ? "border-line bg-white/95 text-muted/70 hover:border-plum/30 hover:text-plum"
+            : "border-plum/20 bg-white/95 text-plum ring-2 ring-plum/10 hover:ring-plum/25"
+        }`}
+      >
+        <span className="relative flex h-4 items-center justify-center gap-[3px]" aria-hidden>
+          {BAR_SPECS.map((bar, idx) => {
+            const active = !muted && playing && !reduced;
+            return (
+              <motion.span
+                key={idx}
+                className={`w-[2.5px] origin-center rounded-full transition-colors ${
+                  muted
+                    ? "bg-muted/45"
+                    : playing
+                      ? "bg-gradient-to-t from-plum to-burg"
+                      : "bg-plum/75"
+                }`}
+                style={{ height: "16px" }}
+                initial={false}
+                animate={
+                  muted
+                    ? { scaleY: 0.22 }
+                    : active
+                      ? { scaleY: [...bar.peaks] }
+                      : { scaleY: bar.rest }
+                }
+                transition={
+                  active
+                    ? {
+                        duration: bar.duration,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                        delay: bar.delay,
+                      }
+                    : { duration: 0.25, ease: "easeOut" }
+                }
+              />
+            );
+          })}
+          {muted ? (
+            <span className="pointer-events-none absolute inset-x-[-2px] top-1/2 h-[1.75px] -translate-y-1/2 -rotate-45 rounded-full bg-burg/80" />
+          ) : null}
+        </span>
+      </button>
+    </>
+  );
+}
