@@ -2,12 +2,14 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AuditoriumSeatMap, type LiveSeat } from "@/components/rasa/booking/AuditoriumSeatMap";
 import { TicketPasses, type PassBooking } from "@/components/rasa/booking/TicketPasses";
+import { BookingSeatSheet } from "@/components/rasa/booking/BookingSeatSheet";
+import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
+import { PlanSidebar } from "@/components/rasa/PlanSidebar";
+import { PROGRAMME_TICKET_SLUG } from "@/lib/rasa/booking-events";
+import { FUSION_INCLUDED_EVENT_IDS, useBookingCart } from "@/contexts/booking-cart-context";
 import { publicApi } from "@/lib/public-api";
-import { btn, btnLine, card, lab, wrapTight } from "@/lib/rasa/ui";
-
-const MAX_SEATS = 10;
+import { btn, card, lab, wrapTight } from "@/lib/rasa/ui";
 
 type ShowSession = {
   id: string;
@@ -20,6 +22,7 @@ type ShowSession = {
 
 type Show = {
   id: string;
+  slug: string;
   title: string;
   bookingMode: string;
   shortDescription: string | null;
@@ -28,45 +31,16 @@ type Show = {
 
 type Offer = {
   eventId: string;
+  catalogId: string;
+  slug: string;
   title: string;
   shortDescription: string | null;
   session: ShowSession;
 };
 
-type SeatOffer = LiveSeat & { price: number; label: string };
-
-type Availability = {
-  sections: Array<{
-    seats: Array<{
-      eventSeatId: string;
-      rowLabel: string;
-      seatNumber: number;
-      seatLabel: string;
-      seatType: string;
-      price: string | number;
-      status: string;
-      bookable: boolean;
-    }>;
-  }>;
-};
-
-type BookingResult = {
-  booking: {
-    id: string;
-    bookingReference: string;
-    bookingStatus: string;
-    totalAmount: string | number;
-    customerEmail: string;
-  };
-  checkout: {
-    keyId: string;
-    orderId: string;
-    amount: number;
-    currency: string;
-  } | null;
-};
-
-type Step = "shows" | "seats" | "details" | "done";
+const SLUG_TO_CATALOG_ID: Record<string, string> = Object.fromEntries(
+  Object.entries(PROGRAMME_TICKET_SLUG).map(([id, slug]) => [slug, id]),
+);
 
 const when = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -77,33 +51,18 @@ const when = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
-function money(value: number) {
-  if (value === 0) return "Free";
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function BookingLive() {
   const searchParams = useSearchParams();
   const requestedSession = searchParams.get("session");
   const autoOpened = useRef(false);
-  const [step, setStep] = useState<Step>("shows");
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const [seats, setSeats] = useState<Map<string, SeatOffer>>(new Map());
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [holdToken, setHoldToken] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<BookingResult | null>(null);
-  const [pass, setPass] = useState<PassBooking | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [activeCatalogId, setActiveCatalogId] = useState<string | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [lookupPass, setLookupPass] = useState<PassBooking | null>(null);
+
+  const { lineForEvent, fusionSeatCount } = useBookingCart();
 
   useEffect(() => {
     let cancel = false;
@@ -113,9 +72,12 @@ export function BookingLive() {
         const next: Offer[] = [];
         for (const show of rows) {
           if (show.bookingMode !== "SEAT_BASED") continue;
+          const catalogId = SLUG_TO_CATALOG_ID[show.slug] ?? show.slug;
           for (const session of show.sessions) {
             next.push({
               eventId: show.id,
+              catalogId,
+              slug: show.slug,
               title: show.title,
               shortDescription: show.shortDescription,
               session,
@@ -141,300 +103,110 @@ export function BookingLive() {
     const match = offers.find((item) => item.session.id === requestedSession);
     if (!match) return;
     autoOpened.current = true;
-    void openShow(match);
+    setActiveCatalogId(match.catalogId);
   }, [requestedSession, offers]);
 
-  const live = useMemo(() => {
-    const map = new Map<string, LiveSeat>();
-    seats.forEach((seat, key) => map.set(key, seat));
+  const sessionByCatalogId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of offers) {
+      map.set(item.catalogId, item.session.id);
+    }
     return map;
-  }, [seats]);
+  }, [offers]);
 
-  const picked = [...selected].map((key) => seats.get(key)).filter((seat): seat is SeatOffer => Boolean(seat));
-  const total = picked.reduce((sum, seat) => sum + seat.price, 0);
-  const openCount = [...seats.values()].filter((seat) => seat.bookable).length;
-
-  async function releaseHold() {
-    if (!offer || !holdToken) return;
-    const token = holdToken;
-    setHoldToken(null);
-    await publicApi(`/sessions/${offer.session.id}/holds/release`, {
-      method: "POST",
-      body: { holdToken: token },
-    }).catch(() => null);
-  }
-
-  async function openShow(next: Offer) {
-    setError(null);
-    setBusy(true);
-    setOffer(next);
-    setSelected(new Set());
-    setHoldToken(null);
-    try {
-      const layout = await publicApi<Availability>(`/sessions/${next.session.id}/availability`);
-      const map = new Map<string, SeatOffer>();
-      for (const section of layout.sections ?? []) {
-        for (const seat of section.seats) {
-          map.set(`${seat.rowLabel}-${seat.seatNumber}`, {
-            eventSeatId: seat.eventSeatId,
-            bookable: seat.bookable,
-            status: seat.status,
-            seatType: seat.seatType,
-            price: Number(seat.price),
-            label: seat.seatLabel,
-          });
-        }
-      }
-      setSeats(map);
-      setStep("seats");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load seats");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function toggleSeat(id: string) {
-    const seat = seats.get(id);
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else if (seat?.bookable && next.size < MAX_SEATS) next.add(id);
-      return next;
-    });
-    if (seat?.bookable && !selected.has(id) && selected.size >= MAX_SEATS) {
-      setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
-    } else {
-      setError(null);
-    }
-  }
-
-  async function holdAndContinue() {
-    if (!offer || picked.length === 0) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const hold = await publicApi<{ holdToken: string }>(`/sessions/${offer.session.id}/holds`, {
-        method: "POST",
-        body: { eventSeatIds: picked.map((seat) => seat.eventSeatId) },
-      });
-      setHoldToken(hold.holdToken);
-      setStep("details");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not hold those seats");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirm(event: FormEvent) {
-    event.preventDefault();
-    if (!offer || !holdToken) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await publicApi<BookingResult>("/bookings", {
-        method: "POST",
-        body: {
-          eventSessionId: offer.session.id,
-          holdToken,
-          customerName: name.trim(),
-          customerEmail: email.trim(),
-          customerPhone: phone.trim(),
-        },
-      });
-      setResult(created);
-      sessionStorage.setItem(
-        "rasa.pass",
-        JSON.stringify({ bookingId: created.booking.id, email: created.booking.customerEmail }),
-      );
-      if (created.checkout) {
-        setStep("done");
-        openCheckout(created, {
-          onPaid: () => loadPasses(created.booking.id, created.booking.customerEmail),
-          onError: (message) => setError(message),
-        });
-      } else {
-        await loadPasses(created.booking.id, created.booking.customerEmail);
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not complete the booking");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function loadPasses(bookingId: string, customerEmail: string) {
-    const next = await publicApi<PassBooking>(
-      `/bookings/${bookingId}/status?email=${encodeURIComponent(customerEmail)}`,
+  async function loadLookupPass(bookingId: string, customerEmail: string) {
+    const full = await publicApi<PassBooking>(
+      `/bookings/${bookingId}/tickets?email=${encodeURIComponent(customerEmail)}`,
     );
-    if (next.bookingStatus !== "CONFIRMED") return;
-    setPass(next);
-    setStep("done");
-    sessionStorage.setItem("rasa.pass", JSON.stringify({ bookingId, email: customerEmail }));
+    setLookupPass(full);
   }
 
-  function reset() {
-    void releaseHold();
-    sessionStorage.removeItem("rasa.pass");
-    setStep("shows");
-    setOffer(null);
-    setSelected(new Set());
-    setHoldToken(null);
-    setResult(null);
-    setPass(null);
-    setError(null);
+  if (lookupPass) {
+    return (
+      <div className={wrapTight}>
+        <TicketPasses pass={lookupPass} onBookAnother={() => setLookupPass(null)} />
+      </div>
+    );
   }
 
   return (
     <div className={wrapTight}>
-      {error ? <p className="mb-4 rounded-rasa border border-burg/30 bg-white px-4 py-3 text-sm text-burg">{error}</p> : null}
+      {error ? (
+        <p className="mb-4 rounded-rasa border border-burg/30 bg-white px-4 py-3 text-sm text-burg">
+          {error}
+        </p>
+      ) : null}
 
-      {step === "shows" ? (
+      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-6">
+          <TicketLookup onFound={(bookingId, customerEmail) => loadLookupPass(bookingId, customerEmail)} />
+
           {loading ? <p className="text-muted">Loading shows…</p> : null}
           {!loading && offers.length === 0 ? (
             <p className="text-muted">No auditorium shows are published yet.</p>
           ) : null}
-          <TicketLookup
-            onFound={(bookingId, customerEmail) => loadPasses(bookingId, customerEmail)}
-          />
+
           <div className="grid gap-[18px] sm:grid-cols-2">
-            {offers.map((item) => (
-              <button
-                key={item.session.id}
-                type="button"
-                disabled={busy}
-                onClick={() => openShow(item)}
-                className={`${card} border-2 border-transparent text-left shadow-sm transition hover:border-plum/30`}
-              >
-                <p className={`${lab} text-burg`}>
-                  {when.format(new Date(item.session.startAt))}
-                  {" – "}
-                  {when.format(new Date(item.session.endAt))}
-                </p>
-                <h3 className="!mb-1 mt-2">{item.title}</h3>
-                <p>{item.session.venue.name}</p>
-                {item.shortDescription ? <p className="mt-2 line-clamp-3">{item.shortDescription}</p> : null}
-                <span className="mt-3 inline-block font-bold text-burg">Choose seats →</span>
-              </button>
-            ))}
+            {offers.map((item) => {
+              const inCartLine = lineForEvent(item.catalogId);
+              const seatQty = inCartLine?.seats.length ?? 0;
+              const isFusionFree =
+                fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(item.catalogId);
+              return (
+                <button
+                  key={item.session.id}
+                  type="button"
+                  onClick={() => setActiveCatalogId(item.catalogId)}
+                  className={`${card} flex flex-col justify-between border-2 text-left shadow-sm transition hover:border-plum/30 ${
+                    seatQty > 0 ? "border-burg/40 bg-tint/30" : "border-transparent"
+                  }`}
+                >
+                  <div>
+                    <p className={`${lab} text-burg`}>
+                      {when.format(new Date(item.session.startAt))}
+                      {" – "}
+                      {when.format(new Date(item.session.endAt))}
+                    </p>
+                    <h3 className="!mb-1 mt-2">{item.title}</h3>
+                    <p>{item.session.venue.name}</p>
+                    {item.shortDescription ? (
+                      <p className="mt-2 line-clamp-3">{item.shortDescription}</p>
+                    ) : null}
+                    {isFusionFree ? (
+                      <p className="mt-2 inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                        Up to {fusionSeatCount} seat{fusionSeatCount === 1 ? "" : "s"} free with Fusion Express
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="mt-3 inline-block font-bold text-burg">
+                    {seatQty > 0
+                      ? `In cart (${seatQty} seat${seatQty === 1 ? "" : "s"}) · Edit seats →`
+                      : "Choose seats →"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
-      ) : null}
 
-      {step === "seats" && offer ? (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className={`${lab} text-burg`}>{when.format(new Date(offer.session.startAt))}</p>
-              <h2 className="!mb-0 mt-1 font-display text-2xl text-plum">{offer.title}</h2>
-              <p className="mt-1 text-sm text-muted">
-                {openCount === 0
-                  ? "No seats are on sale yet. Grey seats stay blocked until the desk opens them."
-                  : `${openCount} seats are open. Select up to ${MAX_SEATS}.`}
-              </p>
-            </div>
-            <button type="button" className={btnLine} onClick={reset}>
-              All shows
-            </button>
-          </div>
-          <AuditoriumSeatMap selected={selected} onToggle={toggleSeat} live={live} />
-          <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-plum/15 bg-white/95 p-3.5 shadow-lg backdrop-blur-md lg:bottom-4">
-            <div className="min-w-0">
-              <p className="font-semibold text-plum">
-                {picked.length} seat{picked.length === 1 ? "" : "s"} · {money(total)}
-              </p>
-              {error ? <p className="mt-0.5 text-xs font-medium text-burg">{error}</p> : null}
-            </div>
-            <button
-              type="button"
-              className={`${btn} disabled:cursor-not-allowed disabled:opacity-45`}
-              disabled={busy || picked.length === 0}
-              onClick={holdAndContinue}
-            >
-              {busy ? "Holding…" : "Continue"}
-            </button>
-          </div>
-        </section>
-      ) : null}
+        <PlanSidebar
+          onOpenCart={() => setCartOpen(true)}
+          onEditShow={(id) => setActiveCatalogId(id)}
+        />
+      </div>
 
-      {step === "details" && offer ? (
-        <form onSubmit={confirm} className={`${card} mx-auto max-w-xl space-y-4`}>
-          <p className={`${lab} text-burg`}>Your details</p>
-          <h2 className="!mb-0">{offer.title}</h2>
-          <p>
-            {picked.map((seat) => seat.label).join(", ")} · {money(total)}
-          </p>
-          <p className="text-sm">These seats are held for 5 minutes while you finish.</p>
-          <label className="block text-sm font-semibold text-plum">
-            Name
-            <input required value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-          </label>
-          <label className="block text-sm font-semibold text-plum">
-            Email
-            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-          </label>
-          <label className="block text-sm font-semibold text-plum">
-            Phone
-            <input required value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className={btnLine}
-              onClick={() => {
-                void releaseHold().then(() => openShow(offer));
-              }}
-            >
-              Back to seats
-            </button>
-            <button type="submit" className={btn} disabled={busy}>
-              {busy ? "Booking…" : total === 0 ? "Confirm free booking" : "Pay and confirm"}
-            </button>
-          </div>
-        </form>
-      ) : null}
+      <BookingSeatSheet
+        eventId={activeCatalogId}
+        sessionId={activeCatalogId ? sessionByCatalogId.get(activeCatalogId) ?? null : null}
+        onClose={() => setActiveCatalogId(null)}
+        onOpenCart={() => setCartOpen(true)}
+      />
 
-      {step === "done" && pass?.bookingStatus === "CONFIRMED" ? (
-        <TicketPasses pass={pass} onBookAnother={reset} />
-      ) : null}
-
-      {step === "done" && !pass && result ? (
-        <div className={`${card} mx-auto max-w-xl`}>
-          <p className={`${lab} text-burg`}>
-            {result.booking.bookingStatus === "CONFIRMED" ? "Booking confirmed" : "Booking received"}
-          </p>
-          <h2 className="!mb-1">{result.booking.bookingReference}</h2>
-          <p>
-            {money(Number(result.booking.totalAmount))} · {result.booking.bookingStatus}
-          </p>
-          {result.checkout ? (
-            <p className="mt-2">Payment is still pending. Complete it in the Razorpay window, or open it again below.</p>
-          ) : (
-            <p className="mt-2">A ticket is ready for each seat. Bring the booking reference to the auditorium.</p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-3">
-            {result.checkout ? (
-              <button
-                type="button"
-                className={btn}
-                onClick={() =>
-                  openCheckout(result, {
-                    onPaid: () => loadPasses(result.booking.id, result.booking.customerEmail),
-                    onError: (message) => setError(message),
-                  })
-                }
-              >
-                Open payment
-              </button>
-            ) : null}
-            <button type="button" className={btnLine} onClick={reset}>
-              Back to shows
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <CartCheckoutModal
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onEditShow={(id) => setActiveCatalogId(id)}
+      />
     </div>
   );
 }
@@ -473,11 +245,22 @@ function TicketLookup({ onFound }: { onFound: (bookingId: string, email: string)
       </div>
       <label className="block text-sm font-semibold text-plum">
         Booking reference
-        <input required value={reference} onChange={(item) => setReference(item.target.value)} className={inputClass} />
+        <input
+          required
+          value={reference}
+          onChange={(item) => setReference(item.target.value)}
+          className={inputClass}
+        />
       </label>
       <label className="block text-sm font-semibold text-plum">
         Email
-        <input required type="email" value={customerEmail} onChange={(item) => setCustomerEmail(item.target.value)} className={inputClass} />
+        <input
+          required
+          type="email"
+          value={customerEmail}
+          onChange={(item) => setCustomerEmail(item.target.value)}
+          className={inputClass}
+        />
       </label>
       <button type="submit" className={btn} disabled={pending}>
         {pending ? "Finding…" : "Show tickets"}
@@ -489,53 +272,3 @@ function TicketLookup({ onFound }: { onFound: (bookingId: string, email: string)
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal text-ink";
-
-type RazorpayHandler = {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-};
-
-function openCheckout(
-  result: BookingResult,
-  handlers: { onPaid: () => Promise<void>; onError: (message: string) => void },
-) {
-  const checkout = result.checkout;
-  if (!checkout || typeof window === "undefined") return;
-  const start = () => {
-    const Razorpay = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
-    if (!Razorpay) return;
-    const client = new Razorpay({
-      key: checkout.keyId,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      order_id: checkout.orderId,
-      name: "RASA Festival",
-      description: result.booking.bookingReference,
-      handler: async (response: RazorpayHandler) => {
-        try {
-          await publicApi("/payments/verify", {
-            method: "POST",
-            body: {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            },
-          });
-          await handlers.onPaid();
-        } catch (caught) {
-          handlers.onError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
-        }
-      },
-    });
-    client.open();
-  };
-  if ((window as Window & { Razorpay?: unknown }).Razorpay) {
-    start();
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = "https://checkout.razorpay.com/v1/checkout.js";
-  script.onload = start;
-  document.body.appendChild(script);
-}
