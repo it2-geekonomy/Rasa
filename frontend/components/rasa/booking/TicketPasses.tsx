@@ -74,11 +74,20 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
             <span className="font-semibold text-plum">{primary.customerEmail}</span>
           </p>
         </div>
-        {downloadable.length > 1 ? (
-          <button type="button" className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`} onClick={downloadAll}>
-            Download all ({downloadable.length})
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <button
+            type="button"
+            className={`${btnLine} !min-h-9 !px-3.5 !py-1.5 !text-xs`}
+            onClick={() => window.print()}
+          >
+            Print / Save PDF
           </button>
-        ) : null}
+          {downloadable.length > 1 ? (
+            <button type="button" className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`} onClick={downloadAll}>
+              Download all ({downloadable.length})
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -202,7 +211,38 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
         ))}
       </div>
 
-      <div className="flex justify-end pb-2">
+      <section className="overflow-hidden rounded-2xl border border-plum/20 bg-white shadow-sm">
+        <div className="bg-gradient-to-r from-[#3f1441] via-plum to-[#7a1728] px-4 py-3 text-white sm:px-5">
+          <p className="font-lab text-[0.65rem] font-bold tracking-[0.2em] text-[#ffd77a] uppercase">
+            Festival Itinerary
+          </p>
+          <h3 className="mt-0.5 font-display text-base font-bold sm:text-lg">
+            RASA 2027 · 8–10 January · PCPA, Bengaluru
+          </h3>
+        </div>
+        <div className="divide-y divide-plum/10">
+          {FESTIVAL_ITINERARY.map((day) => (
+            <div key={day.day} className="px-4 py-3.5 sm:px-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="font-display text-sm font-bold text-plum sm:text-base">{day.day}</h4>
+                <span className="rounded-full bg-tint px-2.5 py-0.5 font-lab text-[0.62rem] font-bold tracking-wider text-burg uppercase">
+                  {day.tag}
+                </span>
+              </div>
+              <ul className="mt-2 space-y-1.5 text-xs text-ink">
+                {day.items.map(([time, desc]) => (
+                  <li key={`${day.day}-${time}`} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[124px_1fr] sm:gap-3">
+                    <span className="font-semibold text-plum">{time}</span>
+                    <span className="text-muted">{desc}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="flex justify-end pb-2 print:hidden">
         <button type="button" className={btnLine} onClick={onBookAnother}>
           Book another show
         </button>
@@ -210,6 +250,40 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
     </div>
   );
 }
+
+const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string, string]> }> = [
+  {
+    day: "Friday, 8 January 2027",
+    tag: "Opening Day",
+    items: [
+      ["4:30 PM – 6:00 PM", "Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)"],
+      ["4:30 PM onwards", "TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)"],
+      ["6:30 PM", "Three Forces, One Stage and Agam Band · Auditorium"],
+    ],
+  },
+  {
+    day: "Saturday, 9 January 2027",
+    tag: "Music & Dance",
+    items: [
+      ["10:00 AM – 4:00 PM", "Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall"],
+      ["3:30 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium"],
+      ["5:00 PM onwards", "Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)"],
+      ["5:45 PM", "Dance Alchemy and Sri Nimishambha School of Dance · Auditorium"],
+      ["7:45 PM", "Fusion Express · Auditorium"],
+    ],
+  },
+  {
+    day: "Sunday, 10 January 2027",
+    tag: "Fusion & Finale",
+    items: [
+      ["7:15 AM – 9:30 AM", "Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre"],
+      ["9:30 AM – 4:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration"],
+      ["4:30 PM – 6:00 PM", "Interactive Discussion on Mahabharata · Amphitheatre (Open for All)"],
+      ["6:00 PM", "Nritya Naada · Amphitheatre (Open for All)"],
+      ["7:00 PM", "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium"],
+    ],
+  },
+];
 
 async function downloadTicket(pass: PassBooking, ticket: PassTicket, slot: string) {
   if (!ticket.qrDataUrl) return;
