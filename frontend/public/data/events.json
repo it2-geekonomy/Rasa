@@ -44,8 +44,8 @@
   "s": 1320,
   "e": 1320,
   "nt": 1,
-  "tl": "Open",
-  "ts": "all are welcome",
+  "tl": "4:30 pm",
+  "ts": "onwards",
   "ty": "art",
   "t": "TANDAV Art Show",
   "w": "By Artist Bhagya Ajaikumar",
@@ -201,7 +201,7 @@
    "labonee",
    "anuradha"
   ],
-  "x": "3:30 to 4:30 PM: Internationally touring Kathak dancer Labonee Mohanta will captivate you with lightning-fast spins, intricate footwork, expressive storytelling, and dynamic rhythmic interplay with live musicians. She will also showcase the unique innovation of Kathak Yoga, in which she dances, plays an instrument, and sings, all at the same time! Then 4:30 to 5:45 PM: a Bharatanatyam performance by Anuradha Sridhar and Khechara Academy of Bharatanatyam, Bengaluru. One ticket includes both shows."
+  "x": "3:30 to 4:30 PM: Internationally touring Kathak dancer Labonee Mohanta will captivate you with lightning-fast spins, intricate footwork, expressive storytelling, and dynamic rhythmic interplay with live musicians. She will also showcase the unique innovation of Kathak Yoga, in which she dances, plays an instrument, and sings, all at the same time! Then 4:30 to 5:45 PM: a Bharatanatyam performance by Guru Smt. Anuradha Sridhar and Khechara Academy of Bharatanatyam, Bengaluru. One ticket includes both shows."
  },
  {
   "id": "s14",
@@ -221,8 +221,11 @@
  {
   "id": "s13",
   "d": "sat",
-  "s": 1080,
+  "s": 1020,
   "e": 1200,
+  "tl": "5:00 pm",
+  "ts": "onwards",
+  "dl": "5:00 pm onwards",
   "ty": "art",
   "t": "Art Exhibition by Swasti Gallery (HCG Foundation)",
   "w": "Open for all",
@@ -281,7 +284,6 @@
   "e": 570,
   "ty": "well",
   "t": "Talk on Active Health and Longevity",
-  "w": "With Soul Santé",
   "v": "Amphitheatre"
  },
  {
@@ -303,15 +305,15 @@
   "ty": "work",
   "ws": 1,
   "t": "Meipadam Workshop",
-  "w": "By Vijayalakshmi Somashekarappa",
+  "w": "By Vijayalakshmi Somashekar",
   "v": "Rehearsal Studio",
   "a": [
    "vijay"
   ],
   "pic": "Meipadam-02-01",
   "pp": "50% 45%",
-  "palt": "Meipadam Workshop by Vijayalakshmi Somashekarappa",
-  "x": "Meipadam, an Indian martial art whose name means \"body art\" in Tamil, led by Vijayalakshmi Somashekarappa, certified Meipadam and Karlakattai coach. Any number of participants.",
+  "palt": "Meipadam Workshop by Vijayalakshmi Somashekar",
+  "x": "Meipadam, an Indian martial art whose name means \"body art\" in Tamil, led by Vijayalakshmi Somashekar, certified Meipadam and Karlakattai coach. Any number of participants.",
   "price": "₹499 per person"
  },
  {
@@ -400,7 +402,7 @@
    "labonee",
    "aagnika"
   ],
-  "x": "Nritya Naada brings dance and music together, with Sumanth Manjunath on violin, Labonee Mohanta in Kathak and Aagnika Ajaikumar in Bharatanatyam. Open for all."
+  "x": "Nritya Naada brings dance and music together in a captivating interplay of rhythm and movement, featuring Kathak by Labonee and Bharatanatyam by Aagnika, complemented by the soulful melodies of Carnatic violin. A unique collaboration celebrating the harmony of two classical dance forms and music."
  },
  {
   "id": "u10",
@@ -421,7 +423,7 @@
    "vasanth",
    "vyjayanthi"
   ],
-  "x": "7:00 PM: The Making of an Epic Warrior. A Kalaripayattu performance by Atha Beyond that imagines how a warrior of the Mahabharata age would have trained, in body, mind and spirit: surrender to the guru, forging the body, one-pointed focus, mastery of weapons, and the warrior's code of knowing when not to strike. Told through authentic Kalari practice, with an oil lamp, live percussion and moments of silence. It continues straight into Mahabharata: A Mirror to Humanity, with no break. A captivating theatrical dance and movement experience exploring the untold stories, emotions and complexities of Ambe, Karna, Draupadi, Bheema and Duryodhana. Vyjayanthi Kashi as Ambe, Mallika Sarabhai as Draupadi, Dr. Lakshminarayan as Karna and Dr. Vasanth Kiran as Bheema bring the timeless epic to life through powerful storytelling and dance. One ticket includes both shows."
+  "x": "7:00 PM: The Making of an Epic Warrior. A Kalaripayattu performance by Atha Beyond that imagines how a warrior of the Mahabharata age would have trained, in body, mind and spirit: surrender to the guru, forging the body, one-pointed focus, mastery of weapons, and the warrior's code of knowing when not to strike. Told through authentic Kalari practice, with an oil lamp, live percussion and moments of silence. It continues straight into Mahabharata: A Mirror to Humanity, with no break. A captivating theatrical dance and movement experience exploring the untold stories, emotions and complexities of Ambe, Karna, Draupadi, Bheema and Duryodhana. Vyjayanthi Kashi as Ambe, Mallika Sarabhai as Draupadi, Dr. Laxminarayan Jena as Karna and Dr. Vasanth Kiran as Bheema bring the timeless epic to life through powerful storytelling and dance. One ticket includes both shows."
  },
  {
   "id": "u12",
