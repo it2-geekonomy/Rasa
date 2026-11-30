@@ -145,7 +145,7 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
                     key={`${url}-${idx}`}
                     src={url}
                     alt={`${e.t}${idx > 0 ? ` (${idx + 1})` : ""}`}
-                    className="max-h-[360px] w-full max-w-[420px] rounded-xl border border-line object-cover"
+                    className="h-auto w-full max-w-[420px] rounded-xl border border-line object-contain"
                     loading="lazy"
                   />
                 ))}
@@ -158,7 +158,7 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
                       key={k}
                       img={k}
                       alt={`${e.imgalt?.[i] || e.t}. Tap to enlarge.`}
-                      className="max-w-[420px] flex-[0_1_420px] cursor-zoom-in !aspect-[4/5]"
+                      className="h-auto max-w-[420px] flex-[0_1_420px] cursor-zoom-in !bg-transparent !object-contain"
                       width={420}
                       height={525}
                     />

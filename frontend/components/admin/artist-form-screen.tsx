@@ -186,12 +186,16 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
             />
           </label>
           <label className={labelClass}>
-            Phone / WhatsApp
+            WhatsApp / Phone
             <input
               className={fieldClass}
               value={form.ph}
               onChange={(event) => setForm({ ...form, ph: event.target.value })}
+              placeholder="e.g. 9845239123 or +91 98452 39123"
             />
+            <span className="mt-1 block text-xs font-normal text-muted">
+              Adds a WhatsApp redirect icon on the artist&apos;s public profile.
+            </span>
           </label>
           <label className="flex items-center gap-2 py-1 text-sm text-ink md:col-span-2">
             <input

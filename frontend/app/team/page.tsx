@@ -56,13 +56,7 @@ function AnjaliCard() {
           About Anjali
         </summary>
         <p className="text-muted">
-          Anjali Ajaikumar is a healthcare leader, strategist and social entrepreneur. She is Director at Healthcare Global Enterprises Ltd. (HCG) and at Milann Fertility &amp; Birthing Hospital, a Board Member and Trustee at Bharath Hospital of Oncology (BHIO), Mysuru, and Director and Trustee at HCG Foundation.
-        </p>
-        <p className="text-muted">
-          With more than 17 years in healthcare administration, strategic leadership and organisational development, she has built centralised functions in quality assurance, clinical excellence, operations and nursing across all 25 HCG centres in India and overseas. She holds an MBA in Entrepreneurship from Babson College, serves on the Board of Advisors of the KMH Center for Health Innovation and Entrepreneurship at Babson, and is Co-founder of Lumos Health Advisory.
-        </p>
-        <p className="text-muted">
-          She champions cancer awareness, has led fundraising for patients facing financial hardship, and is a Trustee of the International Human Development and Upliftment Academy (IHDUA), which supports rural education, women&apos;s empowerment and environmental sustainability.
+          Anjali Ajaikumar is a healthcare leader, strategist and social entrepreneur, serving as Director at Healthcare Global Enterprises Ltd. (HCG) and Milann Fertility &amp; Birthing Hospital, and as a Board Member and Trustee at Bharath Hospital of Oncology, Mysuru. With over 17 years of experience, she has played a pivotal role in strengthening healthcare operations and advancing patient-centric care. An MBA in Entrepreneurship from Babson College, she is also Co-founder of Lumos Health Advisory. She serves as Director and Trustee of HCG Foundation, supporting initiatives that extend access to cancer care for underserved patients. She is also a Trustee of the International Human Development and Upliftment Academy (IHDUA), supporting initiatives focused on rural education, women&rsquo;s empowerment and environmental sustainability.
         </p>
       </details>
     </div>
