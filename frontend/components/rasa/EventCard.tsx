@@ -43,11 +43,19 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
 
   useEffect(() => {
     if (!preview) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setPreview(null);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [preview]);
   const { plan, togglePlan } = usePlan();
   const { toast } = useToast();

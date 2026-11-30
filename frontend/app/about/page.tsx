@@ -22,7 +22,7 @@ export default function AboutPage() {
         <p className={`${lead} mt-7`}>
           A charitable cultural festival bringing together global and local artists to create meaningful collaborations rooted in India&apos;s rich artistic heritage. RASA is an immersive experience that celebrates our traditions while connecting the mind, body and soul.
         </p>
-        <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">Four strands</h2>
+        <h2 className="mb-4 mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">Four strands</h2>
         <div className={grid2}>
           {[
             ["Music", "Concerts, instrumentalists and contemporary collaborations."],
@@ -36,7 +36,7 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
-        <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">What sets it apart</h2>
+        <h2 className="mb-4 mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">What sets it apart</h2>
         <div className={grid3}>
           {[
             ["Curated", "A journey across music, dance, wellness and culture."],
@@ -52,7 +52,7 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
-        <p className={`${lead} mt-11`}>Celebrate Art. Celebrate Culture. Celebrate Togetherness. Making a difference.</p>
+        <p className={`${lead} mb-4 mt-11`}>Celebrate Art. Celebrate Culture. Celebrate Togetherness. Making a difference.</p>
         <Link href="/team" className={btn}>
           Meet the team
         </Link>

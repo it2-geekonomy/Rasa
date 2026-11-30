@@ -5,7 +5,7 @@ import { rasaTitle } from "@/lib/rasa/metadata";
 export const metadata = rasaTitle("Team");
 import { RasaImage } from "@/components/rasa/RasaImage";
 import { PageBody } from "@/components/rasa/motion/PageBody";
-import { card, grid3, lnk, wrapTight } from "@/lib/rasa/ui";
+import { card, lnk, wrapTight } from "@/lib/rasa/ui";
 
 const TEAM = [
   { img: "bsa", alt: "Dr. B.S. Ajaikumar", role: "Festival Patron & Advisor", name: "Dr. B.S. Ajaikumar", body: "Oncologist, Entrepreneur & Founder Chairman, HealthCare Global (HCG) Enterprises Ltd. Festival Patron & Chief Advisor of RASA.", pos: "50% 30%" },
@@ -21,7 +21,7 @@ type TeamMember = (typeof TEAM)[number];
 function TeamMemberCard({ m }: { m: TeamMember }) {
   return (
     <div className={card}>
-      <RasaImage img={m.img} alt={m.alt} className="mb-3 !aspect-[4/5]" style={{ objectPosition: "pos" in m ? m.pos : "50% 30%" }} width={600} height={750} />
+      <RasaImage img={m.img} alt={m.alt} className="mb-3 !aspect-[4/5] max-sm:mx-auto max-sm:max-w-[260px]" style={{ objectPosition: "pos" in m ? m.pos : "50% 30%" }} width={600} height={750} />
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.role}</div>
       <h3>{m.name}</h3>
       <p>{m.body}</p>
@@ -41,7 +41,7 @@ export default function TeamPage() {
     <>
       <PageHero title="Team" lead="The people organising RASA." />
       <PageBody className={wrapTight}>
-        <div className={grid3}>
+        <div className="grid grid-cols-1 items-stretch gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
           {TEAM.slice(0, 3).map((m) => (
             <TeamMemberCard key={m.name} m={m} />
           ))}
@@ -59,7 +59,7 @@ export default function TeamPage() {
 function AnjaliCard() {
   return (
     <div className={card}>
-      <RasaImage img="anjali" alt="Anjali Ajaikumar" className="mb-3 !aspect-[4/5]" style={{ objectPosition: "50% 25%" }} width={938} height={1172} />
+      <RasaImage img="anjali" alt="Anjali Ajaikumar" className="mb-3 !aspect-[4/5] max-sm:mx-auto max-sm:max-w-[260px]" style={{ objectPosition: "50% 25%" }} width={938} height={1172} />
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">Organizer</div>
       <h3>Anjali Ajaikumar</h3>
       <details>
@@ -77,7 +77,7 @@ function AnjaliCard() {
 function AjkCard() {
   return (
     <div className={card}>
-      <div className="mb-3 grid aspect-[4/5] place-items-center rounded-rasa border border-line bg-white p-[18px]">
+      <div className="mb-3 grid aspect-[4/5] w-full place-items-center rounded-rasa border border-line bg-white p-[18px] max-sm:mx-auto max-sm:max-w-[260px]">
         <RasaImage img="ajk-logo" alt="AJK Media logo, tagline Trained to Think" width={900} height={729} className="!h-auto !w-full !rounded-none" />
       </div>
       <h3>AJK Media</h3>

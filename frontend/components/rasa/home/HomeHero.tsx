@@ -99,16 +99,16 @@ export function HomeHero() {
 
   return (
     <section ref={sectionRef} className="overflow-hidden bg-plum text-white">
-      <div className="mx-auto grid max-w-[1240px] grid-cols-[1.05fr_0.95fr] items-center gap-9 px-6 py-12 max-md:grid-cols-1 max-md:gap-5 max-md:px-4 max-md:py-6">
-        <div className="min-w-0 w-full max-md:flex max-md:flex-col max-md:items-center max-md:text-center">
+      <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-6 px-4 py-7 sm:grid-cols-[1.05fr_0.95fr] sm:gap-6 sm:px-5 sm:py-9 md:gap-9 md:px-6 md:py-12">
+        <div className="flex min-w-0 w-full flex-col items-start text-left">
           <p
-            className={`${lab} text-[#f2c9d0] max-md:max-w-[34ch] max-md:text-[0.65rem] max-md:leading-snug max-md:tracking-[0.05em]`}
+            className={`${lab} text-[#f2c9d0] max-md:text-[0.72rem] max-md:leading-snug max-md:tracking-[0.06em]`}
             data-hero-line
           >
             8 to 10 January 2027 · Prestige Centre for Performing Arts (PCPA), Bengaluru
           </p>
           <h1
-            className="herologo mb-2 mt-2 w-full max-w-[380px] max-md:mx-auto max-md:max-w-[min(58vw,220px)]"
+            className="herologo mb-2 mt-2.5 w-full max-w-[380px] max-md:max-w-[min(62vw,240px)]"
             data-hero-logo
           >
             <RasaImage
@@ -121,7 +121,7 @@ export function HomeHero() {
             />
           </h1>
           <p
-            className="mt-3 max-w-[46ch] text-[1.08rem] leading-relaxed text-[#eadcee] max-md:mx-auto max-md:mt-2 max-md:max-w-[36ch] max-md:text-[0.88rem] max-md:leading-relaxed"
+            className="mt-3 max-w-none text-[0.94rem] leading-relaxed text-[#eadcee] sm:max-w-[46ch] md:text-[1.08rem]"
             data-hero-line
           >
             An integrated celebration of music, dance, and wellness, bringing together the richness
@@ -129,32 +129,32 @@ export function HomeHero() {
             by a purpose to make a difference.
           </p>
           <div
-            className="mt-5 flex w-full flex-col items-stretch gap-2 max-md:mx-auto max-md:max-w-[min(100%,15.5rem)] max-md:items-center sm:flex-row sm:flex-wrap sm:justify-start sm:gap-2.5"
+            className="mt-5 flex w-full flex-wrap items-center gap-2.5"
             data-hero-line
           >
-            <Link href="/booking" className={`${btn} w-full justify-center sm:w-auto`}>
+            <Link href="/booking" className={`${btn} justify-center whitespace-nowrap text-center`}>
               Book tickets
             </Link>
             <Link
               href="/events"
-              className={`${btnGhost} w-full justify-center border-white text-white sm:w-auto`}
+              className={`${btnGhost} justify-center whitespace-nowrap border-white text-center text-white`}
             >
               See the programme
             </Link>
           </div>
-          <div className="max-md:flex max-md:w-full max-md:justify-center" data-hero-line>
+          <div className="w-full" data-hero-line>
             <Suspense fallback={<div className="mt-4 h-7" />}>
               <Countdown />
             </Suspense>
           </div>
         </div>
-        <div className="min-w-0 w-full max-md:mt-2">
+        <div className="min-w-0 w-full">
           <div className="grid grid-cols-2 gap-2.5">
             <div data-hero-img className="col-span-2 overflow-hidden rounded-[14px]">
               <RasaImage
                 img="agam-hero"
                 alt="Agam Band"
-                className="!aspect-[3/2] !rounded-[14px]"
+                className="!aspect-[16/9] !rounded-[14px] sm:!aspect-[3/2]"
                 width={1600}
                 height={1067}
               />
@@ -163,7 +163,7 @@ export function HomeHero() {
               <RasaImage
                 img="lab-pink"
                 alt="Labonee Mohanta in a Kathak spin, pink costume"
-                className="!aspect-square !rounded-[14px]"
+                className="!aspect-[4/3] !rounded-[14px] sm:!aspect-square"
                 style={{ objectPosition: "50% 25%" }}
                 width={1600}
                 height={1597}
@@ -173,7 +173,7 @@ export function HomeHero() {
               <RasaImage
                 img="banjo-live"
                 alt="Banjo Rancho playing drums on stage"
-                className="!aspect-square !rounded-[14px]"
+                className="!aspect-[4/3] !rounded-[14px] sm:!aspect-square"
                 width={1400}
                 height={933}
               />

@@ -22,8 +22,8 @@ export default function VenuePage() {
               <br />
               Bengaluru, Karnataka 560062
             </p>
-            <p>Next to Forum South Bengaluru. Konanakunte Cross metro station on the Green Line serves the venue.</p>
-            <p>
+            <p className="mt-2.5">Next to Forum South Bengaluru. Konanakunte Cross metro station on the Green Line serves the venue.</p>
+            <p className="mt-4">
               <a className={btn} href="https://maps.app.goo.gl/ZHzxbwwJcqjcJk3U8" target="_blank" rel="noopener noreferrer">
                 Open the map
               </a>

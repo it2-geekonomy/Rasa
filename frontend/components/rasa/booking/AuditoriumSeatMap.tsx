@@ -286,7 +286,7 @@ export function AuditoriumSeatMap({ selected, onToggle, lockedIds, variant = "de
       <div className={`relative flex w-full min-w-0 flex-col ${sheet ? "min-h-0 flex-1" : ""}`}>
         <div
           ref={scrollRef}
-          className={`w-full select-none overflow-auto overscroll-contain touch-pan-x touch-pan-y rounded-rasa bg-[#150b1b] p-3 shadow-inner [scrollbar-color:rgba(255,255,255,0.45)_rgba(255,255,255,0.08)] [scrollbar-width:thin] [&::-webkit-scrollbar]:block [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/40 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/10 ${
+          className={`w-full select-none overflow-auto overscroll-x-contain touch-pan-x touch-pan-y rounded-rasa bg-[#150b1b] p-3 shadow-inner [scrollbar-color:rgba(255,255,255,0.45)_rgba(255,255,255,0.08)] [scrollbar-width:thin] [&::-webkit-scrollbar]:block [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/40 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-white/10 ${
             sheet ? "min-h-0 flex-1" : "max-h-[72vh]"
           }`}
         >
