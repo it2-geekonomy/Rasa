@@ -137,8 +137,8 @@ export function ArtistDetailScreen({ artistId }: { artistId: string }) {
             ) : null}
             {links.ph ? (
               <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-muted">Phone</dt>
-                <dd className="font-medium text-ink">{links.ph}</dd>
+                <dt className="text-muted">WhatsApp / Phone</dt>
+                <dd className="font-medium text-plum">{links.ph}</dd>
               </div>
             ) : null}
             <div className="flex items-center justify-between gap-3 pt-2.5">

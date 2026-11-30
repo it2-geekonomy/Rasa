@@ -320,7 +320,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Friday 8 January, 6:30 PM to 10:00 PM in the Auditorium. One ticket includes both shows.',
     description:
-      'Three Forces, One Stage, 6:30 to 7:30 PM: Harish Sivaramakrishnan, Sumanth Manjunath and Banjo Rancho. Then Agam Band, 7:30 PM onwards. One ticket includes both shows. The spreadsheet has no ticket price yet, so every seat stays blocked until an admin opens it.',
+      'Three Forces, One Stage, 6:30 to 7:30 PM: Harish Sivaramakrishnan, Sumanth Manjunath and Banjo Rancho. Then Agam Band, 7:30 PM onwards. One ticket includes both shows.',
     artistSlugs: ['harish', 'sumanth', 'banjo', 'agam'],
   },
   {
@@ -332,7 +332,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Saturday 9 January, 3:30 PM to 5:45 PM in the Auditorium. One ticket includes both shows.',
     description:
-      '3:30 to 4:30 PM: A Kathak Performance by Labonee Mohanta. 4:30 to 5:45 PM: Khechara Academy of Bharatanatyam, Anuradha Sridhar. One ticket includes both shows. The spreadsheet has no ticket price yet, so every seat stays blocked until an admin opens it.',
+      '3:30 to 4:30 PM: A Kathak Performance by Labonee Mohanta. 4:30 to 5:45 PM: Khechara Academy of Bharatanatyam, Anuradha Sridhar. One ticket includes both shows.',
     artistSlugs: ['labonee', 'anuradha'],
   },
   {
@@ -344,7 +344,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Saturday 9 January, 5:45 PM to 7:35 PM in the Auditorium. One ticket includes both shows.',
     description:
-      '5:45 to 6:20 PM: Dance Alchemy by LVDS, Lourd Vijay Dance Studio. 6:20 to 7:35 PM: Sri Nimishambha School of Dance, Mysuru. One ticket includes both shows. The spreadsheet has no ticket price yet, so every seat stays blocked until an admin opens it.',
+      '5:45 to 6:20 PM: Dance Alchemy by LVDS, Lourd Vijay Dance Studio. 6:20 to 7:35 PM: Sri Nimishambha School of Dance, Mysuru. One ticket includes both shows.',
     artistSlugs: ['lourd', 'nimishambha'],
   },
   {
@@ -354,7 +354,7 @@ const AUDITORIUM_SHOWS: Array<{
     startAt: '2027-01-09T14:15:00.000Z',
     endAt: '2027-01-09T16:30:00.000Z',
     shortDescription:
-      'Saturday 9 January, 7:45 PM to 10:00 PM in the Auditorium. The sheet says this ticket also covers the other ticketed shows that day.',
+      'Saturday 9 January, 7:45 PM to 10:00 PM in the Auditorium.',
     description:
       'Fusion Express, 7:45 PM onwards: Bickram Ghosh, Ghatam Giridhar Udupa, Sumanth Manjunath, Venkatraman S, Banjo Rancho, Ned McGowan and Quinten Rutgers. Mysore Manjunath joins for the last 30 minutes.',
     artistSlugs: [
@@ -377,7 +377,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Sunday 10 January, 7:00 PM to 9:30 PM in the Auditorium. One ticket includes both shows, with no break between them.',
     description:
-      "7:00 to 7:30 PM: The Warrior's Path, a Kalaripayattu performance by Atha Beyond. It continues straight into Mahabharata: A Mirror to Humanity: The Dilemma of Dharma, 7:30 to 9:30 PM, with Mallika Sarabhai, Dr. Lakshminarayan, Dr. Vasanth Kiran and Vyjayanthi Kashi. One ticket includes both shows. The spreadsheet has no ticket price yet, so every seat stays blocked until an admin opens it.",
+      "7:00 to 7:30 PM: The Warrior's Path, a Kalaripayattu performance by Atha Beyond. It continues straight into Mahabharata: A Mirror to Humanity: The Dilemma of Dharma, 7:30 to 9:30 PM, with Mallika Sarabhai, Dr. Lakshminarayan, Dr. Vasanth Kiran and Vyjayanthi Kashi. One ticket includes both shows.",
     artistSlugs: ['atha', 'mallika', 'jena', 'vasanth', 'vyjayanthi'],
   },
 ];
@@ -656,8 +656,8 @@ const WORKSHOPS: Array<{
     slots: null,
     eventType: 'WELLNESS',
     category: 'Wellness',
-    shortDescription: 'With Soul Santé. Sunday 10 January, 8:30 AM to 9:30 AM, Amphitheatre. Open for all.',
-    description: 'Talk on Active Health and Longevity with Soul Santé in the Amphitheatre. Open for all.',
+    shortDescription: 'Sunday 10 January, 8:30 AM to 9:30 AM, Amphitheatre. Open for all.',
+    description: 'Talk on Active Health and Longevity in the Amphitheatre. Open for all.',
     artistSlugs: [],
   },
   {
