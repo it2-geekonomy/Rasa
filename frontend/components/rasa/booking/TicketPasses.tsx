@@ -49,13 +49,6 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
     const slot = `${when.format(new Date(p.session.startAt))} – ${when.format(new Date(p.session.endAt))}`;
     return p.tickets.map((ticket) => ({ pass: p, ticket, slot }));
   });
-  const downloadable = allEntries.filter((e) => Boolean(e.ticket.qrDataUrl));
-
-  async function downloadAll() {
-    for (const entry of downloadable) {
-      await downloadTicket(entry.pass, entry.ticket, entry.slot);
-    }
-  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -77,16 +70,11 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button
             type="button"
-            className={`${btnLine} !min-h-9 !px-3.5 !py-1.5 !text-xs`}
-            onClick={() => window.print()}
+            className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`}
+            onClick={() => downloadTicketsPdf(list, allEntries)}
           >
-            Print / Save PDF
+            Download PDF
           </button>
-          {downloadable.length > 1 ? (
-            <button type="button" className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`} onClick={downloadAll}>
-              Download all ({downloadable.length})
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -161,17 +149,6 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
                     ) : null}
                   </div>
                 </div>
-
-                <div className="hidden sm:block">
-                  <button
-                    type="button"
-                    className={btnLine}
-                    disabled={!ticket.qrDataUrl}
-                    onClick={() => downloadTicket(p, ticket, slot)}
-                  >
-                    Download ticket PNG
-                  </button>
-                </div>
               </div>
 
               <div className="relative flex flex-row items-center justify-between gap-3 border-t-2 border-dashed border-plum/20 bg-gradient-to-b from-tint/40 to-tint/70 px-4 py-3 sm:flex-col sm:justify-center sm:border-t-0 sm:border-l-2 sm:px-7 sm:py-5">
@@ -196,14 +173,6 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
                   <p className="font-lab text-[0.68rem] font-bold uppercase tracking-[0.18em] text-plum">
                     Scan at entry
                   </p>
-                  <button
-                    type="button"
-                    className={`${btnLine} !min-h-9 !px-3.5 !py-1.5 !text-xs sm:hidden`}
-                    disabled={!ticket.qrDataUrl}
-                    onClick={() => downloadTicket(p, ticket, slot)}
-                  >
-                    Download PNG
-                  </button>
                 </div>
               </div>
             </div>
@@ -285,197 +254,181 @@ const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string
   },
 ];
 
-async function downloadTicket(pass: PassBooking, ticket: PassTicket, slot: string) {
-  if (!ticket.qrDataUrl) return;
-  const qrImg = new Image();
-  qrImg.src = ticket.qrDataUrl;
-  await qrImg.decode();
-
-  const logoImg = new Image();
-  logoImg.src = "/images/logo-white.png";
-  await logoImg.decode().catch(() => null);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 860;
-  canvas.height = 1160;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  // Outer backdrop
-  ctx.fillStyle = "#f6f0f6";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Ticket card shadow & body
-  ctx.fillStyle = "#ffffff";
-  roundRect(ctx, 32, 32, 796, 1096, 28);
-  ctx.fill();
-  ctx.strokeStyle = "#e3d5e4";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Header band
-  ctx.save();
-  roundRect(ctx, 32, 32, 796, 170, { tl: 28, tr: 28, br: 0, bl: 0 });
-  ctx.clip();
-  const grad = ctx.createLinearGradient(32, 32, 828, 202);
-  grad.addColorStop(0, "#3f1441");
-  grad.addColorStop(0.6, "#5b1f5d");
-  grad.addColorStop(1, "#7a1728");
-  ctx.fillStyle = grad;
-  ctx.fillRect(32, 32, 796, 170);
-  ctx.restore();
-
-  // Gold accent strip
-  ctx.fillStyle = "#e2b24e";
-  ctx.fillRect(32, 202, 796, 6);
-
-  // Logo + header labels
-  if (logoImg.naturalWidth > 0) {
-    ctx.drawImage(logoImg, 68, 66, 200, 100);
-  } else {
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 32px Georgia, serif";
-    ctx.fillText("RASA FESTIVAL", 68, 128);
-  }
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#ffd77a";
-  ctx.font = "700 18px sans-serif";
-  ctx.fillText("OFFICIAL ENTRY PASS", 792, 98);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 26px sans-serif";
-  ctx.fillText(ticket.ticketNumber, 792, 138);
-  ctx.font = "500 18px sans-serif";
-  ctx.fillStyle = "rgba(255,255,255,0.8)";
-  ctx.fillText(pass.bookingReference, 792, 168);
-  ctx.textAlign = "left";
-
-  // Show title
-  ctx.fillStyle = "#241426";
-  ctx.font = "700 38px Georgia, serif";
-  const nextY = wrapText(ctx, ticket.showTitle || pass.session.event.title, 68, 276, 724, 48);
-
-  // Venue & schedule
-  ctx.fillStyle = "#665869";
-  ctx.font = "700 16px sans-serif";
-  ctx.fillText("VENUE", 68, nextY + 24);
-  ctx.fillText("DATE & TIME", 440, nextY + 24);
-  ctx.fillStyle = "#241426";
-  ctx.font = "600 22px sans-serif";
-  wrapText(ctx, pass.session.venue.name, 68, nextY + 54, 340, 28);
-  wrapText(ctx, slot, 440, nextY + 54, 352, 28);
-
-  // Seat / Guest box
-  const boxY = nextY + 114;
-  ctx.fillStyle = "#f6f0f6";
-  roundRect(ctx, 68, boxY, 724, 96, 16);
-  ctx.fill();
-  ctx.strokeStyle = "#e3d5e4";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = "#665869";
-  ctx.font = "700 15px sans-serif";
-  ctx.fillText(ticket.seatLabel ? "SEAT" : "PASS HOLDER", 96, boxY + 34);
-  ctx.fillStyle = "#931929";
-  ctx.font = "700 34px Georgia, serif";
-  ctx.fillText(ticket.seatLabel || ticket.attendeeName, 96, boxY + 74);
-
-  if (ticket.seatLabel && ticket.attendeeName) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#665869";
-    ctx.font = "700 15px sans-serif";
-    ctx.fillText("GUEST", 764, boxY + 34);
-    ctx.fillStyle = "#5b1f5d";
-    ctx.font = "600 24px sans-serif";
-    ctx.fillText(ticket.attendeeName, 764, boxY + 72);
-    ctx.textAlign = "left";
-  }
-
-  // Perforated tear line with side notches
-  const tearY = 670;
-  ctx.save();
-  ctx.strokeStyle = "#cdb9cf";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([10, 10]);
-  ctx.beginPath();
-  ctx.moveTo(56, tearY);
-  ctx.lineTo(804, tearY);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = "#f6f0f6";
-  ctx.beginPath();
-  ctx.arc(32, tearY, 20, 0, Math.PI * 2);
-  ctx.arc(828, tearY, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  // QR Frame
-  ctx.fillStyle = "#ffffff";
-  roundRect(ctx, 255, 710, 350, 350, 20);
-  ctx.fill();
-  ctx.strokeStyle = "#e3d5e4";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.drawImage(qrImg, 275, 730, 310, 310);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#5b1f5d";
-  ctx.font = "700 18px sans-serif";
-  ctx.fillText("SCAN THIS QR CODE AT AUDITORIUM ENTRY", 430, 1096);
-  ctx.textAlign = "left";
-
-  const link = document.createElement("a");
-  link.href = canvas.toDataURL("image/png");
-  link.download = `${ticket.ticketNumber}.png`;
-  link.click();
-}
-
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number | { tl: number; tr: number; br: number; bl: number },
+async function downloadTicketsPdf(
+  list: PassBooking[],
+  entries: Array<{ pass: PassBooking; ticket: PassTicket; slot: string }>,
 ) {
-  const rad = typeof r === "number" ? { tl: r, tr: r, br: r, bl: r } : r;
-  ctx.beginPath();
-  ctx.moveTo(x + rad.tl, y);
-  ctx.lineTo(x + w - rad.tr, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad.tr);
-  ctx.lineTo(x + w, y + h - rad.br);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad.br, y + h);
-  ctx.lineTo(x + rad.bl, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad.bl);
-  ctx.lineTo(x, y + rad.tl);
-  ctx.quadraticCurveTo(x, y, x + rad.tl, y);
-  ctx.closePath();
-}
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentW = pageW - margin * 2;
+  let y = margin;
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-) {
-  const words = text.split(" ");
-  let line = "";
-  let cursor = y;
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > maxWidth && line) {
-      ctx.fillText(line, x, cursor);
-      line = word;
-      cursor += lineHeight;
-    } else {
-      line = next;
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageH - margin) {
+      doc.addPage();
+      y = margin;
     }
+  };
+
+  const total = entries.length;
+  for (let i = 0; i < entries.length; i += 1) {
+    const { pass, ticket, slot } = entries[i];
+    const cardH = 62;
+    ensureSpace(cardH + 6);
+
+    // Outer card border
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(217, 199, 220);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(margin, y, contentW, cardH, 3, 3, "FD");
+
+    // Plum header bar
+    doc.setFillColor(63, 20, 65);
+    doc.roundedRect(margin, y, contentW, 13, 3, 3, "F");
+    doc.rect(margin, y + 9, contentW, 4, "F");
+
+    // Gold accent line
+    doc.setFillColor(217, 164, 65);
+    doc.rect(margin, y + 13, contentW, 1.4, "F");
+
+    // Header text
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("times", "bold");
+    doc.setFontSize(13);
+    doc.text("RASA", margin + 5, y + 8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 215, 122);
+    doc.text("OFFICIAL PASS", margin + 22, y + 8.3);
+
+    doc.setTextColor(235, 225, 240);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.text(`TICKET ${i + 1} OF ${total}`, margin + contentW - 5, y + 5.5, { align: "right" });
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(ticket.ticketNumber, margin + contentW - 5, y + 10.2, { align: "right" });
+
+    // QR area on right
+    const qrColW = 46;
+    const qrColX = margin + contentW - qrColW;
+    doc.setFillColor(251, 247, 252);
+    doc.rect(qrColX, y + 14.4, qrColW - 0.3, cardH - 14.8, "F");
+    doc.setDrawColor(228, 213, 230);
+    doc.setLineDashPattern([1.5, 1.5], 0);
+    doc.line(qrColX, y + 15, qrColX, y + cardH - 1);
+    doc.setLineDashPattern([], 0);
+
+    if (ticket.qrDataUrl) {
+      doc.addImage(ticket.qrDataUrl, "PNG", qrColX + 6, y + 17.5, 34, 34);
+    }
+    doc.setTextColor(91, 31, 93);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.text("SCAN AT ENTRY", qrColX + qrColW / 2, y + 57, { align: "center" });
+
+    // Left details
+    const infoW = contentW - qrColW - 10;
+    const showTitle = ticket.showTitle || pass.session.event.title;
+    doc.setTextColor(63, 20, 65);
+    doc.setFont("times", "bold");
+    doc.setFontSize(12);
+    const titleLines = doc.splitTextToSize(showTitle, infoW) as string[];
+    doc.text(titleLines.slice(0, 2), margin + 5, y + 21.5);
+
+    const afterTitleY = y + 21.5 + Math.min(titleLines.length, 2) * 4.8;
+    doc.setTextColor(91, 31, 93);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(slot.replace(/–/g, "-"), margin + 5, afterTitleY + 1.5);
+
+    doc.setTextColor(108, 89, 112);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(`${pass.session.venue.name} - PCPA, Bengaluru`, margin + 5, afterTitleY + 6);
+
+    const metaY = y + 46;
+    doc.setTextColor(143, 37, 54);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.5);
+    doc.text(ticket.seatLabel ? "SEAT" : "PASS", margin + 5, metaY);
+    doc.text("ATTENDEE", margin + 44, metaY);
+
+    doc.setTextColor(63, 20, 65);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text(ticket.seatLabel ? `Seat ${ticket.seatLabel}` : "Open entry", margin + 5, metaY + 4.8);
+    doc.setTextColor(36, 20, 38);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(ticket.attendeeName.slice(0, 32), margin + 44, metaY + 4.8);
+
+    doc.setTextColor(122, 104, 128);
+    doc.setFontSize(7.5);
+    doc.text(`Ref: ${pass.bookingReference}`, margin + 5, y + cardH - 3.5);
+
+    y += cardH + 6;
   }
-  if (line) {
-    ctx.fillText(line, x, cursor);
-    cursor += lineHeight;
+
+  // Festival Itinerary section
+  ensureSpace(95);
+  y += 2;
+
+  // Itinerary header
+  doc.setFillColor(63, 20, 65);
+  doc.roundedRect(margin, y, contentW, 14, 3, 3, "F");
+  doc.setTextColor(255, 215, 122);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.text("FESTIVAL ITINERARY", margin + 5, y + 5.5);
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("times", "bold");
+  doc.setFontSize(11.5);
+  doc.text("RASA 2027 - 8-10 January - PCPA, Bengaluru", margin + 5, y + 11);
+  y += 17;
+
+  for (const day of FESTIVAL_ITINERARY) {
+    ensureSpace(26);
+    doc.setTextColor(63, 20, 65);
+    doc.setFont("times", "bold");
+    doc.setFontSize(10.5);
+    doc.text(`${day.day}  (${day.tag})`, margin + 2, y);
+    y += 4.5;
+
+    for (const [time, desc] of day.items) {
+      const descLines = doc.splitTextToSize(desc.replace(/·/g, "-"), contentW - 38) as string[];
+      const rowH = Math.max(descLines.length * 4.1, 4.5);
+      ensureSpace(rowH + 2);
+      doc.setTextColor(91, 31, 93);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text(time.replace(/–/g, "-"), margin + 2, y);
+
+      doc.setTextColor(46, 28, 48);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(descLines, margin + 38, y);
+      y += rowH + 1;
+    }
+    y += 3;
   }
-  return cursor;
+
+  // Footer
+  ensureSpace(10);
+  doc.setTextColor(122, 104, 128);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.text(
+    "RASA Festival - 8-10 January 2027 - Prestige Centre for Performing Arts, Bengaluru",
+    pageW / 2,
+    pageH - 8,
+    { align: "center" },
+  );
+
+  const primaryRef = list[0]?.bookingReference ?? "tickets";
+  doc.save(`RASA-Tickets-${primaryRef}.pdf`);
 }

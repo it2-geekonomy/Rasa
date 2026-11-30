@@ -6,7 +6,12 @@ import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
-import { seatLabel, useBookingCart } from "@/contexts/booking-cart-context";
+import {
+  FUSION_INCLUDED_EVENTS,
+  getLinePricing,
+  seatLabel,
+  useBookingCart,
+} from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import {
   cancelPendingBookings,
@@ -25,7 +30,11 @@ type Props = {
 
 export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const reduced = useReducedMotion();
-  const { lines, cartTotal, seatCount, removeLine, clearCart } = useBookingCart();
+  const { lines, cartTotal, seatCount, fusionSeatCount, removeLine, clearCart } = useBookingCart();
+  const missingFusionShows =
+    fusionSeatCount > 0
+      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
+      : [];
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -208,9 +217,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                       const title = line.title ?? ev?.t ?? "Event";
                       const d = ev ? dayOf(ev.d) : null;
                       const isCapacity = line.lineType === "capacity" || line.lineType === "free";
-                      const subtotal = isCapacity
-                        ? (line.quantity ?? 1) * (line.unitPrice ?? 0)
-                        : line.seats.reduce((s, x) => s + x.price, 0);
+                      const pricing = getLinePricing(line, fusionSeatCount);
                       return (
                         <article key={line.eventId} className="rounded-rasa border border-line bg-tint/40 p-4">
                           <div className="flex items-start justify-between gap-2">
@@ -221,9 +228,19 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                                 </p>
                               ) : null}
                               <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
+                              {pricing.freeSeats > 0 ? (
+                                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                                  {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} included free with Fusion Express
+                                </p>
+                              ) : null}
                             </div>
-                            <span className="font-display text-lg font-bold tabular-nums text-burg">
-                              {subtotal === 0 ? "Free" : formatInr(subtotal)}
+                            <span className="text-right font-display text-lg font-bold tabular-nums text-burg">
+                              {pricing.discount > 0 ? (
+                                <span className="mr-1.5 text-xs font-normal text-muted line-through">
+                                  {formatInr(pricing.subtotal)}
+                                </span>
+                              ) : null}
+                              {pricing.total === 0 ? "Free" : formatInr(pricing.total)}
                             </span>
                           </div>
                           {isCapacity ? (
@@ -237,12 +254,24 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                             </div>
                           ) : (
                             <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white px-3 text-sm">
-                              {line.seats.map((s) => (
-                                <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-                                  <span className="font-medium text-plum">{seatLabel(s.id)}</span>
-                                  <span className="tabular-nums text-muted">{formatInr(s.price)}</span>
-                                </li>
-                              ))}
+                              {line.seats.map((s, idx) => {
+                                const isFree = idx < pricing.freeSeats;
+                                return (
+                                  <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
+                                    <span className="font-medium text-plum">{seatLabel(s.id)}</span>
+                                    <span className="tabular-nums text-muted">
+                                      {isFree ? (
+                                        <>
+                                          <span className="mr-1.5 text-xs line-through">{formatInr(s.price)}</span>
+                                          <span className="font-semibold text-emerald-700">Free</span>
+                                        </>
+                                      ) : (
+                                        formatInr(s.price)
+                                      )}
+                                    </span>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           )}
                           <div className="mt-3 flex flex-wrap gap-3">
@@ -269,6 +298,34 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         </article>
                       );
                     })}
+                    {missingFusionShows.length > 0 && onEditShow ? (
+                      <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
+                        <p className="font-semibold text-emerald-900">
+                          Your Fusion Express pass includes {fusionSeatCount} free seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
+                        </p>
+                        <p className="mt-0.5 text-emerald-800/90">
+                          Pick any available seats you like at ₹0 before paying:
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {missingFusionShows.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="rounded-full border border-emerald-600/30 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100 transition"
+                              onClick={() => {
+                                handleClose();
+                                onEditShow(item.id);
+                              }}
+                            >
+                              + Pick seats: {item.shortTitle} (₹0)
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-[0.72rem] leading-snug text-emerald-900/80">
+                          <strong>Note:</strong> Seats are not auto-reserved for shows you don&apos;t select. Please pick your seats above before paying if you plan to attend.
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
 
                   <form

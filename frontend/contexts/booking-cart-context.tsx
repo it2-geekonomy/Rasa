@@ -25,6 +25,30 @@ import {
 
 const STORAGE = "rasa-booking-cart";
 
+export const FUSION_EXPRESS_EVENT_ID = "s12";
+export const FUSION_INCLUDED_EVENTS = [
+  { id: "s8", shortTitle: "Kathak & Khechara Academy (3:30 PM)" },
+  { id: "s14", shortTitle: "Dance Alchemy & Sri Nimishambha (5:45 PM)" },
+] as const;
+export const FUSION_INCLUDED_EVENT_IDS = new Set<string>(
+  FUSION_INCLUDED_EVENTS.map((e) => e.id),
+);
+
+export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
+  const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+  if (isCapacity) {
+    const subtotal = (line.quantity ?? 1) * (line.unitPrice ?? 0);
+    return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
+  }
+  const subtotal = line.seats.reduce((sum, s) => sum + s.price, 0);
+  if (fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(line.eventId)) {
+    const freeSeats = Math.min(fusionSeatCount, line.seats.length);
+    const discount = line.seats.slice(0, freeSeats).reduce((sum, s) => sum + s.price, 0);
+    return { subtotal, discount, total: Math.max(0, subtotal - discount), freeSeats };
+  }
+  return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
+}
+
 export type BookedSeat = {
   id: string;
   eventSeatId?: string;
@@ -78,6 +102,7 @@ type BookingCartContextValue = {
   lineForEvent: (eventId: string) => BookingLine | undefined;
   cartTotal: number;
   seatCount: number;
+  fusionSeatCount: number;
   earliestExpiryMs: number | null;
 };
 
@@ -287,7 +312,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
     [lines],
   );
 
-  const { cartTotal, seatCount, earliestExpiryMs } = useMemo(() => {
+  const { cartTotal, seatCount, fusionSeatCount, earliestExpiryMs } = useMemo(() => {
+    const fusionLine = lines.find((l) => l.eventId === FUSION_EXPRESS_EVENT_ID);
+    const fusionSeatCount = fusionLine ? fusionLine.seats.length : 0;
     let cartTotal = 0;
     let seatCount = 0;
     let earliestExpiryMs: number | null = null;
@@ -298,19 +325,15 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
           earliestExpiryMs = ms;
         }
       }
+      const pricing = getLinePricing(line, fusionSeatCount);
+      cartTotal += pricing.total;
       if (line.lineType === "capacity" || line.lineType === "free") {
-        const qty = line.quantity ?? 1;
-        const up = line.unitPrice ?? 0;
-        cartTotal += qty * up;
-        seatCount += qty;
+        seatCount += line.quantity ?? 1;
       } else {
-        for (const s of line.seats) {
-          cartTotal += s.price;
-          seatCount += 1;
-        }
+        seatCount += line.seats.length;
       }
     }
-    return { cartTotal, seatCount, earliestExpiryMs };
+    return { cartTotal, seatCount, fusionSeatCount, earliestExpiryMs };
   }, [lines]);
 
   const value = useMemo(
@@ -324,6 +347,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       lineForEvent,
       cartTotal,
       seatCount,
+      fusionSeatCount,
       earliestExpiryMs,
     }),
     [
@@ -336,6 +360,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       lineForEvent,
       cartTotal,
       seatCount,
+      fusionSeatCount,
       earliestExpiryMs,
     ],
   );

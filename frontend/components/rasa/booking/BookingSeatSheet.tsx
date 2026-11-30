@@ -7,7 +7,7 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import { publicApi } from "@/lib/public-api";
-import { seatIdsFromLine, useBookingCart } from "@/contexts/booking-cart-context";
+import { FUSION_INCLUDED_EVENT_IDS, seatIdsFromLine, useBookingCart } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
 import { AuditoriumSeatMap, type LiveSeat } from "./AuditoriumSeatMap";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
@@ -65,7 +65,10 @@ function money(value: number) {
 
 export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Props) {
   const reduced = useReducedMotion();
-  const { setSessionSeats, lineForEvent, seatCount } = useBookingCart();
+  const { setSessionSeats, lineForEvent, seatCount, fusionSeatCount } = useBookingCart();
+  const isFusionIncludedShow = Boolean(
+    eventId && fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(eventId),
+  );
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
   const open = Boolean(eventId && sessionId && ev);
@@ -396,6 +399,12 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
                   </button>
                 </div>
               </div>
+              {isFusionIncludedShow ? (
+                <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                  Included free with your Fusion Express pass — pick up to {fusionSeatCount} seat
+                  {fusionSeatCount === 1 ? "" : "s"} anywhere in the auditorium at ₹0!
+                </p>
+              ) : null}
               {error ? (
                 <p className="mt-2 rounded-lg border border-burg/25 bg-burg/5 px-3 py-2 text-sm font-medium text-burg">
                   {error}

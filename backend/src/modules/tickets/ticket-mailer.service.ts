@@ -32,7 +32,7 @@ const passInclude = {
       startAt: true,
       endAt: true,
       capacity: true,
-      event: { select: { title: true, slug: true } },
+      event: { select: { title: true, slug: true, bookingMode: true } },
       venue: { select: { name: true } },
     },
   },
@@ -60,27 +60,50 @@ export class TicketMailer {
   ) {}
 
   async deliver(bookingId: string) {
+    return this.deliverBatch([bookingId]);
+  }
+
+  async deliverBatch(bookingIds: string[]) {
+    const uniqueIds = [...new Set(bookingIds.filter(Boolean))];
+    if (uniqueIds.length === 0) return;
     try {
-      const booking = await this.prisma.booking.findUnique({
-        where: { id: bookingId },
+      const bookings = await this.prisma.booking.findMany({
+        where: { id: { in: uniqueIds }, bookingStatus: 'CONFIRMED' },
         include: passInclude,
+        orderBy: { createdAt: 'asc' },
       });
-      if (!booking || booking.bookingStatus !== 'CONFIRMED' || booking.tickets.length === 0) {
-        return;
-      }
+      const ready = bookings.filter((b) => b.tickets.length > 0);
+      if (ready.length === 0) return;
+
       const apiKey = (this.config.get<string>('resend.apiKey') ?? '').trim();
       const from = (this.config.get<string>('resend.from') ?? '').trim();
       const siteUrl = (this.config.get<string>('siteUrl') ?? 'http://localhost:3000').trim();
       if (!apiKey || !from) {
-        this.logger.warn(`Ticket email skipped for ${booking.bookingReference}: Resend is not configured`);
+        this.logger.warn(
+          `Ticket email skipped for ${ready.map((b) => b.bookingReference).join(', ')}: Resend is not configured`,
+        );
         return;
       }
-      await sendTicketEmail(booking, { apiKey, from, siteUrl });
-      this.logger.log(`Ticket email sent for ${booking.bookingReference}`);
-      await this.notifySoldOutIfNeeded(booking, { apiKey, from });
+
+      // Send one separate email per event/booking
+      for (const b of ready) {
+        const mode = b.session.event.bookingMode;
+        const categoryLabel =
+          mode === 'SEAT_BASED'
+            ? 'Programme'
+            : mode === 'CAPACITY_BASED'
+              ? 'Workshop'
+              : 'Open Entry';
+        await sendGroupedTicketEmail([b], categoryLabel, { apiKey, from, siteUrl });
+        this.logger.log(`Ticket email (${categoryLabel}) sent for ${b.bookingReference}`);
+      }
+
+      for (const b of ready) {
+        await this.notifySoldOutIfNeeded(b, { apiKey, from });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error';
-      this.logger.error(`Ticket email failed for booking ${bookingId}: ${message}`);
+      this.logger.error(`Ticket email failed for bookings [${uniqueIds.join(', ')}]: ${message}`);
     }
   }
 
@@ -143,12 +166,16 @@ export async function qrDataUrl(token: string, siteUrl?: string) {
   return QRCode.toDataURL(qrPayload(token, siteUrl), { width: 360, margin: 1, errorCorrectionLevel: 'M' });
 }
 
-async function sendTicketEmail(
-  booking: PassBooking,
+async function sendGroupedTicketEmail(
+  bookings: PassBooking[],
+  categoryLabel: string,
   options: { apiKey: string; from: string; siteUrl: string },
 ) {
+  const allTickets = bookings.flatMap((booking) =>
+    booking.tickets.map((ticket) => ({ booking, ticket })),
+  );
   const images = await Promise.all(
-    booking.tickets.map(async (ticket) => ({
+    allTickets.map(async ({ ticket }) => ({
       ticket,
       png: await QRCode.toBuffer(qrPayload(ticket.qrToken, options.siteUrl), {
         type: 'png',
@@ -158,6 +185,8 @@ async function sendTicketEmail(
       }),
     })),
   );
+  const refs = bookings.map((b) => b.bookingReference).join(' · ');
+  const primary = bookings[0];
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -166,9 +195,9 @@ async function sendTicketEmail(
     },
     body: JSON.stringify({
       from: `RASA Festival <${options.from}>`,
-      to: [booking.customerEmail],
-      subject: `Your RASA ticket ${booking.bookingReference}`,
-      html: emailHtml(booking, images.map((item) => item.ticket.ticketNumber)),
+      to: [primary.customerEmail],
+      subject: `Your RASA ${categoryLabel} ${allTickets.length === 1 ? 'ticket' : 'tickets'}: ${primary.session.event.title} · ${refs}`,
+      html: groupedEmailHtml(bookings, categoryLabel),
       attachments: images.map((item) => ({
         filename: `${item.ticket.ticketNumber}.png`,
         content: item.png.toString('base64'),
@@ -182,17 +211,21 @@ async function sendTicketEmail(
   }
 }
 
-function emailHtml(booking: PassBooking, ticketNumbers: string[]) {
-  const mainShow = escapeHtml(booking.session.event.title);
-  const mainVenue = escapeHtml(booking.session.venue.name);
-  const mainSlot = `${when.format(booking.session.startAt)} – ${when.format(booking.session.endAt)}`;
-  const total = booking.tickets.length;
+function groupedEmailHtml(bookings: PassBooking[], categoryLabel: string) {
+  const primary = bookings[0];
+  const refs = bookings.map((b) => b.bookingReference).join(' · ');
+  const entries = bookings.flatMap((booking) =>
+    booking.tickets.map((ticket) => ({ booking, ticket })),
+  );
+  const total = entries.length;
+  const showSummary = [...new Set(bookings.map((b) => b.session.event.title))].join(', ');
 
-  const cards = booking.tickets
-    .map((ticket, index) => {
+  const cards = entries
+    .map(({ booking, ticket }, index) => {
       const seat = ticket.bookingSeat?.eventSeat.seat.seatLabel;
       const showTitle = escapeHtml(ticket.session?.event.title ?? booking.session.event.title);
       const venueName = escapeHtml(booking.session.venue.name);
+      const mainSlot = `${when.format(booking.session.startAt)} – ${when.format(booking.session.endAt)}`;
       const slotText = ticket.session
         ? `${when.format(ticket.session.startAt)} – ${when.format(ticket.session.endAt)}`
         : mainSlot;
@@ -208,7 +241,7 @@ function emailHtml(booking: PassBooking, ticketNumbers: string[]) {
                 <tr>
                   <td style="vertical-align:middle;">
                     <span style="font-family:Georgia,serif;font-size:20px;font-weight:700;letter-spacing:0.08em;color:#ffffff;">RASA</span>
-                    <span style="display:inline-block;margin-left:8px;padding:3px 10px;border:1px solid rgba(255,215,122,0.5);border-radius:999px;background:rgba(255,255,255,0.1);font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#ffd77a;vertical-align:middle;">Official Pass</span>
+                    <span style="display:inline-block;margin-left:8px;padding:3px 10px;border:1px solid rgba(255,215,122,0.5);border-radius:999px;background:rgba(255,255,255,0.1);font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#ffd77a;vertical-align:middle;">${escapeHtml(categoryLabel)} Pass</span>
                   </td>
                   <td style="text-align:right;vertical-align:middle;">
                     <div style="font-size:10px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,255,255,0.75);">Ticket ${index + 1} of ${total}</div>
@@ -253,10 +286,10 @@ function emailHtml(booking: PassBooking, ticketNumbers: string[]) {
     <div style="margin:0;padding:24px 12px;background:#f7f2f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#241426;">
       <div style="max-width:600px;margin:0 auto;">
         <div style="margin:0 0 18px;padding:16px 20px;border-radius:14px;border:1px solid #bbf7d0;background:#ecfdf5;">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#059669;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Confirmed</span>
-          <span style="margin-left:8px;font-size:13px;font-weight:700;letter-spacing:0.06em;color:#3f1441;">${escapeHtml(booking.bookingReference)}</span>
+          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#059669;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">Confirmed · ${escapeHtml(categoryLabel)}</span>
+          <span style="margin-left:8px;font-size:13px;font-weight:700;letter-spacing:0.06em;color:#3f1441;">${escapeHtml(refs)}</span>
           <p style="margin:8px 0 0;font-size:14px;color:#241426;">
-            Hello <strong>${escapeHtml(booking.customerName)}</strong>, your ${ticketNumbers.length} RASA Festival ${ticketNumbers.length === 1 ? 'pass is' : 'passes are'} ready for <strong>${mainShow}</strong> (${mainVenue} · ${escapeHtml(mainSlot)}). Show the QR code below at the venue entry.
+            Hello <strong>${escapeHtml(primary.customerName)}</strong>, your ${total} RASA Festival ${categoryLabel.toLowerCase()} ${total === 1 ? 'pass is' : 'passes are'} ready for <strong>${escapeHtml(showSummary)}</strong>. Show the QR code${total === 1 ? '' : 's'} below at the venue entry.
           </p>
         </div>
         ${cards}
