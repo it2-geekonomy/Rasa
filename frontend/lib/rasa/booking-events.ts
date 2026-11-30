@@ -39,10 +39,36 @@ export const PROGRAMME_WORKSHOP_SLUG: Record<string, string> = {
 
 /** Free-entry programme items that still take registration. */
 export const PROGRAMME_REGISTRATION_SLUG: Record<string, string> = {
+  f1: "inauguration-and-dance",
   f4: "tandav-art-show",
   s13: "swasti-gallery-art-exhibition",
+  u2: "organic-food-breakfast",
   u3: "talk-active-health-longevity",
   u8: "interactive-discussion-mahabharata",
   u9: "nritya-naada",
   u12: "meet-the-rasa-artists",
 };
+
+/** Workshop WhatsApp contact numbers keyed by workshop slug. */
+export const WORKSHOP_WHATSAPP_BY_SLUG: Record<string, string> = {
+  "kolu-kalaripayattu": "918618512761",
+  "salsa-workshop": "919845239123",
+  "jive-workshop": "919845239123",
+  "dance-fitness": "919845239123",
+  "carving-rhythm-linocut": "919686696216",
+  "sound-healing-session-1": "919980672201",
+  "sound-healing-session-2": "919980672201",
+  "meipadam-workshop": "919241715008",
+  "bharatanatyam-dikshitar-kriti": "919663727663",
+  "fusion-culinary-exploration": "919663727663",
+  "art-of-drumming": "919663727663",
+  "yoga-raaga": "919663727663",
+};
+
+/** Returns a wa.me URL for a workshop slug or programme event ID, if configured. */
+export function whatsappHrefForWorkshop(slugOrId?: string | null): string | undefined {
+  if (!slugOrId) return undefined;
+  const slug = PROGRAMME_WORKSHOP_SLUG[slugOrId] ?? slugOrId;
+  const phone = WORKSHOP_WHATSAPP_BY_SLUG[slug];
+  return phone ? `https://wa.me/${phone}` : undefined;
+}

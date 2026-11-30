@@ -18,6 +18,7 @@ import {
 import { ListBookingsQueryDto } from '../payments/dto/payment.dto';
 import { bookingInclude, PaymentsService } from '../payments/payments.service';
 import { qrDataUrl, TicketMailer } from '../tickets/ticket-mailer.service';
+import { TicketWhatsappService } from '../tickets/ticket-whatsapp.service';
 
 type AttendeeRecord = {
   name: string;
@@ -34,6 +35,7 @@ export class BookingsService {
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
     private readonly mailer: TicketMailer,
+    private readonly whatsapp: TicketWhatsappService,
     private readonly config: ConfigService,
   ) {}
 
@@ -56,6 +58,7 @@ export class BookingsService {
 
     if (new Prisma.Decimal(booking.totalAmount).isZero()) {
       void this.mailer.deliver(booking.id);
+      void this.whatsapp.deliver(booking.id);
       return { booking, checkout: null };
     }
     const checkout = await this.payments.createCheckout(booking.id);
@@ -104,6 +107,7 @@ export class BookingsService {
     const freeConfirmed = created.filter((b) => b.bookingStatus === 'CONFIRMED');
     for (const b of freeConfirmed) {
       void this.mailer.deliver(b.id);
+      void this.whatsapp.deliver(b.id);
     }
 
     const pendingPaid = created.filter((b) => b.bookingStatus !== 'CONFIRMED');

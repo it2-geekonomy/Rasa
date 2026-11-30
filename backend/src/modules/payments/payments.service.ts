@@ -15,6 +15,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { pageArgs, pageMeta } from '../../common/utils/pagination';
 import { ListPaymentsQueryDto, VerifyPaymentDto } from './dto/payment.dto';
 import { TicketMailer } from '../tickets/ticket-mailer.service';
+import { TicketWhatsappService } from '../tickets/ticket-whatsapp.service';
 import { TicketsService } from '../tickets/tickets.service';
 import { checkoutSignature, signaturesMatch, webhookSignature } from './razorpay.util';
 
@@ -49,6 +50,7 @@ export class PaymentsService {
     private readonly config: ConfigService,
     private readonly tickets: TicketsService,
     private readonly mailer: TicketMailer,
+    private readonly whatsapp: TicketWhatsappService,
   ) {}
 
   async createCheckout(bookingId: string): Promise<CheckoutPayload> {
@@ -204,6 +206,7 @@ export class PaymentsService {
     }
     if (result.outcome === 'confirmed' && result.booking) {
       void this.mailer.deliver(result.booking.id);
+      void this.whatsapp.deliver(result.booking.id);
     }
     const companions = await this.captureCartCompanions(
       dto.razorpayOrderId,
@@ -213,6 +216,7 @@ export class PaymentsService {
     for (const item of companions) {
       if (item.outcome === 'confirmed' && item.booking) {
         void this.mailer.deliver(item.booking.id);
+        void this.whatsapp.deliver(item.booking.id);
       }
     }
     return result.booking;
@@ -249,11 +253,13 @@ export class PaymentsService {
       });
       if (result.outcome === 'confirmed' && result.booking) {
         void this.mailer.deliver(result.booking.id);
+        void this.whatsapp.deliver(result.booking.id);
       }
       const companions = await this.captureCartCompanions(orderId, paymentId);
       for (const item of companions) {
         if (item.outcome === 'confirmed' && item.booking) {
           void this.mailer.deliver(item.booking.id);
+          void this.whatsapp.deliver(item.booking.id);
         }
       }
       if (result.outcome === 'ignored') {
