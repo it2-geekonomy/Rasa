@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { duration, easeOut } from "@/lib/rasa/motion";
 
 const AUDIO_SRC = "/bg%20audio/rasa-roots-theme-1_Lur3BLkc.wav";
 const STORAGE_KEY = "rasa.bg-audio";
@@ -36,6 +37,7 @@ export function BackgroundAudio() {
   const [localMuted, setLocalMuted] = useState<boolean | null>(null);
   const muted = localMuted ?? storedMuted;
   const [playing, setPlaying] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
 
   const clearFade = useCallback(() => {
     if (fadeTimerRef.current !== null) {
@@ -58,18 +60,27 @@ export function BackgroundAudio() {
     [clearFade],
   );
 
-  const startPlayback = useCallback(async () => {
+  const startPlayback = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio) return false;
-    try {
-      audio.muted = false;
-      audio.volume = 0;
-      await audio.play();
+    if (!audio) return Promise.resolve(false);
+    audio.muted = false;
+    audio.volume = 0;
+    const playPromise = audio.play();
+    if (!playPromise) {
       fadeInToTarget(audio);
-      return true;
-    } catch {
-      return false;
+      return Promise.resolve(true);
     }
+    return playPromise
+      .then(() => {
+        fadeInToTarget(audio);
+        return true;
+      })
+      .catch(() => {
+        // Pre-buffer silently while muted so unmuting on first tap is instantaneous.
+        audio.muted = true;
+        void audio.play().catch(() => null);
+        return false;
+      });
   }, [fadeInToTarget]);
 
   useEffect(() => {
@@ -85,39 +96,47 @@ export function BackgroundAudio() {
 
     let cleanedUp = false;
     let listening = false;
+    const gestureEvents = ["touchstart", "touchend", "pointerdown", "click", "keydown"] as const;
+
+    const removeGestureListeners = () => {
+      if (!listening) return;
+      listening = false;
+      for (const ev of gestureEvents) {
+        document.removeEventListener(ev, onFirstGesture, true);
+      }
+    };
 
     const onFirstGesture = () => {
       if (cleanedUp) return;
       void startPlayback().then((ok) => {
-        if (ok && listening) {
-          listening = false;
-          window.removeEventListener("pointerdown", onFirstGesture);
-          window.removeEventListener("keydown", onFirstGesture);
+        if (ok) {
+          setPromptOpen(false);
+          removeGestureListeners();
         }
       });
     };
 
     void startPlayback().then((ok) => {
       if (!ok && !cleanedUp) {
+        setPromptOpen(true);
         listening = true;
-        window.addEventListener("pointerdown", onFirstGesture, { passive: true });
-        window.addEventListener("keydown", onFirstGesture, { passive: true });
+        for (const ev of gestureEvents) {
+          document.addEventListener(ev, onFirstGesture, { capture: true, passive: true });
+        }
       }
     });
 
     return () => {
       cleanedUp = true;
       clearFade();
-      if (listening) {
-        window.removeEventListener("pointerdown", onFirstGesture);
-        window.removeEventListener("keydown", onFirstGesture);
-      }
+      removeGestureListeners();
     };
   }, [muted, startPlayback, clearFade]);
 
   function toggleMute() {
     const nextMuted = !muted;
     setLocalMuted(nextMuted);
+    setPromptOpen(false);
     window.localStorage.setItem(STORAGE_KEY, nextMuted ? "muted" : "on");
     const audio = audioRef.current;
     if (!audio) return;
@@ -129,17 +148,88 @@ export function BackgroundAudio() {
     }
   }
 
+  function acceptSound() {
+    setLocalMuted(false);
+    setPromptOpen(false);
+    window.localStorage.setItem(STORAGE_KEY, "on");
+    void startPlayback();
+  }
+
+  function declineSound() {
+    setLocalMuted(true);
+    setPromptOpen(false);
+    window.localStorage.setItem(STORAGE_KEY, "muted");
+    clearFade();
+    audioRef.current?.pause();
+  }
+
   return (
     <>
       <audio
         ref={audioRef}
         src={AUDIO_SRC}
+        autoPlay
         loop
+        playsInline
         preload="auto"
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          if (!audioRef.current?.muted) setPlaying(true);
+        }}
+        onVolumeChange={() => {
+          const a = audioRef.current;
+          if (a) setPlaying(!a.paused && !a.muted);
+        }}
         onPause={() => setPlaying(false)}
         aria-hidden
       />
+      <AnimatePresence>
+        {promptOpen && !muted && !playing ? (
+          <motion.div
+            key="audio-prompt"
+            role="dialog"
+            aria-label="Festival background music"
+            initial={reduced ? false : { opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? undefined : { opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: duration.fast, ease: easeOut }}
+            className="fixed right-4 bottom-18 z-45 w-[min(calc(100vw-2rem),21rem)] rounded-2xl border border-plum/15 bg-white p-4 shadow-[0_12px_32px_rgba(36,20,38,0.18)] max-lg:right-3 max-lg:bottom-[calc(124px+env(safe-area-inset-bottom))]"
+          >
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-tint2 text-burg" aria-hidden>
+                <svg viewBox="0 0 24 24" className="size-4.5 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-base font-semibold leading-snug text-plum">
+                  Experience RASA with music
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  Tap play to listen to our festival melody while you explore.
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={acceptSound}
+                    className="inline-flex min-h-9 items-center justify-center rounded-full bg-burg px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-burg-d"
+                  >
+                    Play music
+                  </button>
+                  <button
+                    type="button"
+                    onClick={declineSound}
+                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-tint hover:text-plum"
+                  >
+                    Mute
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       <button
         type="button"
         onClick={toggleMute}
@@ -152,6 +242,12 @@ export function BackgroundAudio() {
             : "border-plum/20 bg-white/95 text-plum ring-2 ring-plum/10 hover:ring-plum/25"
         }`}
       >
+        {!muted && !playing ? (
+          <span
+            className="pointer-events-none absolute inset-0 animate-ping rounded-full bg-plum/20"
+            aria-hidden
+          />
+        ) : null}
         <span className="relative flex h-4 items-center justify-center gap-[3px]" aria-hidden>
           {BAR_SPECS.map((bar, idx) => {
             const active = !muted && playing && !reduced;
