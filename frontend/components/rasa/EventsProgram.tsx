@@ -39,6 +39,7 @@ type PublishedEventRow = {
     startAt: string;
     endAt: string | null;
     capacity: number | null;
+    remaining?: number | null;
     price: string | number;
     venue: { id: string; name: string };
   }>;
@@ -60,6 +61,8 @@ type LiveProgrammeItem = {
   sessionId: string;
   bookingMode: "SEAT_BASED" | "CAPACITY_BASED" | "FREE_ENTRY";
   price: number;
+  capacity: number | null;
+  totalCapacity: number | null;
   bannerImage: string | null;
   artists: Array<{ slug: string; name: string }>;
 };
@@ -135,6 +138,8 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
       sessionId: session.id,
       bookingMode: row.bookingMode,
       price: Number(session.price ?? 0),
+      capacity: session.remaining !== undefined ? session.remaining : (session.capacity ?? null),
+      totalCapacity: session.capacity ?? null,
       bannerImage: row.bannerImage,
       artists: row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name })),
     });
@@ -332,6 +337,8 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
                     onPickTickets={onPickTickets}
                     sessionId={sessionId}
                     unitPrice={unitPrice}
+                    maxTickets={live?.capacity ?? null}
+                    totalCapacity={live?.totalCapacity ?? null}
                     isSeatBased={isSeatBased}
                   />
                 );

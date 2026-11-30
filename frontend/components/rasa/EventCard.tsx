@@ -40,6 +40,8 @@ type Props = {
   onPickTickets?: () => void;
   sessionId?: string | null;
   unitPrice?: number;
+  maxTickets?: number | null;
+  totalCapacity?: number | null;
   isSeatBased?: boolean;
 };
 
@@ -51,6 +53,8 @@ export function EventCard({
   onPickTickets,
   sessionId,
   unitPrice,
+  maxTickets,
+  totalCapacity,
   isSeatBased,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen ?? false);
@@ -133,6 +137,19 @@ export function EventCard({
             <span className="inline-block rounded-full border border-line bg-white px-3 py-0.5 text-[0.85rem] font-medium text-plum max-md:px-2 max-md:py-0.5 max-md:text-[0.72rem]">
               {TLAB[e.ty]}
             </span>
+            {!isSeatBased && totalCapacity != null && maxTickets != null ? (
+              <span
+                className={`inline-block rounded-full px-3 py-0.5 text-[0.82rem] font-semibold max-md:px-2 max-md:py-0.5 max-md:text-[0.7rem] ${
+                  maxTickets === 0
+                    ? "bg-burg/10 text-burg"
+                    : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                }`}
+              >
+                {maxTickets === 0
+                  ? `Sold out (0 of ${totalCapacity} slots)`
+                  : `${maxTickets} of ${totalCapacity} slots available`}
+              </span>
+            ) : null}
             {e.pair ? (
               <span className="inline-block max-w-full rounded-2xl border border-plum bg-white px-3.5 py-1.5 text-left text-[0.85rem] font-medium text-plum max-md:px-2.5 max-md:py-1 max-md:text-xs">
                 {e.pair}
@@ -142,10 +159,11 @@ export function EventCard({
         </button>
         {(() => {
           const waHref = whatsappHrefForWorkshop(e.id);
-          if (!onPickTickets && !waHref) return null;
+          const showPickButton = Boolean(onPickTickets && isSeatBased);
+          if (!showPickButton && !waHref) return null;
           return (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 max-md:mt-1.5">
-              {onPickTickets ? (
+              {showPickButton ? (
                 <button
                   type="button"
                   className={`inline-flex min-h-11 items-center rounded-full border-2 border-plum px-4 py-2 text-sm font-bold transition hover:bg-tint max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs ${
@@ -154,12 +172,8 @@ export function EventCard({
                   onClick={onPickTickets}
                 >
                   {inCart
-                    ? isSeatBased
-                      ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
-                      : `In cart (${ticketCount} ticket${ticketCount === 1 ? "" : "s"})`
-                    : (unitPrice ?? 0) === 0
-                      ? "Get free tickets"
-                      : "Get tickets"}
+                    ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
+                    : "Get tickets"}
                 </button>
               ) : null}
               {waHref ? <WhatsAppIconLink href={waHref} label={`WhatsApp for ${e.t}`} size="sm" /> : null}
@@ -258,74 +272,66 @@ export function EventCard({
         </AnimatePresence>
       </div>
       <div className="justify-self-end">
-        {isSeatBased ? (
-          <button
-            type="button"
-            onClick={onPickTickets}
-            className={`inline-flex min-h-9 items-center justify-center rounded-full border-2 px-3 py-1 text-xs font-bold shadow-xs transition max-md:min-h-8 max-md:px-2 max-md:text-[11px] ${
-              inCart
-                ? "border-burg bg-burg text-white hover:bg-burg-d"
-                : "border-plum bg-white text-plum hover:bg-plum hover:text-white"
-            }`}
-            title={inCart ? "Edit seats in cart" : "Select seats"}
-          >
-            {inCart ? `${ticketCount} seat${ticketCount === 1 ? "" : "s"}` : "Seats"}
-          </button>
-        ) : sessionId ? (
-          ticketCount > 0 ? (
-            <div
-              className="inline-flex items-center gap-1 rounded-full border-2 border-burg bg-burg/5 p-0.5 text-plum shadow-xs"
-              role="group"
-              aria-label={`Tickets for ${e.t}`}
-            >
-              <button
-                type="button"
-                className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white max-md:size-6 max-md:text-xs"
-                onClick={() => {
-                  if (ticketCount <= 1) {
-                    removeLine(e.id);
-                    toast(`Removed "${e.t}" from cart`);
-                  } else {
-                    setCapacitySession(e.id, sessionId, ticketCount - 1, unitPrice ?? 0, e.t);
-                    toast(`Updated tickets: ${ticketCount - 1}`);
-                  }
-                }}
-                aria-label="Decrease tickets"
-              >
-                −
-              </button>
-              <span className="min-w-6 text-center font-display text-sm font-bold text-burg tabular-nums max-md:min-w-5 max-md:text-xs">
-                {ticketCount}
-              </span>
-              <button
-                type="button"
-                className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white max-md:size-6 max-md:text-xs"
-                onClick={() => {
-                  setCapacitySession(e.id, sessionId, ticketCount + 1, unitPrice ?? 0, e.t);
-                  toast(`Updated tickets: ${ticketCount + 1}`);
-                }}
-                aria-label="Increase tickets"
-              >
-                +
-              </button>
-            </div>
+        {!isSeatBased && sessionId ? (
+          maxTickets === 0 && ticketCount === 0 ? (
+            <span className="inline-flex min-h-9 items-center rounded-full border border-burg/25 bg-burg/10 px-3 py-1 text-xs font-bold text-burg max-md:min-h-8 max-md:px-2.5 max-md:text-[11px]">
+              Sold out
+            </span>
           ) : (
+          <div
+            className={`inline-flex items-center gap-1 rounded-full border-2 p-0.5 shadow-xs transition ${
+              ticketCount > 0
+                ? "border-burg bg-burg/5 text-plum"
+                : "border-plum/40 bg-white text-plum"
+            }`}
+            role="group"
+            aria-label={`Tickets for ${e.t}`}
+          >
             <button
               type="button"
+              disabled={ticketCount === 0}
+              className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-burg max-md:size-6 max-md:text-xs"
               onClick={() => {
-                setCapacitySession(e.id, sessionId, 1, unitPrice ?? 0, e.t);
+                if (ticketCount <= 1) {
+                  removeLine(e.id);
+                  toast(`Removed "${e.t}" from cart`);
+                } else {
+                  setCapacitySession(e.id, sessionId, ticketCount - 1, unitPrice ?? 0, e.t);
+                  toast(`Updated tickets: ${ticketCount - 1}`);
+                }
+              }}
+              aria-label={`Decrease tickets for ${e.t}`}
+            >
+              −
+            </button>
+            <span
+              className={`min-w-6 text-center font-display text-sm font-bold tabular-nums max-md:min-w-5 max-md:text-xs ${
+                ticketCount > 0 ? "text-burg" : "text-plum"
+              }`}
+            >
+              {ticketCount}
+            </span>
+            <button
+              type="button"
+              disabled={maxTickets != null && ticketCount >= maxTickets}
+              className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-burg max-md:size-6 max-md:text-xs"
+              onClick={() => {
+                if (maxTickets != null && ticketCount >= maxTickets) return;
+                const next = maxTickets != null ? Math.min(maxTickets, ticketCount + 1) : ticketCount + 1;
+                setCapacitySession(e.id, sessionId, next, unitPrice ?? 0, e.t);
                 toast(
-                  (unitPrice ?? 0) === 0
-                    ? `Added 1 free ticket for "${e.t}" to cart`
-                    : `Added 1 ticket for "${e.t}" to cart`
+                  ticketCount === 0
+                    ? (unitPrice ?? 0) === 0
+                      ? `Added 1 free ticket for "${e.t}" to cart`
+                      : `Added 1 ticket for "${e.t}" to cart`
+                    : `Updated tickets: ${next}`,
                 );
               }}
-              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border-2 border-plum bg-white px-3 py-1 text-xs font-bold text-plum shadow-xs transition hover:border-burg hover:bg-burg hover:text-white max-md:min-h-8 max-md:px-2.5 max-md:text-[11px]"
-              aria-label={`Add ticket for ${e.t}`}
+              aria-label={`Increase tickets for ${e.t}`}
             >
-              <span className="text-sm font-black leading-none">+</span>
-              <span>Ticket</span>
+              +
             </button>
+          </div>
           )
         ) : null}
       </div>

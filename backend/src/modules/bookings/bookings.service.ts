@@ -70,22 +70,44 @@ export class BookingsService {
   }
 
   async createCart(dto: CreateCartBookingDto) {
+    const FUSION_SLUG = 'fusion-express';
+    const FUSION_INCLUDED_SLUGS = new Set([
+      'kathak-and-bharatanatyam',
+      'dance-alchemy-and-nimishambha',
+    ]);
+
     const created = await this.prisma.$transaction(async (tx) => {
+      // Load sessions first so we can process Fusion Express before included Saturday shows
+      const entries = await Promise.all(
+        dto.items.map(async (item) => {
+          const session = await tx.eventSession.findUnique({
+            where: { id: item.eventSessionId },
+            include: {
+              event: { select: { id: true, slug: true, status: true, bookingMode: true } },
+            },
+          });
+          if (!session) {
+            throw new NotFoundException('Session not found');
+          }
+          if (session.event.status !== 'PUBLISHED') {
+            throw new BadRequestException('This event is not open for booking');
+          }
+          if (session.status === 'CANCELLED' || session.status === 'SOLD_OUT') {
+            throw new ConflictException('This session is not available for booking');
+          }
+          return { item, session };
+        }),
+      );
+
+      // Process Fusion Express first to know how many complimentary seats it unlocks
+      const ordered = [
+        ...entries.filter((e) => e.session.event.slug === FUSION_SLUG),
+        ...entries.filter((e) => e.session.event.slug !== FUSION_SLUG),
+      ];
+
+      let fusionSeatCount = 0;
       const results = [];
-      for (const item of dto.items) {
-        const session = await tx.eventSession.findUnique({
-          where: { id: item.eventSessionId },
-          include: { event: { select: { id: true, status: true, bookingMode: true } } },
-        });
-        if (!session) {
-          throw new NotFoundException('Session not found');
-        }
-        if (session.event.status !== 'PUBLISHED') {
-          throw new BadRequestException('This event is not open for booking');
-        }
-        if (session.status === 'CANCELLED' || session.status === 'SOLD_OUT') {
-          throw new ConflictException('This session is not available for booking');
-        }
+      for (const { item, session } of ordered) {
         const singleDto: CreateBookingDto = {
           eventSessionId: item.eventSessionId,
           holdToken: item.holdToken,
@@ -95,19 +117,35 @@ export class BookingsService {
           customerEmail: dto.customerEmail,
           customerPhone: dto.customerPhone,
         };
+        const isIncludedSatShow =
+          fusionSeatCount > 0 && FUSION_INCLUDED_SLUGS.has(session.event.slug);
+
         const booking =
           session.event.bookingMode === BookingMode.SEAT_BASED
-            ? await this.createSeatBooking(tx, singleDto, session.price)
+            ? await this.createSeatBooking(
+                tx,
+                singleDto,
+                session.price,
+                isIncludedSatShow
+                  ? { freeSeatsCount: fusionSeatCount, deferFreeConfirm: true }
+                  : undefined,
+              )
             : await this.createCapacityBooking(tx, singleDto, session);
+
+        if (session.event.slug === FUSION_SLUG) {
+          fusionSeatCount += booking.quantity;
+        }
         results.push(booking);
       }
       return results;
     });
 
     const freeConfirmed = created.filter((b) => b.bookingStatus === 'CONFIRMED');
-    for (const b of freeConfirmed) {
-      void this.mailer.deliver(b.id);
-      void this.whatsapp.deliver(b.id);
+    if (freeConfirmed.length > 0) {
+      void this.mailer.deliverBatch(freeConfirmed.map((b) => b.id));
+      for (const b of freeConfirmed) {
+        void this.whatsapp.deliver(b.id);
+      }
     }
 
     const pendingPaid = created.filter((b) => b.bookingStatus !== 'CONFIRMED');
@@ -247,6 +285,7 @@ export class BookingsService {
     tx: Prisma.TransactionClient,
     dto: CreateBookingDto,
     _sessionPrice: Prisma.Decimal,
+    options?: { freeSeatsCount?: number; deferFreeConfirm?: boolean },
   ) {
     if (!dto.holdToken) {
       throw new BadRequestException('A seat hold is required');
@@ -290,6 +329,12 @@ export class BookingsService {
       (sum, seat) => sum.plus(seat.price),
       new Prisma.Decimal(0),
     );
+    const freeCount = Math.min(options?.freeSeatsCount ?? 0, held.length);
+    const discountAmount = held
+      .slice(0, freeCount)
+      .reduce((sum, seat) => sum.plus(seat.price), new Prisma.Decimal(0));
+    const totalAmount = Prisma.Decimal.max(new Prisma.Decimal(0), subtotal.minus(discountAmount));
+
     const attendees: AttendeeRecord[] = held.map((seat, index) => ({
       name: dto.attendees?.[index]?.name ?? dto.customerName,
       email: dto.attendees?.[index]?.email ?? dto.customerEmail,
@@ -304,14 +349,16 @@ export class BookingsService {
       customerPhone: dto.customerPhone,
       quantity: held.length,
       subtotal,
+      discountAmount,
+      totalAmount,
       attendees,
     });
     await tx.bookingSeat.createMany({
       data: [
-        ...held.map((seat) => ({
+        ...held.map((seat, index) => ({
           bookingId: booking.id,
           eventSeatId: seat.id,
-          price: seat.price,
+          price: index < freeCount ? 0 : seat.price,
         })),
         ...covered.map((seat) => ({
           bookingId: booking.id,
@@ -320,7 +367,7 @@ export class BookingsService {
         })),
       ],
     });
-    if (subtotal.isZero()) {
+    if (totalAmount.isZero() && !options?.deferFreeConfirm) {
       return this.payments.confirmFree(tx, booking.id);
     }
     return tx.booking.findUniqueOrThrow({ where: { id: booking.id }, include: bookingInclude });
@@ -370,9 +417,13 @@ export class BookingsService {
       customerPhone: string;
       quantity: number;
       subtotal: Prisma.Decimal;
+      discountAmount?: Prisma.Decimal;
+      totalAmount?: Prisma.Decimal;
       attendees: AttendeeRecord[];
     },
   ) {
+    const discountAmount = input.discountAmount ?? new Prisma.Decimal(0);
+    const totalAmount = input.totalAmount ?? input.subtotal;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         return await tx.booking.create({
@@ -384,8 +435,8 @@ export class BookingsService {
             customerPhone: input.customerPhone.replace(/\s+/g, ''),
             quantity: input.quantity,
             subtotal: input.subtotal,
-            discountAmount: 0,
-            totalAmount: input.subtotal,
+            discountAmount,
+            totalAmount,
             attendees: input.attendees as unknown as Prisma.InputJsonValue,
           },
         });
