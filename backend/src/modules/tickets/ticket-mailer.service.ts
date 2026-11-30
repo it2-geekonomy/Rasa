@@ -260,11 +260,84 @@ function emailHtml(booking: PassBooking, ticketNumbers: string[]) {
           </p>
         </div>
         ${cards}
-        <p style="margin:12px 0 0;text-align:center;font-size:12px;color:#7a6880;">
-          RASA Festival · January 2027 · Prestige Centre for Performing Arts, Bengaluru
+        ${festivalItineraryHtml()}
+        <p style="margin:16px 0 0;text-align:center;font-size:12px;color:#7a6880;">
+          RASA Festival · 8–10 January 2027 · Prestige Centre for Performing Arts, Bengaluru
         </p>
       </div>
     </div>`;
+}
+
+function festivalItineraryHtml() {
+  const days = [
+    {
+      day: 'Friday, 8 January 2027',
+      tag: 'Opening Day',
+      items: [
+        ['4:30 PM – 6:00 PM', 'Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)'],
+        ['4:30 PM onwards', 'TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)'],
+        ['6:30 PM', 'Three Forces, One Stage and Agam Band · Auditorium'],
+      ],
+    },
+    {
+      day: 'Saturday, 9 January 2027',
+      tag: 'Music & Dance',
+      items: [
+        ['10:00 AM – 4:00 PM', 'Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall'],
+        ['3:30 PM', 'A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium'],
+        ['5:00 PM onwards', 'Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)'],
+        ['5:45 PM', 'Dance Alchemy and Sri Nimishambha School of Dance · Auditorium'],
+        ['7:45 PM', 'Fusion Express · Auditorium'],
+      ],
+    },
+    {
+      day: 'Sunday, 10 January 2027',
+      tag: 'Fusion & Finale',
+      items: [
+        ['7:15 AM – 9:30 AM', 'Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre'],
+        ['9:30 AM – 4:00 PM', 'Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration'],
+        ['4:30 PM – 6:00 PM', 'Interactive Discussion on Mahabharata · Amphitheatre (Open for All)'],
+        ['6:00 PM', 'Nritya Naada · Amphitheatre (Open for All)'],
+        ['7:00 PM', "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium"],
+      ],
+    },
+  ];
+
+  const blocks = days
+    .map(
+      (d) => `
+      <tr>
+        <td style="padding:14px 18px 6px;border-top:1px solid #eadfeb;">
+          <div style="font-family:Georgia,serif;font-size:15px;font-weight:700;color:#3f1441;">
+            ${escapeHtml(d.day)}
+            <span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#f5ecf6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#8f2536;">${escapeHtml(d.tag)}</span>
+          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;border-collapse:collapse;">
+            ${d.items
+              .map(
+                ([time, desc]) => `
+              <tr>
+                <td width="128" style="padding:4px 10px 4px 0;vertical-align:top;font-size:12px;font-weight:700;color:#5b1f5d;white-space:nowrap;">${escapeHtml(time)}</td>
+                <td style="padding:4px 0;vertical-align:top;font-size:12px;line-height:1.45;color:#2e1c30;">${escapeHtml(desc)}</td>
+              </tr>`,
+              )
+              .join('')}
+          </table>
+        </td>
+      </tr>`,
+    )
+    .join('');
+
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-collapse:separate;border-spacing:0;border:1px solid #d9c7dc;border-radius:16px;overflow:hidden;background:#ffffff;">
+      <tr>
+        <td style="background:#3f1441;padding:12px 18px;color:#ffffff;">
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#ffd77a;">Festival Itinerary</div>
+          <div style="font-family:Georgia,serif;font-size:17px;font-weight:700;color:#ffffff;margin-top:2px;">RASA 2027 · 8–10 January · PCPA, Bengaluru</div>
+        </td>
+      </tr>
+      ${blocks}
+    </table>`;
 }
 
 function escapeHtml(value: string) {
