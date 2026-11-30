@@ -106,7 +106,7 @@ export function HomeContent({ stats }: Props) {
         <ScrollStagger className="grid grid-cols-4 items-stretch gap-3.5 max-md:grid-cols-2 max-md:gap-3">
           {stats.map(([n, label]) => (
             <div key={label} data-scroll-item className={gridAnimItem}>
-              <div className="flex h-full flex-col justify-center rounded-xl bg-tint px-4 py-3.5 max-md:px-3 max-md:py-3">
+              <div className="flex h-full flex-col justify-start rounded-xl bg-tint px-4 py-3.5 max-md:px-3 max-md:py-3">
                 <b className="font-display text-[2.2rem] leading-none text-plum tabular-nums max-md:text-[1.35rem]">
                   {n}
                 </b>

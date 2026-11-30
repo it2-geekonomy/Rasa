@@ -153,6 +153,7 @@ const MOBILE_TYPE_LABEL: Record<string, string> = {
 export function EventsProgram({ day: initialDay, focusId }: Props) {
   const { day, setDay, mobilePlanOpen, closeMobilePlan } = usePlan();
   const [type, setType] = useState("all");
+  const [venues, setVenues] = useState<string[]>([]);
   const planAsideRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const [liveItems, setLiveItems] = useState<LiveProgrammeItem[] | null>(null);
@@ -208,7 +209,8 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
       (type === "all" ||
         (type === "work" ? e.ty === "work" || e.ws : e.ty === type) ||
         (e.ty === "brk" && type === "perf") ||
-        (e.id === "u3" && type === "perf")),
+        (e.id === "u3" && type === "perf")) &&
+      (venues.length === 0 || venues.includes(venueBucket(e.v, e.t))),
   );
 
   const selectedTicketSessionId = ticketEventId
@@ -275,7 +277,13 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
             </button>
           ))}
         </div>
-        <VenueKey />
+        <VenueKey
+          selected={venues}
+          onToggle={(id) =>
+            setVenues((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
+          }
+          onClear={() => setVenues([])}
+        />
         <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div>
             <p className="mb-3 text-muted">
@@ -386,23 +394,72 @@ function workshopSessionFor(eventId: string, sessionsBySlug: Map<string, { id: s
   return found && found.price > 0 ? found : undefined;
 }
 
-function VenueKey() {
+function venueBucket(v?: string, t?: string) {
+  if (/art (show|exhibition)/i.test(t || "")) return "art";
+  if (v === "Amphitheatre") return "amph";
+  if (v === "Auditorium") return "aud";
+  return "other";
+}
+
+function VenueKey({
+  selected,
+  onToggle,
+  onClear,
+}: {
+  selected: string[];
+  onToggle: (id: string) => void;
+  onClear: () => void;
+}) {
   return (
-    <div className="mb-3.5 flex flex-wrap items-center gap-2 gap-y-2 text-[0.9rem] text-muted max-md:mb-2.5 max-md:gap-x-3 max-md:gap-y-1 max-md:text-xs" role="group" aria-label="Venue colours">
+    <div
+      className="mb-3.5 flex flex-wrap items-center gap-2 gap-y-2 text-[0.9rem] text-muted max-md:mb-2.5 max-md:gap-x-3 max-md:gap-y-1.5 max-md:text-xs"
+      role="group"
+      aria-label="Filter by venue"
+    >
       {[
-        ["sw-amph", "#f4dce0", "Amphitheatre"],
-        ["sw-aud", "#ece1ed", "Auditorium"],
-        ["sw-art", "#fff", "Art shows"],
-        ["sw-other", "#fff", "Rehearsal Studio and Banquet Hall"],
-      ].map(([cls, bg, label]) => (
-        <span key={label} className="inline-flex items-center gap-1.5">
-          <i
-            className="inline-block size-[18px] rounded-[5px] border border-[#cdb9cf] max-md:size-3.5"
-            style={{ background: bg }}
-          />
-          {label}
-        </span>
-      ))}
+        ["amph", "#f4dce0", "Amphitheatre"],
+        ["aud", "#ece1ed", "Auditorium"],
+        ["art", "#fff", "Art shows"],
+        ["other", "#fff", "Rehearsal Studio and Banquet Hall"],
+      ].map(([id, bg, label]) => {
+        const checked = selected.includes(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            role="checkbox"
+            aria-checked={checked}
+            onClick={() => onToggle(id)}
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors hover:text-plum ${
+              checked ? "font-bold text-plum" : "text-muted"
+            }`}
+          >
+            <span
+              className={`inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors max-md:size-4 ${
+                checked ? "border-plum bg-plum text-white" : "border-[#cdb9cf]"
+              }`}
+              style={checked ? undefined : { background: bg }}
+              aria-hidden
+            >
+              {checked ? (
+                <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3.5 8.5l3 3 6-6.5" />
+                </svg>
+              ) : null}
+            </span>
+            <span>{label}</span>
+          </button>
+        );
+      })}
+      {selected.length > 0 ? (
+        <button
+          type="button"
+          onClick={onClear}
+          className="ml-1 text-xs font-semibold text-burg underline hover:text-plum"
+        >
+          Reset
+        </button>
+      ) : null}
     </div>
   );
 }

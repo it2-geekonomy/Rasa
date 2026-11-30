@@ -35,7 +35,7 @@ export default function PartnersPage() {
               <div className="mt-3.5 flex flex-wrap gap-2.5">
                 <a
                   className={btn}
-                  href="https://www.hcgfoundation.org/give-a-gift/index.aspx"
+                  href="https://www.hcgfoundation.org/donate"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -140,11 +140,11 @@ function DonatePanel({
 }) {
   return (
   <>
-    <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">{heading}</h2>
-    <section className="grid min-w-0 items-start gap-6 overflow-hidden rounded-2xl bg-tint p-[22px] max-md:grid-cols-1 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-      <div className="flex justify-center max-md:mx-auto">{qr}</div>
+    <h2 className="mb-4 mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">{heading}</h2>
+    <section className="grid min-w-0 grid-cols-1 items-start gap-6 overflow-hidden rounded-2xl bg-tint p-[22px] sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)] md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+      <div className="flex justify-start sm:justify-center">{qr}</div>
       <div className="min-w-0">
-        <div className="mb-4 flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+        <div className="mb-4 flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
           <a
             href={websiteHref}
             target="_blank"
@@ -164,7 +164,7 @@ function DonatePanel({
             href={websiteHref}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${btnLine} w-full text-center text-sm sm:w-auto sm:shrink-0`}
+            className={`${btnLine} w-auto shrink-0 text-center text-sm`}
           >
             Visit {websiteLabel}
           </a>
@@ -197,11 +197,11 @@ function IhduaActions() {
 function UpiRow({ upi, note }: { upi: string; note: string }) {
   return (
     <>
-      <div className="mt-3.5 flex min-w-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-        <code className="box-border w-full min-w-0 max-w-full [overflow-wrap:anywhere] break-all rounded-[10px] border border-line bg-white px-3 py-2.5 font-lab text-[0.9rem] font-semibold leading-snug text-plum sm:w-auto sm:max-w-[min(100%,26rem)] md:max-w-[min(100%,30rem)] sm:text-[1.05rem] md:tracking-wide md:text-[1.15rem]">
+      <div className="mt-3.5 flex min-w-0 flex-wrap items-center gap-2.5">
+        <code className="box-border w-fit min-w-0 max-w-full [overflow-wrap:anywhere] break-all rounded-[10px] border border-line bg-white px-3 py-2.5 font-lab text-[0.9rem] font-semibold leading-snug text-plum sm:max-w-[min(100%,26rem)] md:max-w-[min(100%,30rem)] sm:text-[1.05rem] md:tracking-wide md:text-[1.15rem]">
           {upi}
         </code>
-        <CopyButton text={upi} className="w-full shrink-0 sm:w-auto" />
+        <CopyButton text={upi} className="w-auto shrink-0" />
       </div>
       <p className="mt-3.5 text-pretty text-[0.9rem] leading-relaxed text-muted">{note}</p>
     </>

@@ -340,11 +340,19 @@ export function BookingLive() {
             </button>
           </div>
           <AuditoriumSeatMap selected={selected} onToggle={toggleSeat} live={live} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-line bg-white p-4">
-            <p className="font-semibold text-plum">
-              {picked.length} seat{picked.length === 1 ? "" : "s"} · {money(total)}
-            </p>
-            <button type="button" className={btn} disabled={busy || picked.length === 0} onClick={holdAndContinue}>
+          <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-plum/15 bg-white/95 p-3.5 shadow-lg backdrop-blur-md lg:bottom-4">
+            <div className="min-w-0">
+              <p className="font-semibold text-plum">
+                {picked.length} seat{picked.length === 1 ? "" : "s"} · {money(total)}
+              </p>
+              {error ? <p className="mt-0.5 text-xs font-medium text-burg">{error}</p> : null}
+            </div>
+            <button
+              type="button"
+              className={`${btn} disabled:cursor-not-allowed disabled:opacity-45`}
+              disabled={busy || picked.length === 0}
+              onClick={holdAndContinue}
+            >
               {busy ? "Holding…" : "Continue"}
             </button>
           </div>

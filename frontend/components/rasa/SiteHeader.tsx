@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { duration, easeOut } from "@/lib/rasa/motion";
+import { easeOut } from "@/lib/rasa/motion";
 import { RasaImage } from "./RasaImage";
 import { MAIN_LINKS, SUB_NAV, groupForPath, subSlug } from "@/lib/rasa/nav";
 
@@ -25,6 +25,18 @@ export function SiteHeader() {
       { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "power2.out", delay: 0.08 },
     );
   }, [reduced]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, [menuOpen]);
   const group = groupForPath(pathname);
   const headerGroup = group === "artists" ? "festival" : group;
   const sub = subSlug(pathname);
@@ -40,7 +52,7 @@ export function SiteHeader() {
               alt="RASA, Roots to Rhythm"
               width={900}
               height={450}
-              className="!h-8 !w-auto md:!h-[52px]"
+              className="!h-10 !w-auto md:!h-[52px]"
               priority
             />
           </span>
@@ -72,9 +84,11 @@ export function SiteHeader() {
           </Link>
         </nav>
         <div className="ml-auto flex items-center gap-2 lg:hidden">
-          <Link href="/booking" className={btnBook}>
-            Tickets
-          </Link>
+          {!menuOpen ? (
+            <Link href="/booking" className={btnBook}>
+              Tickets
+            </Link>
+          ) : null}
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-full border border-line bg-white text-plum hover:bg-tint"
@@ -94,62 +108,116 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-      <AnimatePresence initial={false}>
+      <AnimatePresence>
         {menuOpen ? (
           <motion.nav
             key="mobile-nav"
-            initial={reduced ? false : { opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? undefined : { opacity: 0, y: -12 }}
-            transition={{ duration: duration.fast, ease: easeOut }}
-            className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto bg-white px-5 pt-20 pb-8 lg:hidden"
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.25, ease: "easeOut" } }}
+            exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.28, ease: "easeInOut" } }}
+            className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto overscroll-contain bg-white px-5 pt-16 pb-6 lg:hidden"
             aria-label="Mobile menu"
           >
-            <div className="grid gap-1.5">
+            <motion.div
+              initial={reduced ? false : "hidden"}
+              animate="visible"
+              variants={{
+                hidden: {},
+                visible: { transition: { staggerChildren: 0.045, delayChildren: 0.08 } },
+              }}
+              className="mx-auto my-auto w-full max-w-md min-w-0 divide-y divide-line/60"
+            >
               {MAIN_LINKS.map((item, idx) => {
                 const active = item.group === headerGroup;
+                const num = String(idx + 1).padStart(2, "0");
                 return (
                   <motion.div
                     key={item.href}
-                    initial={reduced ? false : { opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: duration.fast, ease: easeOut, delay: reduced ? 0 : idx * 0.03 }}
+                    variants={
+                      reduced
+                        ? undefined
+                        : {
+                            hidden: { opacity: 0, y: 14 },
+                            visible: { opacity: 1, y: 0, transition: { duration: 0.34, ease: easeOut } },
+                          }
+                    }
+                    whileTap={reduced ? undefined : { scale: 0.985 }}
                   >
                     <Link
                       href={item.href}
                       onClick={() => setOpenForPath(null)}
-                      className={`flex min-h-12 items-center justify-between rounded-2xl px-4 py-3 text-[1.08rem] no-underline transition-colors ${
-                        active
-                          ? "bg-tint2 font-bold text-plum ring-1 ring-plum/10"
-                          : "font-medium text-ink hover:bg-tint"
+                      className={`group flex min-w-0 items-center justify-between gap-3 py-3 no-underline transition-colors ${
+                        active ? "text-plum" : "text-ink/85 hover:text-plum"
                       }`}
                     >
-                      <span>{item.label}</span>
-                      {active ? <span className="size-2 rounded-full bg-burg" aria-hidden /> : null}
+                      <span className="flex min-w-0 items-baseline gap-3">
+                        <span
+                          className={`shrink-0 font-lab text-[0.7rem] font-semibold tracking-widest ${
+                            active ? "text-burg" : "text-muted/60 group-hover:text-plum/70"
+                          }`}
+                        >
+                          {num}
+                        </span>
+                        <span
+                          className={`truncate font-display text-[1.25rem] leading-tight tracking-tight sm:text-[1.55rem] ${
+                            active ? "font-bold text-plum" : "font-medium"
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </span>
+                      {active ? (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-tint2 px-2.5 py-0.5 font-lab text-[0.68rem] font-semibold uppercase tracking-wider text-burg">
+                          <span className="size-1.5 rounded-full bg-burg" aria-hidden />
+                          Active
+                        </span>
+                      ) : (
+                        <svg
+                          viewBox="0 0 20 20"
+                          className="size-4 shrink-0 text-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-plum"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden
+                        >
+                          <path d="M7.5 5l5 5-5 5" />
+                        </svg>
+                      )}
                     </Link>
                   </motion.div>
                 );
               })}
-            </div>
-            <div className="mt-6 border-t border-line pt-5">
+            </motion.div>
+
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, ease: easeOut, delay: reduced ? 0 : 0.24 }}
+              className="mx-auto mt-6 flex w-full max-w-md flex-col items-center border-t border-line/70 pt-5 text-center"
+            >
               <Link
                 href="/booking"
                 onClick={() => setOpenForPath(null)}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-burg to-[#7c1422] px-6 py-3 text-base font-bold text-white no-underline shadow-sm shadow-burg/25"
+                className="inline-flex min-h-12 w-full max-w-[280px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-burg to-[#7c1422] px-8 py-3 text-base font-bold text-white no-underline shadow-md shadow-burg/25 transition-transform active:scale-[0.98]"
               >
-                Book tickets
+                <span>Book tickets</span>
+                <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M4 10h12M11 5l5 5-5 5" />
+                </svg>
               </Link>
-              <p className="mt-3 text-center text-xs text-muted">
+              <p className="mt-3 text-sm tracking-wide text-muted">
                 8–10 Jan 2027 · Prestige Centre for Performing Arts, Bengaluru
               </p>
-            </div>
+            </motion.div>
           </motion.nav>
         ) : null}
       </AnimatePresence>
       {subs ? (
         <div className="border-t border-line/70 bg-gradient-to-b from-tint/85 to-white/70">
           {/* Desktop: spring-animated editorial tab bar */}
-          <div className="mx-auto hidden max-w-[1240px] gap-1 px-6 md:flex" role="navigation" aria-label="Section">
+          <div className="mx-auto hidden max-w-[1240px] gap-1 px-6 lg:flex" role="navigation" aria-label="Section">
             {subs.map(([slug, label]) => {
               const href = slug === "events" ? "/events" : `/${slug}`;
               const on = sub === slug || (slug === "events" && pathname.startsWith("/events"));
@@ -175,42 +243,46 @@ export function SiteHeader() {
             })}
           </div>
 
-          {/* Mobile: slim single-row icon+label architectural tab strip (all items visible, no scroll) */}
-          <div className="px-2 py-1.5 md:hidden" role="navigation" aria-label="Section">
+          {/* Mobile / Tablet (<lg): high-contrast single-row tab strip (all items visible, no scroll) */}
+          <div className="bg-tint/85 px-2.5 py-2 lg:hidden" role="navigation" aria-label="Section">
             <div
-              className="grid gap-1"
+              className="grid gap-1.5"
               style={{ gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))` }}
             >
               {subs.map(([slug, label]) => {
                 const href = slug === "events" ? "/events" : `/${slug}`;
                 const on = sub === slug || (slug === "events" && pathname.startsWith("/events"));
-                const shortLabel = slug === "exhibitions" ? "Exhibits" : label;
+                const compact = subs.length > 3;
+                const shortLabel = compact && slug === "exhibitions" ? "Exhibits" : label;
                 return (
                   <Link
                     key={slug}
                     href={href}
-                    className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center no-underline transition-colors ${
-                      on ? "text-plum" : "text-muted hover:text-ink"
-                    }`}
+                    className={`relative flex items-center justify-center rounded-xl text-center no-underline transition-colors ${
+                      compact
+                        ? "flex-col gap-1 px-1 py-2"
+                        : "min-h-10 flex-row gap-2 px-3 py-2"
+                    } ${on ? "text-white" : "text-ink hover:text-plum"}`}
                   >
                     {on ? (
                       <motion.span
                         layoutId="mobile-sub-active"
                         transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 34 }}
-                        className="absolute inset-0 rounded-xl bg-white shadow-[0_1px_6px_rgba(91,31,93,0.12)] ring-1 ring-plum/12"
+                        className="absolute inset-0 rounded-xl bg-plum shadow-sm shadow-plum/25"
                       />
-                    ) : null}
+                    ) : (
+                      <span className="absolute inset-0 rounded-xl border border-line bg-white" />
+                    )}
+                    <SubNavIcon
+                      slug={slug}
+                      className={`relative z-10 shrink-0 ${
+                        compact ? "size-4" : "size-[18px]"
+                      } ${on ? "text-white" : "text-plum"}`}
+                    />
                     <span
-                      className={`relative z-10 flex size-6 items-center justify-center rounded-lg transition-colors ${
-                        on ? "bg-tint2/80 text-burg" : "text-muted/80"
-                      }`}
-                    >
-                      <SubNavIcon slug={slug} className="size-3.5" />
-                    </span>
-                    <span
-                      className={`relative z-10 w-full truncate text-[0.65rem] leading-none tracking-tight ${
-                        on ? "font-bold text-plum" : "font-medium"
-                      }`}
+                      className={`relative z-10 truncate leading-tight ${
+                        compact ? "w-full text-[0.74rem]" : "text-[0.84rem]"
+                      } ${on ? "font-bold text-white" : "font-semibold text-ink"}`}
                     >
                       {shortLabel}
                     </span>
@@ -262,6 +334,36 @@ function SubNavIcon({ slug, className }: { slug: string; className?: string }) {
           <path d="M7.5 7.5V6a2.5 2.5 0 015 0v1.5" />
         </svg>
       );
+    case "booking":
+      return (
+        <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 7a1.5 1.5 0 011.5-1.5h11A1.5 1.5 0 0117 7v1.8a1.5 1.5 0 000 2.4V13a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 013 13v-1.8a1.5 1.5 0 000-2.4V7z" />
+          <path d="M12.5 5.5v9" strokeDasharray="2 2" />
+        </svg>
+      );
+    case "faq":
+      return (
+        <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="10" cy="10" r="7" />
+          <path d="M8.2 8a2 2 0 013.8.7c0 1.3-2 1.7-2 2.8M10 14.2h.01" />
+        </svg>
+      );
+    case "about":
+      return (
+        <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="10" cy="10" r="7" />
+          <path d="M10 9v4.5M10 6.5h.01" />
+        </svg>
+      );
+    case "team":
+      return (
+        <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="7.5" cy="7" r="2.5" />
+          <path d="M3 16c.6-2.5 2.2-3.8 4.5-3.8s3.9 1.3 4.5 3.8" />
+          <circle cx="13.5" cy="8" r="2" />
+          <path d="M13.5 12.2c1.7 0 3 .9 3.5 2.8" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -273,4 +375,4 @@ function SubNavIcon({ slug, className }: { slug: string; className?: string }) {
 }
 
 const btnBook =
-  "inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-burg to-[#7c1422] px-3.5 py-1.5 text-[0.8rem] font-bold text-white no-underline shadow-sm shadow-burg/25 transition-all hover:shadow-md hover:shadow-burg/30 lg:min-h-[44px] lg:px-6 lg:py-2.5 lg:text-[0.95rem]";
+  "inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-burg to-[#7c1422] px-4 py-1.5 text-sm font-bold text-white no-underline shadow-sm shadow-burg/25 transition-all hover:shadow-md hover:shadow-burg/30 lg:min-h-[44px] lg:px-6 lg:py-2.5 lg:text-[0.95rem]";
