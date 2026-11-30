@@ -10,7 +10,9 @@ import { IMG } from "@/lib/rasa/img-map";
 import { fmtMinutes } from "@/lib/rasa/time";
 import { lnk } from "@/lib/rasa/ui";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
+import { whatsappHrefForWorkshop } from "@/lib/rasa/booking-events";
 import { RasaImage } from "./RasaImage";
+import { WhatsAppIconLink } from "./WhatsAppIconLink";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { usePlan } from "@/contexts/plan-context";
 import { useToast } from "@/contexts/toast-context";
@@ -138,23 +140,32 @@ export function EventCard({
             ) : null}
           </span>
         </button>
-        {onPickTickets ? (
-          <button
-            type="button"
-            className={`mt-2.5 inline-flex min-h-11 items-center rounded-full border-2 border-plum px-4 py-2 text-sm font-bold transition hover:bg-tint max-md:mt-1.5 max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs ${
-              inCart ? "bg-plum text-white hover:bg-plum/90" : "bg-white text-plum"
-            }`}
-            onClick={onPickTickets}
-          >
-            {inCart
-              ? isSeatBased
-                ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
-                : `In cart (${ticketCount} ticket${ticketCount === 1 ? "" : "s"})`
-              : (unitPrice ?? 0) === 0
-                ? "Get free tickets"
-                : "Get tickets"}
-          </button>
-        ) : null}
+        {(() => {
+          const waHref = whatsappHrefForWorkshop(e.id);
+          if (!onPickTickets && !waHref) return null;
+          return (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 max-md:mt-1.5">
+              {onPickTickets ? (
+                <button
+                  type="button"
+                  className={`inline-flex min-h-11 items-center rounded-full border-2 border-plum px-4 py-2 text-sm font-bold transition hover:bg-tint max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs ${
+                    inCart ? "bg-plum text-white hover:bg-plum/90" : "bg-white text-plum"
+                  }`}
+                  onClick={onPickTickets}
+                >
+                  {inCart
+                    ? isSeatBased
+                      ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
+                      : `In cart (${ticketCount} ticket${ticketCount === 1 ? "" : "s"})`
+                    : (unitPrice ?? 0) === 0
+                      ? "Get free tickets"
+                      : "Get tickets"}
+                </button>
+              ) : null}
+              {waHref ? <WhatsAppIconLink href={waHref} label={`WhatsApp for ${e.t}`} size="sm" /> : null}
+            </div>
+          );
+        })()}
         <AnimatePresence initial={false}>
           {open ? (
             <motion.div

@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { BackgroundAudio } from "./BackgroundAudio";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
@@ -14,6 +15,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       <SiteHeader />
       <main className="min-w-0 flex-1">{children}</main>
       <SiteFooter />
+      <BackgroundAudio />
     </div>
   );
 }
