@@ -332,7 +332,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Saturday 9 January, 3:30 PM to 5:45 PM in the Auditorium. One ticket includes both shows.',
     description:
-      '3:30 to 4:30 PM: A Kathak Performance by Labonee Mohanta. 4:30 to 5:45 PM: Khechara Academy of Bharatanatyam, Anuradha Sridhar. One ticket includes both shows.',
+      '3:30 to 4:30 PM: A Kathak Performance by Labonee Mohanta. 4:30 to 5:45 PM: Khechara Academy of Bharatanatyam, Guru Smt. Anuradha Sridhar. One ticket includes both shows.',
     artistSlugs: ['labonee', 'anuradha'],
   },
   {
@@ -377,7 +377,7 @@ const AUDITORIUM_SHOWS: Array<{
     shortDescription:
       'Sunday 10 January, 7:00 PM to 9:30 PM in the Auditorium. One ticket includes both shows, with no break between them.',
     description:
-      "7:00 to 7:30 PM: The Warrior's Path, a Kalaripayattu performance by Atha Beyond. It continues straight into Mahabharata: A Mirror to Humanity: The Dilemma of Dharma, 7:30 to 9:30 PM, with Mallika Sarabhai, Dr. Lakshminarayan, Dr. Vasanth Kiran and Vyjayanthi Kashi. One ticket includes both shows.",
+      "7:00 to 7:30 PM: The Warrior's Path, a Kalaripayattu performance by Atha Beyond. It continues straight into Mahabharata: A Mirror to Humanity: The Dilemma of Dharma, 7:30 to 9:30 PM, with Mallika Sarabhai, Dr. Laxminarayan Jena, Dr. Vasanth Kiran and Vyjayanthi Kashi. One ticket includes both shows.",
     artistSlugs: ['atha', 'mallika', 'jena', 'vasanth', 'vyjayanthi'],
   },
 ];
@@ -608,7 +608,7 @@ const WORKSHOPS: Array<{
     slots: null,
     eventType: 'PERFORMANCE',
     category: 'Performance',
-    shortDescription: 'Friday 8 January, 4:30 PM to 6:00 PM, Amphitheatre. Free registration.',
+    shortDescription: 'Friday 8 January, 4:30 PM to 6:00 PM, Amphitheatre. Open for all.',
     description:
       'The inauguration of RASA, followed by dance performances by upcoming artists. All are welcome.',
     artistSlugs: [],
@@ -616,7 +616,7 @@ const WORKSHOPS: Array<{
   {
     slug: 'tandav-art-show',
     title: 'TANDAV Art Show',
-    sessionName: 'Friday · Welcome Area',
+    sessionName: 'Friday 4:30 PM onwards',
     venue: 'Welcome Area',
     startAt: '2027-01-08T11:00:00.000Z',
     endAt: '2027-01-08T16:30:00.000Z',
@@ -624,7 +624,7 @@ const WORKSHOPS: Array<{
     slots: null,
     eventType: 'EXHIBITION',
     category: 'Art',
-    shortDescription: 'By Artist Bhagya Ajaikumar. Friday 8 January, Welcome Area. Open for all.',
+    shortDescription: 'By Artist Bhagya Ajaikumar. Friday 8 January, 4:30 PM onwards, Welcome Area. Open for all.',
     description:
       'Abstract prints and sculptures by Artist Bhagya Ajaikumar, bringing together colour, movement and Indian artistic expression. Displayed on Friday, opening day, in the Welcome Area. All are welcome.',
     artistSlugs: ['bhagya'],
@@ -632,15 +632,15 @@ const WORKSHOPS: Array<{
   {
     slug: 'swasti-gallery-art-exhibition',
     title: 'Art Exhibition by Swasti Gallery (HCG Foundation)',
-    sessionName: 'Saturday 6:00 PM',
+    sessionName: 'Saturday 5:00 PM onwards',
     venue: 'Banquet Hall',
-    startAt: '2027-01-09T12:30:00.000Z',
+    startAt: '2027-01-09T11:30:00.000Z',
     endAt: '2027-01-09T14:30:00.000Z',
     price: 0,
     slots: null,
     eventType: 'EXHIBITION',
     category: 'Art',
-    shortDescription: 'Saturday 9 January, 6:00 PM to 8:00 PM, Banquet Hall. Open for all.',
+    shortDescription: 'Saturday 9 January, 5:00 PM onwards, Banquet Hall. Open for all.',
     description:
       'An art exhibition by Swasti Gallery, the art gallery of HCG Foundation, in the Banquet Hall. All are welcome.',
     artistSlugs: [],
@@ -688,7 +688,7 @@ const WORKSHOPS: Array<{
     category: 'Performance',
     shortDescription: 'Sumanth, Labonee and Aagnika. Sunday 10 January, 6:00 PM onwards, Amphitheatre. Open for all.',
     description:
-      'Nritya Naada brings dance and music together, with Sumanth Manjunath on violin, Labonee Mohanta in Kathak and Aagnika Ajaikumar in Bharatanatyam. Open for all.',
+      'Nritya Naada brings dance and music together in a captivating interplay of rhythm and movement, featuring Kathak by Labonee and Bharatanatyam by Aagnika, complemented by the soulful melodies of Carnatic violin. A unique collaboration celebrating the harmony of two classical dance forms and music.',
     artistSlugs: ['sumanth', 'labonee', 'aagnika'],
   },
   {
@@ -875,9 +875,9 @@ const WORKSHOPS: Array<{
     slots: null,
     eventType: 'WORKSHOP',
     category: 'Workshop',
-    shortDescription: 'By Vijayalakshmi Somashekarappa. Sunday 10 January, 10:00 AM to 11:30 AM, Rehearsal Studio.',
+    shortDescription: 'By Vijayalakshmi Somashekar. Sunday 10 January, 10:00 AM to 11:30 AM, Rehearsal Studio.',
     description:
-      'Meipadam, an Indian martial art whose name means body art in Tamil, led by Vijayalakshmi Somashekarappa, certified Meipadam and Karlakattai coach. Any number of participants.',
+      'Meipadam, an Indian martial art whose name means body art in Tamil, led by Vijayalakshmi Somashekar, certified Meipadam and Karlakattai coach. Any number of participants.',
     artistSlugs: ['vijay'],
   },
   {

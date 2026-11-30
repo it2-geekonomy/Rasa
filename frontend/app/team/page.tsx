@@ -16,28 +16,39 @@ const TEAM = [
   { img: "anitha", alt: "Anitha Niranjan, Festival Advisor", role: "Festival Advisor", name: "Anitha Niranjan", body: "Managing Director of Global Healthcare Academy (GHA).", pos: "50% 72%" },
 ] as const;
 
+type TeamMember = (typeof TEAM)[number];
+
+function TeamMemberCard({ m }: { m: TeamMember }) {
+  return (
+    <div className={card}>
+      <RasaImage img={m.img} alt={m.alt} className="mb-3 !aspect-[4/5]" style={{ objectPosition: "pos" in m ? m.pos : "50% 30%" }} width={600} height={750} />
+      <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.role}</div>
+      <h3>{m.name}</h3>
+      <p>{m.body}</p>
+      {"link" in m && m.link ? (
+        <p className="text-[0.9rem] text-muted">
+          <Link href={m.link} className={lnk}>
+            See their page
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function TeamPage() {
   return (
     <>
       <PageHero title="Team" lead="The people organising RASA." />
       <PageBody className={wrapTight}>
         <div className={grid3}>
-          {TEAM.map((m) => (
-            <div key={m.name} className={card}>
-              <RasaImage img={m.img} alt={m.alt} className="mb-3 !aspect-[4/5]" style={{ objectPosition: "pos" in m ? m.pos : "50% 30%" }} width={600} height={750} />
-              <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.role}</div>
-              <h3>{m.name}</h3>
-              <p>{m.body}</p>
-              {"link" in m && m.link ? (
-                <p className="text-[0.9rem] text-muted">
-                  <Link href={m.link} className={lnk}>
-                    See their page
-                  </Link>
-                </p>
-              ) : null}
-            </div>
+          {TEAM.slice(0, 3).map((m) => (
+            <TeamMemberCard key={m.name} m={m} />
           ))}
           <AnjaliCard />
+          {TEAM.slice(3).map((m) => (
+            <TeamMemberCard key={m.name} m={m} />
+          ))}
           <AjkCard />
         </div>
       </PageBody>

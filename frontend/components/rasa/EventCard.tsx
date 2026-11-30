@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { duration, easeOut } from "@/lib/rasa/motion";
 import type { FestivalEvent } from "@/lib/rasa/types";
 import { ARTISTS, TLAB } from "@/lib/rasa/catalog";
+import { IMG } from "@/lib/rasa/img-map";
 import { fmtMinutes } from "@/lib/rasa/time";
 import { lnk } from "@/lib/rasa/ui";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
@@ -37,7 +38,17 @@ type Props = {
 
 export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }: Props) {
   const [open, setOpen] = useState(defaultOpen ?? false);
+  const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null);
   const reduced = useReducedMotion();
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setPreview(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [preview]);
   const { plan, togglePlan } = usePlan();
   const { toast } = useToast();
   const onPlan = plan.includes(e.id);
@@ -139,30 +150,55 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
               </p>
             ) : null}
             {parseBannerImages(bannerImage).length > 0 ? (
-              <div className="mt-2.5 flex flex-wrap gap-3">
-                {parseBannerImages(bannerImage).map((url, idx) => (
-                  <img
-                    key={`${url}-${idx}`}
-                    src={url}
-                    alt={`${e.t}${idx > 0 ? ` (${idx + 1})` : ""}`}
-                    className="h-auto w-full max-w-[420px] rounded-xl border border-line object-contain"
-                    loading="lazy"
-                  />
-                ))}
-              </div>
+              <>
+                <div className="mt-2.5 flex flex-wrap gap-3">
+                  {parseBannerImages(bannerImage).map((url, idx) => {
+                    const alt = `${e.t}${idx > 0 ? ` (${idx + 1})` : ""}`;
+                    return (
+                      <button
+                        key={`${url}-${idx}`}
+                        type="button"
+                        onClick={() => setPreview({ src: url, alt })}
+                        className="group block w-full max-w-[300px] cursor-zoom-in overflow-hidden rounded-xl border border-line p-0 text-left"
+                        aria-label={`View full poster for ${alt}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={alt}
+                          className="h-auto w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                          loading="lazy"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
+              </>
             ) : bannerImage === undefined && e.img?.length ? (
               <>
                 <div className="mt-2.5 flex flex-wrap gap-3">
-                  {e.img.map((k, i) => (
-                    <RasaImage
-                      key={k}
-                      img={k}
-                      alt={`${e.imgalt?.[i] || e.t}. Tap to enlarge.`}
-                      className="h-auto max-w-[420px] flex-[0_1_420px] cursor-zoom-in !bg-transparent !object-contain"
-                      width={420}
-                      height={525}
-                    />
-                  ))}
+                  {e.img.map((k, i) => {
+                    const src = IMG[k as keyof typeof IMG];
+                    const alt = e.imgalt?.[i] || e.t;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => src && setPreview({ src, alt })}
+                        className="group block max-w-[300px] flex-[0_1_300px] cursor-zoom-in overflow-hidden rounded-rasa p-0 text-left"
+                        aria-label={`View full poster for ${alt}`}
+                      >
+                        <RasaImage
+                          img={k}
+                          alt={`${alt}. Tap to enlarge.`}
+                          className="h-auto w-full !bg-transparent !object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                          width={300}
+                          height={375}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
               </>
@@ -194,6 +230,48 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
           <polyline points="5 12.5 10 17.5 19 7" />
         </svg>
       </button>
+      <AnimatePresence>
+        {preview ? (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={preview.alt}
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduced ? undefined : { opacity: 0 }}
+            transition={{ duration: duration.fast, ease: easeOut }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+            onClick={() => setPreview(null)}
+          >
+            <motion.div
+              initial={reduced ? false : { scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reduced ? undefined : { scale: 0.96, opacity: 0 }}
+              transition={{ duration: duration.fast, ease: easeOut }}
+              className="relative flex max-h-[92dvh] max-w-[94vw] flex-col items-center gap-3"
+              onClick={(ev) => ev.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                aria-label="Close full poster"
+                className="self-end rounded-full bg-white/95 px-3.5 py-1.5 text-sm font-bold text-plum shadow-lg hover:bg-white"
+              >
+                ✕ Close
+              </button>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={preview.src}
+                alt={preview.alt}
+                className="max-h-[82dvh] w-auto max-w-[92vw] rounded-rasa object-contain shadow-2xl"
+              />
+              <p className="text-center font-display text-base font-semibold text-white">
+                {preview.alt}
+              </p>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </article>
   );
 }
