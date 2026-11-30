@@ -3,7 +3,11 @@
 import { forwardRef, useEffect, useState } from "react";
 import { DAYS, EV } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
-import { useBookingCart } from "@/contexts/booking-cart-context";
+import {
+  FUSION_INCLUDED_EVENTS,
+  getLinePricing,
+  useBookingCart,
+} from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { useToast } from "@/contexts/toast-context";
 
@@ -25,7 +29,11 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
   { mobileOpen, onOpenCart, onEditShow },
   ref,
 ) {
-  const { lines, cartTotal, seatCount, earliestExpiryMs, removeLine, clearCart } = useBookingCart();
+  const { lines, cartTotal, seatCount, fusionSeatCount, earliestExpiryMs, removeLine, clearCart } = useBookingCart();
+  const missingFusionShows =
+    fusionSeatCount > 0
+      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
+      : [];
   const { toast } = useToast();
   const [now, setNow] = useState(() => Date.now());
 
@@ -72,9 +80,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 const ev = EV.find((e) => e.id === line.eventId);
                 const title = line.title ?? ev?.t ?? "Event";
                 const isCapacity = line.lineType === "capacity" || line.lineType === "free";
-                const sub = isCapacity
-                  ? (line.quantity ?? 1) * (line.unitPrice ?? 0)
-                  : line.seats.reduce((s, x) => s + x.price, 0);
+                const pricing = getLinePricing(line, fusionSeatCount);
                 return (
                   <li key={line.eventId} className="rounded-xl border border-line bg-white p-3 text-sm">
                     <div className="flex items-start justify-between gap-2">
@@ -90,9 +96,19 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                             ? `${line.quantity ?? 1} ticket${(line.quantity ?? 1) === 1 ? "" : "s"}`
                             : `Seats: ${line.seats.map((s) => `${s.row}-${s.col}`).join(", ")}`}
                         </p>
+                        {pricing.freeSeats > 0 ? (
+                          <p className="mt-1 text-[0.72rem] font-semibold text-emerald-700">
+                            {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} included free with Fusion Express
+                          </p>
+                        ) : null}
                       </div>
-                      <span className="shrink-0 font-display text-base font-bold tabular-nums text-burg">
-                        {sub === 0 ? "Free" : formatInr(sub)}
+                      <span className="shrink-0 text-right font-display text-base font-bold tabular-nums text-burg">
+                        {pricing.discount > 0 ? (
+                          <span className="mr-1.5 text-xs font-normal text-muted line-through">
+                            {formatInr(pricing.subtotal)}
+                          </span>
+                        ) : null}
+                        {pricing.total === 0 ? "Free" : formatInr(pricing.total)}
                       </span>
                     </div>
                     <div className="mt-2 flex gap-3 border-t border-line/70 pt-2 text-xs">
@@ -120,6 +136,29 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 );
               })}
             </ul>
+            {missingFusionShows.length > 0 && onEditShow ? (
+              <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
+                <p className="font-semibold text-emerald-900">
+                  Fusion Express includes {fusionSeatCount} free seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier shows!
+                </p>
+                <p className="mt-0.5 text-emerald-800/90">Pick any available seats at ₹0:</p>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {missingFusionShows.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="rounded-lg border border-emerald-600/30 bg-white px-2.5 py-1.5 text-left font-semibold text-emerald-900 hover:bg-emerald-100 transition"
+                      onClick={() => onEditShow(item.id)}
+                    >
+                      + {item.shortTitle} (₹0)
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[0.7rem] leading-snug text-emerald-900/80">
+                  <strong>Note:</strong> Seats are not auto-reserved for shows you don&apos;t select. Pick your seats above before paying if you plan to attend.
+                </p>
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {onOpenCart ? (
                 <button

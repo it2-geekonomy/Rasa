@@ -15,11 +15,14 @@ export function generateStaticParams() {
   return [{ day: [] }, ...DAYS.map((d) => ({ day: [d.id] }))];
 }
 
-export default async function EventsPage({ params }: PageProps) {
+async function EventsPageInner({ params }: PageProps) {
   const { day: segments } = await params;
   const raw = segments?.[0];
   const day = (DAYS.some((d) => d.id === raw) ? raw : "fri") as DayId;
+  return <EventsRoute initialDay={day} />;
+}
 
+export default function EventsPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
@@ -28,7 +31,7 @@ export default async function EventsPage({ params }: PageProps) {
         </>
       }
     >
-      <EventsRoute initialDay={day} />
+      <EventsPageInner params={params} />
     </Suspense>
   );
 }

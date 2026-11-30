@@ -240,7 +240,34 @@ export class EventsService {
         },
       },
     });
-    return events.filter((event) => event.sessions.length > 0);
+    const withSessions = events.filter((event) => event.sessions.length > 0);
+    const cappedIds = withSessions.flatMap((event) =>
+      event.sessions.filter((s) => s.capacity != null).map((s) => s.id),
+    );
+    const bookedBySession = new Map<string, number>();
+    if (cappedIds.length > 0) {
+      const grouped = await this.prisma.booking.groupBy({
+        by: ['eventSessionId'],
+        where: {
+          eventSessionId: { in: cappedIds },
+          bookingStatus: { in: ['PENDING', 'CONFIRMED'] },
+        },
+        _sum: { quantity: true },
+      });
+      for (const row of grouped) {
+        bookedBySession.set(row.eventSessionId, row._sum.quantity ?? 0);
+      }
+    }
+    return withSessions.map((event) => ({
+      ...event,
+      sessions: event.sessions.map((session) => ({
+        ...session,
+        remaining:
+          session.capacity != null
+            ? Math.max(0, session.capacity - (bookedBySession.get(session.id) ?? 0))
+            : null,
+      })),
+    }));
   }
 
   private async validateArtistIds(rawIds?: string[]) {

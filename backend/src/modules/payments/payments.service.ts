@@ -204,8 +204,9 @@ export class PaymentsService {
         'Payment was received after the reservation expired. The seats were not confirmed.',
       );
     }
+    const confirmedIds: string[] = [];
     if (result.outcome === 'confirmed' && result.booking) {
-      void this.mailer.deliver(result.booking.id);
+      confirmedIds.push(result.booking.id);
       void this.whatsapp.deliver(result.booking.id);
     }
     const companions = await this.captureCartCompanions(
@@ -215,9 +216,12 @@ export class PaymentsService {
     );
     for (const item of companions) {
       if (item.outcome === 'confirmed' && item.booking) {
-        void this.mailer.deliver(item.booking.id);
+        confirmedIds.push(item.booking.id);
         void this.whatsapp.deliver(item.booking.id);
       }
+    }
+    if (confirmedIds.length > 0) {
+      void this.mailer.deliverBatch(confirmedIds);
     }
     return result.booking;
   }
@@ -251,16 +255,20 @@ export class PaymentsService {
         paymentId,
         amountPaise: payment?.amount,
       });
+      const confirmedIds: string[] = [];
       if (result.outcome === 'confirmed' && result.booking) {
-        void this.mailer.deliver(result.booking.id);
+        confirmedIds.push(result.booking.id);
         void this.whatsapp.deliver(result.booking.id);
       }
       const companions = await this.captureCartCompanions(orderId, paymentId);
       for (const item of companions) {
         if (item.outcome === 'confirmed' && item.booking) {
-          void this.mailer.deliver(item.booking.id);
+          confirmedIds.push(item.booking.id);
           void this.whatsapp.deliver(item.booking.id);
         }
+      }
+      if (confirmedIds.length > 0) {
+        void this.mailer.deliverBatch(confirmedIds);
       }
       if (result.outcome === 'ignored') {
         return { received: true, ignored: true };

@@ -187,7 +187,6 @@ export async function payBookingsSequentially(
           await publicApi("/payments/verify", {
             method: "POST",
             body: {
-              bookingId: first.booking.id,
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
