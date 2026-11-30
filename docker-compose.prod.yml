@@ -32,6 +32,10 @@ services:
       PUBLIC_SITE_URL: http://45.74.156.51
       CORS_ORIGIN: http://45.74.156.51,http://localhost:3000
       RUN_SEED: ${RUN_SEED:-false}
+      NODE_OPTIONS: --dns-result-order=ipv4first
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
 
   frontend:
     build:
