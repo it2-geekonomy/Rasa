@@ -3,9 +3,11 @@ import type { PassBooking } from "@/components/rasa/booking/TicketPasses";
 
 export type CartCheckoutItem = {
   eventSessionId: string;
-  eventSeatIds: string[];
+  eventSeatIds?: string[];
   holdToken?: string;
   holdExpiresAt?: string;
+  quantity?: number;
+  attendees?: Array<{ name: string; email?: string; phone?: string }>;
 };
 
 export type SingleBookingResult = {
@@ -22,12 +24,6 @@ export type SingleBookingResult = {
     amount: number;
     currency: string;
   } | null;
-};
-
-type RazorpayHandler = {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
 };
 
 export async function cancelPendingBookings(results: SingleBookingResult[]): Promise<void> {
@@ -49,7 +45,7 @@ export async function holdAndCreateCartBookings(input: {
   customerEmail: string;
   customerPhone: string;
 }): Promise<SingleBookingResult[]> {
-  // Release any previous cart holds first so we never conflict with our own
+  // Release any previous seat holds first so we never conflict with our own
   // held seats or accidentally book a stale seat list from an earlier edit.
   for (const item of input.items) {
     if (item.holdToken) {
@@ -60,18 +56,44 @@ export async function holdAndCreateCartBookings(input: {
     }
   }
 
-  // Create fresh holds for the exact seats currently shown in the cart.
+  // Create fresh holds for seat-based items, or pass through capacity items.
+  const preparedCartItems: Array<{
+    eventSessionId: string;
+    holdToken?: string;
+    quantity?: number;
+    attendees?: Array<{ name: string; email?: string; phone?: string }>;
+  }> = [];
+
   const freshHolds: Array<{ eventSessionId: string; holdToken: string }> = [];
+
   try {
     for (const item of input.items) {
-      const hold = await publicApi<{ holdToken: string }>(
-        `/sessions/${item.eventSessionId}/holds`,
-        {
-          method: "POST",
-          body: { eventSeatIds: item.eventSeatIds },
-        },
-      );
-      freshHolds.push({ eventSessionId: item.eventSessionId, holdToken: hold.holdToken });
+      if (item.eventSeatIds && item.eventSeatIds.length > 0) {
+        const hold = await publicApi<{ holdToken: string }>(
+          `/sessions/${item.eventSessionId}/holds`,
+          {
+            method: "POST",
+            body: { eventSeatIds: item.eventSeatIds },
+          },
+        );
+        freshHolds.push({ eventSessionId: item.eventSessionId, holdToken: hold.holdToken });
+        preparedCartItems.push({
+          eventSessionId: item.eventSessionId,
+          holdToken: hold.holdToken,
+        });
+      } else {
+        // Capacity-based or free entry event
+        const qty = item.quantity ?? 1;
+        preparedCartItems.push({
+          eventSessionId: item.eventSessionId,
+          quantity: qty,
+          attendees: Array.from({ length: qty }, () => ({
+            name: input.customerName,
+            email: input.customerEmail,
+            phone: input.customerPhone,
+          })),
+        });
+      }
     }
 
     const created = await publicApi<{
@@ -83,7 +105,7 @@ export async function holdAndCreateCartBookings(input: {
         customerName: input.customerName,
         customerEmail: input.customerEmail,
         customerPhone: input.customerPhone,
-        items: freshHolds,
+        items: preparedCartItems,
       },
     });
 
@@ -139,48 +161,51 @@ export async function payBookingsSequentially(
       Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
     }
   ).Razorpay;
-  if (!Razorpay) throw new Error("Could not load Razorpay checkout");
-
-  for (const item of payable) {
-    const checkout = item.checkout!;
-    await new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const client = new Razorpay({
-        key: checkout.keyId,
-        amount: checkout.amount,
-        currency: checkout.currency,
-        order_id: checkout.orderId,
-        name: "RASA Festival",
-        description: item.booking.bookingReference,
-        modal: {
-          ondismiss: () => {
-            if (!settled) {
-              settled = true;
-              reject(new Error(`Payment cancelled for ${item.booking.bookingReference}`));
-            }
-          },
-        },
-        handler: async (response: RazorpayHandler) => {
-          try {
-            await publicApi("/payments/verify", {
-              method: "POST",
-              body: {
-                razorpayOrderId: response.razorpay_order_id,
-                razorpayPaymentId: response.razorpay_payment_id,
-                razorpaySignature: response.razorpay_signature,
-              },
-            });
-            settled = true;
-            resolve();
-          } catch (caught) {
-            settled = true;
-            reject(
-              caught instanceof Error ? caught : new Error("Payment could not be confirmed"),
-            );
-          }
-        },
-      });
-      client.open();
-    });
+  if (!Razorpay) {
+    throw new Error("Razorpay checkout is unavailable. Please refresh and try again.");
   }
+
+  // With a cart order, all bookings are aggregated into checkout for results[0].
+  const first = payable[0];
+  const checkout = first.checkout;
+  if (!checkout) return;
+
+  await new Promise<void>((resolve, reject) => {
+    const options = {
+      key: checkout.keyId,
+      amount: checkout.amount,
+      currency: checkout.currency,
+      name: "RASA Festival 2027",
+      description: `Cart payment for ${results.length} bookings`,
+      order_id: checkout.orderId,
+      handler: async (response: {
+        razorpay_payment_id: string;
+        razorpay_order_id: string;
+        razorpay_signature: string;
+      }) => {
+        try {
+          await publicApi("/payments/verify", {
+            method: "POST",
+            body: {
+              bookingId: first.booking.id,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            },
+          });
+          resolve();
+        } catch (verifyError) {
+          reject(verifyError);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          reject(new Error("Payment was cancelled. Your tickets were not confirmed."));
+        },
+      },
+    };
+
+    const instance = new Razorpay(options);
+    instance.open();
+  });
 }

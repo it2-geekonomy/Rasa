@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DAYS, EV, TYPES, dayOf } from "@/lib/rasa/catalog";
+import { fmtMinutes } from "@/lib/rasa/time";
 import {
   PROGRAMME_REGISTRATION_SLUG,
   PROGRAMME_TICKET_SLUG,
@@ -60,6 +61,7 @@ type LiveProgrammeItem = {
   bookingMode: "SEAT_BASED" | "CAPACITY_BASED" | "FREE_ENTRY";
   price: number;
   bannerImage: string | null;
+  artists: Array<{ slug: string; name: string }>;
 };
 
 const SLUG_TO_CATALOG_ID: Record<string, string> = {
@@ -102,26 +104,26 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
     const end = session.endAt
       ? istDayAndMinutes(session.endAt).minutes
       : start.minutes + 60;
+    const isOnwards =
+      /onwards/i.test(session.sessionName ?? "") ||
+      /onwards/i.test(row.shortDescription ?? "");
 
     const event: FestivalEvent = {
       id: catalogId ?? row.slug,
       d: start.day,
       s: start.minutes,
       e: end,
-      tl: staticMatch?.tl,
-      ts: staticMatch?.ts,
+      tl: isOnwards ? fmtMinutes(start.minutes) : undefined,
+      ts: isOnwards ? "onwards" : undefined,
       t: row.title,
       w: row.shortDescription ?? staticMatch?.w ?? "",
       v: session.venue?.name ?? staticMatch?.v ?? "",
       ty: mapEventType(row.eventType),
       ws: row.eventType === "WORKSHOP" ? 1 : staticMatch?.ws,
-      a:
-        row.artists.length > 0
-          ? row.artists.map((a) => a.artist.slug)
-          : staticMatch?.a,
+      a: row.artists.map((a) => a.artist.slug),
       x: row.description
         ? `<p>${row.description.replace(/\n+/g, "</p><p>")}</p>`
-        : staticMatch?.x,
+        : undefined,
       pair: staticMatch?.pair,
       img: staticMatch?.img,
       imgalt: staticMatch?.imgalt,
@@ -134,6 +136,7 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
       bookingMode: row.bookingMode,
       price: Number(session.price ?? 0),
       bannerImage: row.bannerImage,
+      artists: row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name })),
     });
   }
   items.sort((a, b) => a.event.s - b.event.s || a.event.t.localeCompare(b.event.t));
@@ -223,6 +226,18 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
       : workshopSessionFor(workshopEventId, sessionsBySlug)
     : undefined;
 
+  const handleEditItem = (id: string) => {
+    const live = liveByEventId.get(id);
+    const isSeat = live
+      ? live.bookingMode === "SEAT_BASED"
+      : Boolean(sessionIdFor(id, sessionsBySlug));
+    if (isSeat) {
+      setTicketEventId(id);
+    } else {
+      setWorkshopEventId(id);
+    }
+  };
+
   return (
     <>
       <PageHero
@@ -292,26 +307,32 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
             {list.length ? (
               list.map((e) => {
                 const live = liveByEventId.get(e.id);
-                const noBookingRequired =
-                  e.id === "f1" || live?.slug === "inauguration-and-dance";
-                const onPickTickets = noBookingRequired
-                  ? undefined
-                  : live
-                    ? live.bookingMode === "SEAT_BASED"
-                      ? () => setTicketEventId(e.id)
-                      : () => setWorkshopEventId(e.id)
-                    : sessionIdFor(e.id, sessionsBySlug)
-                      ? () => setTicketEventId(e.id)
-                      : workshopSessionFor(e.id, sessionsBySlug)
-                        ? () => setWorkshopEventId(e.id)
-                        : undefined;
+                const isSeatBased = live
+                  ? live.bookingMode === "SEAT_BASED"
+                  : Boolean(sessionIdFor(e.id, sessionsBySlug));
+                const liveSession = live
+                  ? { id: live.sessionId, price: live.price }
+                  : isSeatBased
+                    ? { id: sessionIdFor(e.id, sessionsBySlug)!, price: 0 }
+                    : workshopSessionFor(e.id, sessionsBySlug);
+                const sessionId = liveSession?.id ?? null;
+                const unitPrice = liveSession?.price ?? 0;
+                const onPickTickets = isSeatBased
+                  ? () => setTicketEventId(e.id)
+                  : sessionId
+                    ? () => setWorkshopEventId(e.id)
+                    : undefined;
                 return (
                   <EventCard
                     key={e.id}
                     event={e}
                     bannerImage={live?.bannerImage ?? null}
+                    liveArtists={live?.artists}
                     defaultOpen={focusId === e.id}
                     onPickTickets={onPickTickets}
+                    sessionId={sessionId}
+                    unitPrice={unitPrice}
+                    isSeatBased={isSeatBased}
                   />
                 );
               })
@@ -326,7 +347,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
             mobileOpen={mobilePlanOpen}
             onMobileClose={closeMobilePlan}
             onOpenCart={() => setCartOpen(true)}
-            onEditShow={(id) => setTicketEventId(id)}
+            onEditShow={handleEditItem}
           />
         </div>
       </PageBody>
@@ -339,7 +360,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
       <CartCheckoutModal
         open={cartOpen}
         onClose={() => setCartOpen(false)}
-        onEditShow={(id) => setTicketEventId(id)}
+        onEditShow={handleEditItem}
       />
       {seatCount > 0 ? (
         <div className="fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md px-3 lg:hidden">
@@ -376,6 +397,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
             : null
         }
         onClose={() => setWorkshopEventId(null)}
+        onOpenCart={() => setCartOpen(true)}
       />
     </>
   );

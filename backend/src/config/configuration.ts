@@ -25,6 +25,12 @@ export default () => ({
     apiKey: process.env.RESEND_API_KEY ?? '',
     from: process.env.RESEND_FROM_EMAIL ?? '',
   },
+  whatsapp: {
+    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    accessToken: process.env.WHATSAPP_ACCESS_TOKEN ?? '',
+    templateName: process.env.WHATSAPP_TEMPLATE_NAME ?? 'rasa_ticket_confirmation',
+    languageCode: process.env.WHATSAPP_LANGUAGE_CODE ?? 'en',
+  },
   holds: {
     ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '5', 10),
   },

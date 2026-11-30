@@ -11,6 +11,7 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { lnk } from "@/lib/rasa/ui";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { RasaImage } from "./RasaImage";
+import { useBookingCart } from "@/contexts/booking-cart-context";
 import { usePlan } from "@/contexts/plan-context";
 import { useToast } from "@/contexts/toast-context";
 
@@ -31,12 +32,25 @@ function typeBorder(ty: string) {
 type Props = {
   event: FestivalEvent;
   bannerImage?: string | null;
+  liveArtists?: Array<{ slug: string; name: string }>;
   defaultOpen?: boolean;
-  /** Opens the seat card for a show that is on sale. */
+  /** Opens the seat card or workshop sheet for tickets. */
   onPickTickets?: () => void;
+  sessionId?: string | null;
+  unitPrice?: number;
+  isSeatBased?: boolean;
 };
 
-export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }: Props) {
+export function EventCard({
+  event: e,
+  bannerImage,
+  liveArtists,
+  defaultOpen,
+  onPickTickets,
+  sessionId,
+  unitPrice,
+  isSeatBased,
+}: Props) {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null);
   const reduced = useReducedMotion();
@@ -57,12 +71,20 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
       window.removeEventListener("keydown", onKey);
     };
   }, [preview]);
-  const { plan, togglePlan } = usePlan();
+  const { lineForEvent, setCapacitySession, removeLine } = useBookingCart();
   const { toast } = useToast();
-  const onPlan = plan.includes(e.id);
-  const artists = (e.a || [])
-    .map((id) => ARTISTS.find((a) => a.id === id))
-    .filter(Boolean);
+  const cartLine = lineForEvent(e.id);
+  const inCart = Boolean(cartLine);
+  const ticketCount = isSeatBased
+    ? cartLine?.seats.length ?? 0
+    : cartLine?.quantity ?? 0;
+  const artists =
+    liveArtists !== undefined
+      ? liveArtists.map((a) => ({ id: a.slug, n: a.name }))
+      : (e.a || [])
+          .map((id) => ARTISTS.find((a) => a.id === id))
+          .filter((a): a is NonNullable<typeof a> => Boolean(a))
+          .map((a) => ({ id: a.id, n: a.n }));
 
   if (e.ty === "brk") {
     return (
@@ -79,7 +101,7 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
   return (
     <article
       id={`ev-${e.id}`}
-      className={`mb-2.5 grid grid-cols-[96px_1fr_48px] items-start gap-3.5 rounded-rasa border border-line border-l-[6px] p-4 pl-4 max-md:mb-2 max-md:grid-cols-[3.9rem_1fr_2.4rem] max-md:gap-2 max-md:rounded-xl max-md:p-2.5 max-md:pl-2.5 ${typeBorder(e.ty)} ${venueClass(e.v, e.t)}`}
+      className={`mb-2.5 grid grid-cols-[96px_1fr_auto] items-start gap-3.5 rounded-rasa border border-line border-l-[6px] p-4 pl-4 max-md:mb-2 max-md:grid-cols-[3.9rem_1fr_auto] max-md:gap-2 max-md:rounded-xl max-md:p-2.5 max-md:pl-2.5 ${typeBorder(e.ty)} ${venueClass(e.v, e.t)}`}
     >
       <div className="font-lab text-[1.05rem] font-semibold leading-snug tracking-wide text-plum max-md:text-[0.82rem]">
         {e.tl || fmtMinutes(e.s)}
@@ -119,10 +141,18 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
         {onPickTickets ? (
           <button
             type="button"
-            className="mt-2.5 inline-flex min-h-11 items-center rounded-full border-2 border-plum bg-white px-4 py-2 text-sm font-bold text-plum hover:bg-tint max-md:mt-1.5 max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs"
+            className={`mt-2.5 inline-flex min-h-11 items-center rounded-full border-2 border-plum px-4 py-2 text-sm font-bold transition hover:bg-tint max-md:mt-1.5 max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs ${
+              inCart ? "bg-plum text-white hover:bg-plum/90" : "bg-white text-plum"
+            }`}
             onClick={onPickTickets}
           >
-            Get tickets
+            {inCart
+              ? isSeatBased
+                ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
+                : `In cart (${ticketCount} ticket${ticketCount === 1 ? "" : "s"})`
+              : (unitPrice ?? 0) === 0
+                ? "Get free tickets"
+                : "Get tickets"}
           </button>
         ) : null}
         <AnimatePresence initial={false}>
@@ -216,28 +246,78 @@ export function EventCard({ event: e, bannerImage, defaultOpen, onPickTickets }:
           ) : null}
         </AnimatePresence>
       </div>
-      <button
-        type="button"
-        className="star tick"
-        aria-pressed={onPickTickets ? undefined : onPlan}
-        aria-label={
-          onPickTickets
-            ? `Get tickets: ${e.t}`
-            : `${onPlan ? "Remove from" : "Add to"} my plan: ${e.t}`
-        }
-        onClick={() => {
-          if (onPickTickets) {
-            onPickTickets();
-            return;
-          }
-          togglePlan(e.id);
-          toast(onPlan ? `Removed: ${e.t}` : `Added: ${e.t}`);
-        }}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden>
-          <polyline points="5 12.5 10 17.5 19 7" />
-        </svg>
-      </button>
+      <div className="justify-self-end">
+        {isSeatBased ? (
+          <button
+            type="button"
+            onClick={onPickTickets}
+            className={`inline-flex min-h-9 items-center justify-center rounded-full border-2 px-3 py-1 text-xs font-bold shadow-xs transition max-md:min-h-8 max-md:px-2 max-md:text-[11px] ${
+              inCart
+                ? "border-burg bg-burg text-white hover:bg-burg-d"
+                : "border-plum bg-white text-plum hover:bg-plum hover:text-white"
+            }`}
+            title={inCart ? "Edit seats in cart" : "Select seats"}
+          >
+            {inCart ? `${ticketCount} seat${ticketCount === 1 ? "" : "s"}` : "Seats"}
+          </button>
+        ) : sessionId ? (
+          ticketCount > 0 ? (
+            <div
+              className="inline-flex items-center gap-1 rounded-full border-2 border-burg bg-burg/5 p-0.5 text-plum shadow-xs"
+              role="group"
+              aria-label={`Tickets for ${e.t}`}
+            >
+              <button
+                type="button"
+                className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white max-md:size-6 max-md:text-xs"
+                onClick={() => {
+                  if (ticketCount <= 1) {
+                    removeLine(e.id);
+                    toast(`Removed "${e.t}" from cart`);
+                  } else {
+                    setCapacitySession(e.id, sessionId, ticketCount - 1, unitPrice ?? 0, e.t);
+                    toast(`Updated tickets: ${ticketCount - 1}`);
+                  }
+                }}
+                aria-label="Decrease tickets"
+              >
+                −
+              </button>
+              <span className="min-w-6 text-center font-display text-sm font-bold text-burg tabular-nums max-md:min-w-5 max-md:text-xs">
+                {ticketCount}
+              </span>
+              <button
+                type="button"
+                className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white max-md:size-6 max-md:text-xs"
+                onClick={() => {
+                  setCapacitySession(e.id, sessionId, ticketCount + 1, unitPrice ?? 0, e.t);
+                  toast(`Updated tickets: ${ticketCount + 1}`);
+                }}
+                aria-label="Increase tickets"
+              >
+                +
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCapacitySession(e.id, sessionId, 1, unitPrice ?? 0, e.t);
+                toast(
+                  (unitPrice ?? 0) === 0
+                    ? `Added 1 free ticket for "${e.t}" to cart`
+                    : `Added 1 ticket for "${e.t}" to cart`
+                );
+              }}
+              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border-2 border-plum bg-white px-3 py-1 text-xs font-bold text-plum shadow-xs transition hover:border-burg hover:bg-burg hover:text-white max-md:min-h-8 max-md:px-2.5 max-md:text-[11px]"
+              aria-label={`Add ticket for ${e.t}`}
+            >
+              <span className="text-sm font-black leading-none">+</span>
+              <span>Ticket</span>
+            </button>
+          )
+        ) : null}
+      </div>
       <AnimatePresence>
         {preview ? (
           <motion.div

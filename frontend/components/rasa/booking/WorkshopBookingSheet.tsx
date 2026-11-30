@@ -1,13 +1,14 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import { publicApi } from "@/lib/public-api";
-import { TicketPasses, type PassBooking } from "./TicketPasses";
+import { useBookingCart } from "@/contexts/booking-cart-context";
+import { useToast } from "@/contexts/toast-context";
 
 type CapacityAvailability = {
   bookingMode: string;
@@ -15,22 +16,6 @@ type CapacityAvailability = {
   confirmed: number;
   reserved: number;
   remaining: number | null;
-};
-
-type BookingResult = {
-  booking: {
-    id: string;
-    bookingReference: string;
-    bookingStatus: string;
-    totalAmount: string | number;
-    customerEmail: string;
-  };
-  checkout: {
-    keyId: string;
-    orderId: string;
-    amount: number;
-    currency: string;
-  } | null;
 };
 
 type ComboOption = {
@@ -45,6 +30,7 @@ type Props = {
   unitPrice: number;
   combo?: ComboOption | null;
   onClose: () => void;
+  onOpenCart?: () => void;
 };
 
 function money(value: number) {
@@ -56,62 +42,77 @@ function money(value: number) {
   }).format(value);
 }
 
-export function WorkshopBookingSheet({ eventId, sessionId, unitPrice, combo, onClose }: Props) {
+export function WorkshopBookingSheet({
+  eventId,
+  sessionId,
+  unitPrice,
+  combo,
+  onClose,
+  onOpenCart,
+}: Props) {
   const reduced = useReducedMotion();
+  const { lines, seatCount, setCapacitySession, lineForEvent } = useBookingCart();
+  const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
   const open = Boolean(eventId && sessionId && ev);
 
-  const [step, setStep] = useState<"form" | "done">("form");
-  const [useCombo, setUseCombo] = useState(false);
+  const existingSingleLine = eventId ? lineForEvent(eventId) : undefined;
+  const existingComboLine = combo?.sessionId ? lineForEvent(`combo-${combo.sessionId}`) : undefined;
+
+  const [singleQty, setSingleQty] = useState(1);
+  const [comboQty, setComboQty] = useState(0);
+
   const [availability, setAvailability] = useState<CapacityAvailability | null>(null);
-  const [quantity, setQuantity] = useState(1);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [comboAvailability, setComboAvailability] = useState<CapacityAvailability | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<BookingResult | null>(null);
-  const [pass, setPass] = useState<PassBooking | null>(null);
-
-  const activeSessionId = useCombo && combo ? combo.sessionId : sessionId;
-  const activePrice = useCombo && combo ? combo.price : unitPrice;
 
   useEffect(() => {
-    setUseCombo(false);
-  }, [eventId, sessionId]);
+    if (existingSingleLine?.quantity) {
+      setSingleQty(existingSingleLine.quantity);
+    } else {
+      setSingleQty(1);
+    }
+    if (existingComboLine?.quantity) {
+      setComboQty(existingComboLine.quantity);
+    } else {
+      setComboQty(0);
+    }
+  }, [existingSingleLine, existingComboLine]);
 
   useEffect(() => {
-    if (!activeSessionId) return;
+    if (!sessionId) return;
     let cancel = false;
-    setStep("form");
-    setQuantity(1);
-    setResult(null);
-    setPass(null);
     setError(null);
     setBusy(true);
-    publicApi<CapacityAvailability>(`/sessions/${activeSessionId}/availability`)
-      .then((data) => {
+
+    const promises: Promise<unknown>[] = [
+      publicApi<CapacityAvailability>(`/sessions/${sessionId}/availability`).then((data) => {
         if (!cancel) setAvailability(data);
-      })
+      }),
+    ];
+
+    if (combo?.sessionId) {
+      promises.push(
+        publicApi<CapacityAvailability>(`/sessions/${combo.sessionId}/availability`).then((data) => {
+          if (!cancel) setComboAvailability(data);
+        }),
+      );
+    }
+
+    Promise.all(promises)
       .catch((caught) => {
-        if (!cancel) setError(caught instanceof Error ? caught.message : "Could not load availability");
+        if (!cancel)
+          setError(caught instanceof Error ? caught.message : "Could not load availability");
       })
       .finally(() => {
         if (!cancel) setBusy(false);
       });
+
     return () => {
       cancel = true;
     };
-  }, [activeSessionId]);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
+  }, [sessionId, combo?.sessionId]);
 
   const close = useCallback(() => {
     onClose();
@@ -126,60 +127,40 @@ export function WorkshopBookingSheet({ eventId, sessionId, unitPrice, combo, onC
     return () => window.removeEventListener("keydown", onKey);
   }, [open, close]);
 
-  async function loadPasses(bookingId: string, customerEmail: string) {
-    const query = new URLSearchParams({ email: customerEmail });
-    const loaded = await publicApi<PassBooking>(`/bookings/${bookingId}/status?${query}`);
-    setPass(loaded);
-    sessionStorage.setItem("rasa.pass", JSON.stringify({ bookingId, email: customerEmail }));
-  }
-
-  async function confirm(event: FormEvent) {
-    event.preventDefault();
-    if (!activeSessionId) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const trimmedName = name.trim();
-      const trimmedEmail = email.trim();
-      const trimmedPhone = phone.trim();
-      const created = await publicApi<BookingResult>("/bookings", {
-        method: "POST",
-        body: {
-          eventSessionId: activeSessionId,
-          customerName: trimmedName,
-          customerEmail: trimmedEmail,
-          customerPhone: trimmedPhone,
-          quantity,
-          attendees: Array.from({ length: quantity }, () => ({
-            name: trimmedName,
-            email: trimmedEmail,
-            phone: trimmedPhone,
-          })),
-        },
-      });
-      setResult(created);
-      setStep("done");
-      if (created.booking.bookingStatus === "CONFIRMED") {
-        await loadPasses(created.booking.id, created.booking.customerEmail);
-        return;
-      }
-      if (created.checkout) {
-        await openCheckout(created, {
-          onPaid: () => loadPasses(created.booking.id, created.booking.customerEmail),
-          onError: (message) => setError(message),
-        });
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not create the booking");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const remaining = availability?.remaining ?? null;
   const soldOut = remaining !== null && remaining <= 0;
-  const maxQty = remaining !== null ? Math.min(50, Math.max(remaining, 1)) : 50;
-  const total = activePrice * quantity;
+  const maxSingleQty = remaining !== null ? Math.min(50, Math.max(remaining, 1)) : 50;
+
+  const comboRemaining = comboAvailability?.remaining ?? null;
+  const maxComboQty = comboRemaining !== null ? Math.min(50, Math.max(comboRemaining, 1)) : 50;
+
+  const total = singleQty * unitPrice + (combo ? comboQty * combo.price : 0);
+  const totalCount = singleQty + comboQty;
+
+  function handleAddToCart() {
+    if (!sessionId || !eventId) return;
+
+    if (singleQty > 0) {
+      setCapacitySession(eventId, sessionId, singleQty, unitPrice, ev?.t);
+    }
+
+    if (combo && comboQty > 0) {
+      setCapacitySession(
+        `combo-${combo.sessionId}`,
+        combo.sessionId,
+        comboQty,
+        combo.price,
+        combo.label,
+      );
+    }
+
+    toast(
+      totalCount > 1
+        ? `Added ${totalCount} tickets to cart`
+        : `Added 1 ticket for "${ev?.t}" to cart`,
+    );
+    close();
+  }
 
   return (
     <AnimatePresence>
@@ -198,7 +179,7 @@ export function WorkshopBookingSheet({ eventId, sessionId, unitPrice, combo, onC
           onClick={close}
         >
           <motion.div
-            className="flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:rounded-rasa sm:border sm:border-line"
+            className="flex w-full flex-col overflow-hidden bg-white shadow-2xl sm:max-w-lg sm:rounded-rasa sm:border sm:border-line"
             onClick={(event) => event.stopPropagation()}
             initial={reduced ? false : "hidden"}
             animate="visible"
@@ -206,174 +187,181 @@ export function WorkshopBookingSheet({ eventId, sessionId, unitPrice, combo, onC
             variants={reduced ? undefined : sheetPanel}
             transition={{ duration: duration.base, ease: easeOut }}
           >
-            <div className="shrink-0 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
-              <div className="flex items-start justify-between gap-2">
+            {/* Header with Cart Button */}
+            <div className="shrink-0 border-b border-line px-5 py-4">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 pr-2">
-                  {step === "done" && pass ? (
-                    <h2 id="workshop-sheet-title" className="font-display text-lg leading-snug text-plum sm:text-xl">
-                      Your ticket{pass.tickets.length === 1 ? "" : "s"}
-                    </h2>
-                  ) : (
-                    <>
-                      <p className={`${lab} text-[0.75rem] text-burg`}>
-                        {dayOf(ev.d).long} · {fmtMinutes(ev.s)} to {fmtMinutes(ev.e)}
-                      </p>
-                      <h2 id="workshop-sheet-title" className="font-display text-lg leading-snug text-plum sm:text-xl">
-                        {ev.t}
-                      </h2>
-                      <p className="mt-0.5 text-sm text-muted">
-                        {ev.v} · {money(activePrice)} per person
-                      </p>
-                    </>
-                  )}
+                  <p className={`${lab} text-[0.75rem] text-burg`}>
+                    {dayOf(ev.d).long} · {fmtMinutes(ev.s)} to {fmtMinutes(ev.e)}
+                  </p>
+                  <h2
+                    id="workshop-sheet-title"
+                    className="font-display text-lg font-semibold leading-snug text-plum sm:text-xl"
+                  >
+                    {ev.t}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {ev.v} · {money(unitPrice)} per person
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  className="min-h-11 rounded-full px-3 font-bold text-plum hover:bg-tint"
-                  onClick={close}
-                  aria-label="Close workshop booking"
-                >
-                  ✕
-                </button>
+
+                <div className="flex items-center gap-2">
+                  {onOpenCart && lines.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        onOpenCart();
+                      }}
+                      className="relative flex size-10 items-center justify-center rounded-full border border-line bg-tint/60 text-plum hover:bg-tint"
+                      title="View Cart"
+                      aria-label="View Cart"
+                    >
+                      <CartIcon className="size-5" />
+                      <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-burg text-[11px] font-bold text-white shadow-sm">
+                        {seatCount}
+                      </span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    className="flex size-10 items-center justify-center rounded-full border border-line text-lg font-bold text-plum hover:bg-tint"
+                    onClick={close}
+                    aria-label="Close"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
               {error ? <p className="mt-2 text-sm text-burg">{error}</p> : null}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-              {step === "form" ? (
-                busy && !availability ? (
-                  <p className="text-sm text-muted">Checking slots…</p>
-                ) : soldOut ? (
-                  <div className="py-4">
-                    <p className="font-semibold text-burg">This workshop is sold out.</p>
-                    <p className="mt-1 text-sm text-muted">All {availability?.capacity} slots have been taken.</p>
+            {/* Content: Participant selector(s) */}
+            <div className="space-y-5 p-5">
+              {busy && !availability ? (
+                <p className="py-6 text-center text-sm text-muted">Checking available slots…</p>
+              ) : soldOut ? (
+                <div className="rounded-xl border border-burg/20 bg-burg/5 p-4 text-center">
+                  <p className="font-semibold text-burg">This session is sold out</p>
+                  <p className="mt-1 text-xs text-muted">
+                    All participant slots have been booked.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {availability?.capacity ? (
+                    <p className="rounded-xl bg-tint px-3.5 py-2 text-sm font-medium text-plum">
+                      {remaining} of {availability.capacity} slots available
+                    </p>
+                  ) : null}
+
+                  {/* Single session quantity counter */}
+                  <div className="rounded-xl border border-line bg-tint/30 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-plum">
+                        {combo ? "Standard Workshop Ticket" : "Tickets"}
+                      </span>
+                      <span className="font-display text-sm font-bold text-burg tabular-nums">
+                        {money(unitPrice)} each
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-3">
+                      <button
+                        type="button"
+                        className="flex size-10 items-center justify-center rounded-full border-2 border-line bg-white text-lg font-bold text-plum transition hover:border-plum disabled:opacity-40"
+                        disabled={combo ? singleQty <= 0 : singleQty <= 1}
+                        onClick={() => setSingleQty((q) => Math.max(combo ? 0 : 1, q - 1))}
+                        aria-label="Decrease tickets"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-8 text-center font-display text-xl font-bold text-plum tabular-nums">
+                        {singleQty}
+                      </span>
+                      <button
+                        type="button"
+                        className="flex size-10 items-center justify-center rounded-full border-2 border-line bg-white text-lg font-bold text-plum transition hover:border-plum disabled:opacity-40"
+                        disabled={singleQty >= maxSingleQty}
+                        onClick={() => setSingleQty((q) => Math.min(maxSingleQty, q + 1))}
+                        aria-label="Increase tickets"
+                      >
+                        +
+                      </button>
+                      <span className="ml-auto font-display text-lg font-bold text-plum tabular-nums">
+                        {money(singleQty * unitPrice)}
+                      </span>
+                    </div>
                   </div>
-                ) : (
-                  <form id="workshop-booking-form" onSubmit={confirm} className="grid gap-4">
-                    {combo ? (
-                      <div className="grid gap-2">
-                        <p className="text-sm font-semibold text-plum">Choose ticket</p>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <button
-                            type="button"
-                            onClick={() => setUseCombo(false)}
-                            className={`rounded-xl border-2 p-3 text-left transition-colors ${
-                              !useCombo ? "border-burg bg-tint" : "border-line bg-white hover:border-plum"
-                            }`}
-                          >
-                            <span className="block text-sm font-bold text-plum">{ev.t}</span>
-                            <span className="mt-0.5 block font-display text-base text-burg">
-                              {money(unitPrice)} / person
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setUseCombo(true)}
-                            className={`rounded-xl border-2 p-3 text-left transition-colors ${
-                              useCombo ? "border-burg bg-tint" : "border-line bg-white hover:border-plum"
-                            }`}
-                          >
-                            <span className="block text-sm font-bold text-plum">{combo.label}</span>
-                            <span className="mt-0.5 block font-display text-base text-burg">
-                              {money(combo.price)} / person
-                            </span>
-                          </button>
-                        </div>
+
+                  {/* Combo session quantity counter (if available) */}
+                  {combo ? (
+                    <div className="rounded-xl border-2 border-plum/20 bg-gradient-to-br from-tint/60 to-white p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-plum">
+                          {combo.label}
+                        </span>
+                        <span className="font-display text-sm font-bold text-burg tabular-nums">
+                          {money(combo.price)} each
+                        </span>
                       </div>
-                    ) : null}
 
-                    {availability?.capacity != null ? (
-                      <p className="rounded-xl bg-tint px-3.5 py-2 text-sm font-medium text-plum">
-                        {remaining} of {availability.capacity} slots available
-                      </p>
-                    ) : null}
-
-                    <label className="block text-sm font-semibold text-plum">
-                      Participants
-                      <div className="mt-1 flex items-center gap-3">
+                      <div className="mt-3 flex items-center gap-3">
                         <button
                           type="button"
-                          className="flex size-10 items-center justify-center rounded-full border border-line bg-white font-bold text-plum disabled:opacity-40"
-                          disabled={quantity <= 1}
-                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          className="flex size-10 items-center justify-center rounded-full border-2 border-line bg-white text-lg font-bold text-plum transition hover:border-plum disabled:opacity-40"
+                          disabled={comboQty <= 0}
+                          onClick={() => setComboQty((q) => Math.max(0, q - 1))}
+                          aria-label="Decrease combo tickets"
                         >
                           −
                         </button>
-                        <span className="min-w-8 text-center font-display text-lg text-plum tabular-nums">
-                          {quantity}
+                        <span className="min-w-8 text-center font-display text-xl font-bold text-plum tabular-nums">
+                          {comboQty}
                         </span>
                         <button
                           type="button"
-                          className="flex size-10 items-center justify-center rounded-full border border-line bg-white font-bold text-plum disabled:opacity-40"
-                          disabled={quantity >= maxQty}
-                          onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                          className="flex size-10 items-center justify-center rounded-full border-2 border-line bg-white text-lg font-bold text-plum transition hover:border-plum disabled:opacity-40"
+                          disabled={comboQty >= maxComboQty}
+                          onClick={() => setComboQty((q) => Math.min(maxComboQty, q + 1))}
+                          aria-label="Increase combo tickets"
                         >
                           +
                         </button>
-                        <span className="ml-auto font-display text-lg text-burg tabular-nums">
-                          {money(total)}
+                        <span className="ml-auto font-display text-lg font-bold text-plum tabular-nums">
+                          {money(comboQty * combo.price)}
                         </span>
                       </div>
-                    </label>
-
-                    <label className="block text-sm font-semibold text-plum">
-                      Name
-                      <input required value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-                    </label>
-                    <label className="block text-sm font-semibold text-plum">
-                      Email
-                      <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-                    </label>
-                    <label className="block text-sm font-semibold text-plum">
-                      Phone
-                      <input required value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
-                    </label>
-                  </form>
-                )
-              ) : null}
-
-              {step === "done" && pass ? (
-                <TicketPasses pass={pass} onBookAnother={close} />
-              ) : null}
-
-              {step === "done" && !pass && result ? (
-                <div>
-                  <p className={`${lab} text-burg`}>{result.booking.bookingReference}</p>
-                  <p className="mt-2">
-                    {money(Number(result.booking.totalAmount))} · {result.booking.bookingStatus}
-                  </p>
-                  {result.checkout ? (
-                    <button
-                      type="button"
-                      className={`${btn} mt-4`}
-                      onClick={() =>
-                        openCheckout(result, {
-                          onPaid: () => loadPasses(result.booking.id, result.booking.customerEmail),
-                          onError: (message) => setError(message),
-                        })
-                      }
-                    >
-                      Open payment
-                    </button>
+                    </div>
                   ) : null}
                 </div>
-              ) : null}
+              )}
             </div>
 
-            {step === "form" && !soldOut ? (
-              <div className="shrink-0 border-t border-line bg-tint/70 px-4 py-3 sm:px-5 sm:py-4">
+            {/* Footer with Grand Total & Add to Cart */}
+            {!soldOut ? (
+              <div className="shrink-0 border-t border-line bg-tint/70 px-5 py-4">
                 <div className="flex items-center justify-between gap-3">
-                  <button type="button" className={`${btnLine} min-h-11 text-sm`} onClick={close}>
-                    Close
-                  </button>
-                  <button
-                    type="submit"
-                    form="workshop-booking-form"
-                    className={`${btn} min-h-11 text-sm`}
-                    disabled={busy || !availability}
-                  >
-                    {busy ? "Working…" : total === 0 ? "Register free" : `Pay ${money(total)}`}
-                  </button>
+                  <div>
+                    <span className="block text-xs font-semibold text-muted uppercase tracking-wider">Total</span>
+                    <span className="font-display text-xl font-bold text-burg tabular-nums">
+                      {money(total)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button type="button" className={`${btnLine} min-h-11 text-sm`} onClick={close}>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className={`${btn} min-h-11 px-6 text-sm`}
+                      disabled={busy || !availability || !sessionId || totalCount <= 0}
+                      onClick={handleAddToCart}
+                    >
+                      Add {totalCount > 1 ? `${totalCount} tickets` : "ticket"} to Cart
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : null}
@@ -384,58 +372,20 @@ export function WorkshopBookingSheet({ eventId, sessionId, unitPrice, combo, onC
   );
 }
 
-const inputClass =
-  "mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base font-normal text-ink";
-
-async function openCheckout(
-  created: BookingResult,
-  callbacks: { onPaid: () => Promise<void>; onError: (message: string) => void },
-) {
-  if (!created.checkout) return;
-  await loadRazorpayScript();
-  const Razorpay = (window as unknown as { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
-  if (!Razorpay) {
-    callbacks.onError("Payment window did not load.");
-    return;
-  }
-  const checkout = new Razorpay({
-    key: created.checkout.keyId,
-    amount: created.checkout.amount,
-    currency: created.checkout.currency,
-    name: "RASA Festival",
-    description: created.booking.bookingReference,
-    order_id: created.checkout.orderId,
-    handler: async (response: {
-      razorpay_order_id: string;
-      razorpay_payment_id: string;
-      razorpay_signature: string;
-    }) => {
-      try {
-        await publicApi("/payments/verify", {
-          method: "POST",
-          body: {
-            razorpayOrderId: response.razorpay_order_id,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature,
-          },
-        });
-        await callbacks.onPaid();
-      } catch (caught) {
-        callbacks.onError(caught instanceof Error ? caught.message : "Payment could not be verified");
-      }
-    },
-  });
-  checkout.open();
-}
-
-function loadRazorpayScript() {
-  if (typeof window === "undefined") return Promise.resolve();
-  if ((window as unknown as { Razorpay?: unknown }).Razorpay) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Could not load Razorpay"));
-    document.head.appendChild(script);
-  });
+function CartIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      viewBox="0 0 24 24"
+      strokeWidth={2}
+      stroke="currentColor"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"
+      />
+    </svg>
+  );
 }
