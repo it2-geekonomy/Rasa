@@ -32,6 +32,6 @@ export default () => ({
     languageCode: process.env.WHATSAPP_LANGUAGE_CODE ?? 'en',
   },
   holds: {
-    ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '5', 10),
+    ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '10', 10),
   },
 });
