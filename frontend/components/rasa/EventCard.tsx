@@ -104,11 +104,21 @@ export function EventCard({
     ? e.x
     : "<p>Details coming soon.</p>";
 
+  const isSoldOut = !isSeatBased && maxTickets === 0;
+
   return (
     <article
       id={`ev-${e.id}`}
-      className={`mb-2.5 grid grid-cols-[96px_1fr_auto] items-start gap-3.5 rounded-rasa border border-line border-l-[6px] p-4 pl-4 max-md:mb-2 max-md:grid-cols-[3.9rem_1fr_auto] max-md:gap-2 max-md:rounded-xl max-md:p-2.5 max-md:pl-2.5 ${typeBorder(e.ty)} ${venueClass(e.v, e.t)}`}
+      className={`relative mb-2.5 grid grid-cols-[96px_1fr_auto] items-start gap-3.5 overflow-hidden rounded-rasa border border-line border-l-[6px] p-4 pl-4 max-md:mb-2 max-md:grid-cols-[3.9rem_1fr_auto] max-md:gap-2 max-md:rounded-xl max-md:p-2.5 max-md:pl-2.5 ${typeBorder(e.ty)} ${venueClass(e.v, e.t)}`}
     >
+      {isSoldOut ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-9 top-3.5 z-10 w-32 rotate-45 bg-burg py-1 text-center font-lab text-[0.65rem] font-extrabold tracking-[0.14em] text-white uppercase shadow-md"
+        >
+          Sold Out
+        </div>
+      ) : null}
       <div className="font-lab text-[1.05rem] font-semibold leading-snug tracking-wide text-plum max-md:text-[0.82rem]">
         {e.tl || fmtMinutes(e.s)}
         {e.tl ? (
@@ -273,11 +283,7 @@ export function EventCard({
               : "Get tickets"}
           </button>
         ) : !isSeatBased && sessionId ? (
-          maxTickets === 0 && ticketCount === 0 ? (
-            <span className="inline-flex min-h-9 items-center rounded-full border border-burg/25 bg-burg/10 px-3 py-1 text-xs font-bold text-burg max-md:min-h-8 max-md:px-2.5 max-md:text-[11px]">
-              Sold out
-            </span>
-          ) : (
+          maxTickets === 0 && ticketCount === 0 ? null : (
           <div
             className={`inline-flex items-center gap-1 rounded-full border-2 p-0.5 shadow-xs transition ${
               ticketCount > 0

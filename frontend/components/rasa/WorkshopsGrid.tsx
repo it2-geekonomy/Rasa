@@ -36,6 +36,7 @@ type PublishedWorkshopRow = {
     startAt: string;
     endAt: string | null;
     capacity: number | null;
+    remaining?: number | null;
     price: string | number;
     venue: { name: string };
   }>;
@@ -58,6 +59,7 @@ type WorkshopCardItem = {
   price: number;
   priceLabel: string;
   capacityLabel: string | null;
+  soldOut: boolean;
   posterUrl: string | null;
   artists: Array<{ slug: string; name: string }>;
 };
@@ -133,6 +135,7 @@ export function WorkshopsGrid() {
             price,
             priceLabel,
             capacityLabel,
+            soldOut: session.remaining === 0,
             posterUrl: banners[0] ?? null,
             artists,
           });
@@ -211,7 +214,15 @@ export function WorkshopsGrid() {
             const waHref = whatsappHrefForWorkshop(e.slug) ?? whatsappHrefForWorkshop(e.id);
             return (
               <div key={e.id} data-scroll-item className={gridAnimItem}>
-                <div className={`${card} flex h-full min-h-0 flex-col gap-2`}>
+                <div className={`${card} relative flex h-full min-h-0 flex-col gap-2 overflow-hidden`}>
+                  {e.soldOut ? (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-9 top-4 z-10 w-32 rotate-45 bg-burg py-1 text-center font-lab text-[0.68rem] font-extrabold tracking-[0.14em] text-white uppercase shadow-md"
+                    >
+                      Sold Out
+                    </div>
+                  ) : null}
                   {e.posterUrl ? (
                     <button
                       type="button"
