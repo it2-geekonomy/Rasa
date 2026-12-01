@@ -123,7 +123,7 @@ export class TicketMailer {
     if (confirmed < capacity || confirmed - booking.quantity >= capacity) {
       return;
     }
-    const notifyTo = 'sachin@thegeekonomy.com';
+    const notifyTo = ' rasarootsfestival@gmail.com';
     const slot = `${when.format(booking.session.startAt)} – ${when.format(booking.session.endAt)}`;
     const html = `
       <div style="font-family:Georgia,serif;color:#241426;max-width:560px;margin:0 auto;padding:24px;">
