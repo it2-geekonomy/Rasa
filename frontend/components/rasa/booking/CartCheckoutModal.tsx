@@ -68,6 +68,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
 
   async function handleCheckout(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const items = lines
       .map((line) => {
         const isCapacity = line.lineType === "capacity" || line.lineType === "free";
