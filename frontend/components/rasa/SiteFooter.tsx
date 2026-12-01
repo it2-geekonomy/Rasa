@@ -68,7 +68,7 @@ export function SiteFooter() {
         <p>
           Developed by{" "}
           <a
-            href="https://geekonomy.in"
+            href="https://thegeekonomy.com/"
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-[#f2e8f4] no-underline transition hover:text-white hover:underline"
