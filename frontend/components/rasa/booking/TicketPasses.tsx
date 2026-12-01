@@ -16,6 +16,7 @@ export type PassBooking = {
   bookingReference: string;
   bookingStatus: string;
   customerEmail: string;
+  discountAmount?: string | number;
   session: {
     startAt: string;
     endAt: string;
@@ -24,6 +25,31 @@ export type PassBooking = {
   };
   tickets: PassTicket[];
 };
+
+const FUSION_INCLUDED_TITLES = [
+  /kathak performance.*khechara/i,
+  /dance alchemy.*nimishambha/i,
+];
+
+function isFusionExpressEvent(title?: string | null) {
+  return Boolean(title && /\bfusion\s*express\b/i.test(title));
+}
+
+function isSaturdayIncludedEvent(title?: string | null) {
+  return Boolean(title && FUSION_INCLUDED_TITLES.some((re) => re.test(title)));
+}
+
+function passLabel(pass: PassBooking, ticket: PassTicket, hasFusionExpress: boolean) {
+  const title = ticket.showTitle || pass.session.event.title;
+  const hasFusionDiscount = Number(pass.discountAmount ?? 0) > 0;
+  if (
+    isFusionExpressEvent(title) ||
+    ((hasFusionExpress || hasFusionDiscount) && isSaturdayIncludedEvent(title))
+  ) {
+    return "Saturday Pass";
+  }
+  return "Official Pass";
+}
 
 const when = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -45,6 +71,11 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
   if (!list.length) return null;
 
   const primary = list[0];
+  const hasFusionExpress = list.some(
+    (p) =>
+      isFusionExpressEvent(p.session.event.title) ||
+      p.tickets.some((t) => isFusionExpressEvent(t.showTitle)),
+  );
   const allEntries = list.flatMap((p) => {
     const slot = `${when.format(new Date(p.session.startAt))} – ${when.format(new Date(p.session.endAt))}`;
     return p.tickets.map((ticket) => ({ pass: p, ticket, slot }));
@@ -71,7 +102,7 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
           <button
             type="button"
             className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`}
-            onClick={() => downloadTicketsPdf(list, allEntries)}
+            onClick={() => downloadTicketsPdf(list, allEntries, hasFusionExpress)}
           >
             Download PDF
           </button>
@@ -93,8 +124,8 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
                   height={90}
                   className="!h-7 !w-auto shrink-0 sm:!h-8"
                 />
-                <span className="hidden rounded-full border border-[#ffd77a]/40 bg-white/10 px-2.5 py-0.5 font-lab text-[0.65rem] font-bold tracking-[0.22em] text-[#ffd77a] uppercase sm:inline-block">
-                  Official Pass
+                <span className="inline-block rounded-full border border-[#ffd77a]/40 bg-white/10 px-2 py-0.5 font-lab text-[0.58rem] font-bold tracking-[0.18em] text-[#ffd77a] uppercase sm:px-2.5 sm:text-[0.65rem] sm:tracking-[0.22em]">
+                  {passLabel(p, ticket, hasFusionExpress)}
                 </span>
               </div>
               <div className="text-right">
@@ -323,6 +354,7 @@ async function loadLogoPng(
 async function downloadTicketsPdf(
   list: PassBooking[],
   entries: Array<{ pass: PassBooking; ticket: PassTicket; slot: string }>,
+  hasFusionExpress: boolean,
 ) {
   const [{ jsPDF }, logo] = await Promise.all([
     import("jspdf"),
@@ -363,6 +395,8 @@ async function downloadTicketsPdf(
     doc.setFillColor(217, 164, 65);
     doc.rect(margin, y + 13, contentW, 1.4, "F");
 
+    const pdfBadge = passLabel(pass, ticket, hasFusionExpress).toUpperCase();
+
     // Header logo + text
     if (logo) {
       const logoH = 8.5;
@@ -371,7 +405,7 @@ async function downloadTicketsPdf(
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.5);
       doc.setTextColor(255, 215, 122);
-      doc.text("OFFICIAL PASS", margin + 4.5 + logoW + 3.5, y + 8.3);
+      doc.text(pdfBadge, margin + 4.5 + logoW + 3.5, y + 8.3);
     } else {
       doc.setTextColor(255, 255, 255);
       doc.setFont("times", "bold");
@@ -380,7 +414,7 @@ async function downloadTicketsPdf(
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.5);
       doc.setTextColor(255, 215, 122);
-      doc.text("OFFICIAL PASS", margin + 22, y + 8.3);
+      doc.text(pdfBadge, margin + 22, y + 8.3);
     }
 
     doc.setTextColor(235, 225, 240);
