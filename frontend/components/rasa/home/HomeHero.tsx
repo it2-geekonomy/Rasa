@@ -114,11 +114,10 @@ export function HomeHero() {
             <RasaImage
               img="logo-white"
               alt="RASA, Roots to Rhythm"
-              width={380}
-              height={190}
+              width={280}
+              height={140}
               className="!h-auto !w-full"
-              sizes="(max-width: 640px) 62vw, 380px"
-              priority
+              sizes="(max-width: 640px) 62vw, 280px"
             />
           </h1>
           <p
@@ -168,8 +167,9 @@ export function HomeHero() {
                 alt="Labonee Mohanta in a Kathak spin, pink costume"
                 className="!aspect-[4/3] !rounded-[14px] sm:!aspect-square"
                 style={{ objectPosition: "50% 25%" }}
-                width={1600}
-                height={1597}
+                width={360}
+                height={360}
+                sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 300px"
               />
             </div>
             <div data-hero-img className="overflow-hidden rounded-[14px]">
@@ -177,8 +177,9 @@ export function HomeHero() {
                 img="banjo-live"
                 alt="Banjo Rancho playing drums on stage"
                 className="!aspect-[4/3] !rounded-[14px] sm:!aspect-square"
-                width={1400}
-                height={933}
+                width={360}
+                height={270}
+                sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 300px"
               />
             </div>
           </div>

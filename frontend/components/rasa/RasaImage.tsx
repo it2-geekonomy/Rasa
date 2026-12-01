@@ -11,6 +11,7 @@ type Props = {
   priority?: boolean;
   fill?: boolean;
   sizes?: string;
+  quality?: number;
 };
 
 export function RasaImage({
@@ -23,6 +24,7 @@ export function RasaImage({
   priority,
   fill = false,
   sizes,
+  quality,
 }: Props) {
   const src = IMG[img as keyof typeof IMG];
   if (!src) return null;
@@ -36,6 +38,7 @@ export function RasaImage({
   const sharedPriority = priority
     ? ({ priority: true, fetchPriority: "high" as const })
     : { loading: "lazy" as const };
+  const q = quality ?? (isLogo ? 78 : 74);
 
   if (fill) {
     return (
@@ -43,6 +46,7 @@ export function RasaImage({
         src={src}
         alt={alt}
         fill
+        quality={q}
         className={`object-cover ${className}`}
         style={style}
         sizes={sizes ?? "(max-width: 640px) 45vw, 320px"}
@@ -57,6 +61,7 @@ export function RasaImage({
       alt={alt}
       width={width}
       height={height}
+      quality={q}
       className={
         isLogo
           ? `block h-auto w-auto max-w-full bg-transparent object-contain ${className}`
