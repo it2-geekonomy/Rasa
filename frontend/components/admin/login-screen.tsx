@@ -23,7 +23,7 @@ export function LoginScreen() {
         body: { email, password },
       });
       writeAdminSession({ token: result.data.accessToken, user: result.data.user });
-      router.replace("/admin");
+      router.replace(result.data.user.role === "BOOKINGS_VIEWER" ? "/admin/bookings" : "/admin");
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Login failed");
     } finally {
