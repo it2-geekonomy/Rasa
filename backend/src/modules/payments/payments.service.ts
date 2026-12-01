@@ -343,11 +343,18 @@ export class PaymentsService {
       if (!payment) {
         return { outcome: 'ignored' as const, booking: null };
       }
-      if (
-        input.amountPaise !== undefined &&
-        input.amountPaise !== this.toPaise(payment.amount)
-      ) {
-        throw new BadRequestException('Payment amount does not match the booking');
+      if (input.amountPaise !== undefined) {
+        const companions = await tx.payment.findMany({
+          where: { razorpayOrderId: { startsWith: `${input.orderId}#` } },
+          select: { amount: true },
+        });
+        const expectedTotal = companions.reduce(
+          (sum, row) => sum.plus(row.amount),
+          new Prisma.Decimal(payment.amount),
+        );
+        if (input.amountPaise !== this.toPaise(expectedTotal)) {
+          throw new BadRequestException('Payment amount does not match the booking');
+        }
       }
       await tx.$queryRaw`
         SELECT id FROM bookings WHERE id = CAST(${payment.bookingId} AS uuid) FOR UPDATE
@@ -468,20 +475,25 @@ export class PaymentsService {
   }
 
   private async markFailed(orderId: string, paymentId: string) {
-    const payment = await this.prisma.payment.findUnique({
-      where: { razorpayOrderId: orderId },
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        OR: [
+          { razorpayOrderId: orderId },
+          { razorpayOrderId: { startsWith: `${orderId}#` } },
+        ],
+      },
     });
-    if (!payment || payment.status === 'CAPTURED') {
-      return;
+    for (const payment of payments) {
+      if (payment.status === 'CAPTURED') continue;
+      await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: 'FAILED', razorpayPaymentId: payment.razorpayPaymentId ?? paymentId },
+      });
+      await this.prisma.booking.updateMany({
+        where: { id: payment.bookingId, bookingStatus: 'PENDING' },
+        data: { paymentStatus: 'FAILED' },
+      });
     }
-    await this.prisma.payment.update({
-      where: { id: payment.id },
-      data: { status: 'FAILED', razorpayPaymentId: payment.razorpayPaymentId ?? paymentId },
-    });
-    await this.prisma.booking.updateMany({
-      where: { id: payment.bookingId, bookingStatus: 'PENDING' },
-      data: { paymentStatus: 'FAILED' },
-    });
   }
 
   private async assertReservation(booking: {

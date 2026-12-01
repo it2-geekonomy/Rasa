@@ -76,6 +76,14 @@ export class BookingsService {
       'dance-alchemy-and-nimishambha',
     ]);
 
+    const seenSessions = new Set<string>();
+    for (const item of dto.items) {
+      if (seenSessions.has(item.eventSessionId)) {
+        throw new BadRequestException('Duplicate session in cart');
+      }
+      seenSessions.add(item.eventSessionId);
+    }
+
     const created = await this.prisma.$transaction(async (tx) => {
       // Load sessions first so we can process Fusion Express before included Saturday shows
       const entries = await Promise.all(
@@ -99,6 +107,10 @@ export class BookingsService {
         }),
       );
 
+      for (const { session } of entries) {
+        await this.inventory.expireStaleReservations(tx, session.id);
+      }
+
       // Process Fusion Express first to know how many complimentary seats it unlocks
       const ordered = [
         ...entries.filter((e) => e.session.event.slug === FUSION_SLUG),
@@ -120,6 +132,8 @@ export class BookingsService {
         const isIncludedSatShow =
           fusionSeatCount > 0 && FUSION_INCLUDED_SLUGS.has(session.event.slug);
 
+        // Defer confirmation for ₹0 items until we know whether the cart also has paid items;
+        // this prevents free items from confirming + emailing before Razorpay payment succeeds.
         const booking =
           session.event.bookingMode === BookingMode.SEAT_BASED
             ? await this.createSeatBooking(
@@ -128,14 +142,28 @@ export class BookingsService {
                 session.price,
                 isIncludedSatShow
                   ? { freeSeatsCount: fusionSeatCount, deferFreeConfirm: true }
-                  : undefined,
+                  : { deferFreeConfirm: true },
               )
-            : await this.createCapacityBooking(tx, singleDto, session);
+            : await this.createCapacityBooking(tx, singleDto, session, {
+                deferFreeConfirm: true,
+              });
 
         if (session.event.slug === FUSION_SLUG) {
           fusionSeatCount += booking.quantity;
         }
         results.push(booking);
+      }
+
+      const cartTotal = results.reduce(
+        (sum, b) => sum.plus(b.totalAmount),
+        new Prisma.Decimal(0),
+      );
+      if (cartTotal.isZero()) {
+        const confirmed = [];
+        for (const b of results) {
+          confirmed.push(await this.payments.confirmFree(tx, b.id));
+        }
+        return confirmed;
       }
       return results;
     });
@@ -377,6 +405,7 @@ export class BookingsService {
     tx: Prisma.TransactionClient,
     dto: CreateBookingDto,
     session: { id: string; price: Prisma.Decimal; event: { bookingMode: BookingMode } },
+    options?: { deferFreeConfirm?: boolean },
   ) {
     if (!dto.quantity) {
       throw new BadRequestException('Quantity is required');
@@ -402,7 +431,7 @@ export class BookingsService {
       subtotal,
       attendees,
     });
-    if (subtotal.isZero()) {
+    if (subtotal.isZero() && !options?.deferFreeConfirm) {
       return this.payments.confirmFree(tx, booking.id);
     }
     return tx.booking.findUniqueOrThrow({ where: { id: booking.id }, include: bookingInclude });

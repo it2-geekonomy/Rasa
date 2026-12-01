@@ -29,12 +29,12 @@ export default function VenuePage() {
               </a>
             </p>
           </div>
-          <div className={card}>
+          <div className={`${card} flex flex-col items-center text-center`}>
             <h3>Scan the venue QR code</h3>
-            <div className="my-1.5 max-w-[280px]">
+            <div className="my-1.5 mx-auto w-full max-w-[280px]">
               <RasaImage img="pcpa-qr" alt="QR code for the PCPA venue" width={600} height={600} className="!rounded-xl !bg-white" />
             </div>
-            <p className={note}>Point your phone camera at the code.</p>
+            <p className={`${note} w-full text-center`}>Point your phone camera at the code.</p>
           </div>
         </div>
         <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">Where things happen</h2>

@@ -181,27 +181,40 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-plum/20 bg-white shadow-sm">
-        <div className="bg-gradient-to-r from-[#3f1441] via-plum to-[#7a1728] px-4 py-3 text-white sm:px-5">
-          <p className="font-lab text-[0.65rem] font-bold tracking-[0.2em] text-[#ffd77a] uppercase">
-            Festival Itinerary
-          </p>
-          <h3 className="mt-0.5 font-display text-base font-bold sm:text-lg">
-            RASA 2027 · 8–10 January · PCPA, Bengaluru
-          </h3>
+        <div className="flex items-center justify-between gap-4 bg-gradient-to-r from-[#3f1441] via-plum to-[#7a1728] px-4 py-3 text-white sm:px-5">
+          <div className="flex items-center gap-3">
+            <RasaImage
+              img="logo-white"
+              alt="RASA Festival"
+              width={180}
+              height={90}
+              className="!h-8 !w-auto shrink-0 sm:!h-10"
+            />
+            <span className="rounded-full border border-[#ffd77a]/40 bg-white/10 px-2.5 py-0.5 font-lab text-[0.65rem] font-bold tracking-[0.2em] text-[#ffd77a] uppercase">
+              Festival Itinerary
+            </span>
+          </div>
+          <div className="text-right font-display text-xs font-semibold leading-snug text-white sm:text-sm">
+            <p className="text-white">RASA 2027</p>
+            <p className="text-white">8–10 January</p>
+            <p className="text-white">PCPA, Bengaluru</p>
+          </div>
         </div>
         <div className="divide-y divide-plum/10">
           {FESTIVAL_ITINERARY.map((day) => (
-            <div key={day.day} className="px-4 py-3.5 sm:px-5">
+            <div key={day.day} className={`px-4 py-3.5 sm:px-5 ${day.bgClass}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="font-display text-sm font-bold text-plum sm:text-base">{day.day}</h4>
-                <span className="rounded-full bg-tint px-2.5 py-0.5 font-lab text-[0.62rem] font-bold tracking-wider text-burg uppercase">
+                <h4 className={`font-display text-sm font-bold sm:text-base ${day.headingClass}`}>
+                  {day.day}
+                </h4>
+                <span className={`rounded-full px-2.5 py-0.5 font-lab text-[0.62rem] font-bold tracking-wider uppercase ${day.tagClass}`}>
                   {day.tag}
                 </span>
               </div>
               <ul className="mt-2 space-y-1.5 text-xs text-ink">
                 {day.items.map(([time, desc]) => (
                   <li key={`${day.day}-${time}`} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[124px_1fr] sm:gap-3">
-                    <span className="font-semibold text-plum">{time}</span>
+                    <span className={`font-semibold ${day.timeClass}`}>{time}</span>
                     <span className="text-muted">{desc}</span>
                   </li>
                 ))}
@@ -220,10 +233,26 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
   );
 }
 
-const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string, string]> }> = [
+const FESTIVAL_ITINERARY: Array<{
+  day: string;
+  tag: string;
+  bgClass: string;
+  headingClass: string;
+  tagClass: string;
+  timeClass: string;
+  pdfBg: [number, number, number];
+  pdfAccent: [number, number, number];
+  items: Array<[string, string]>;
+}> = [
   {
     day: "Friday, 8 January 2027",
     tag: "Opening Day",
+    bgClass: "bg-[#d4e4f7]",
+    headingClass: "text-[#162d59]",
+    tagClass: "bg-[#b9d3f2] text-[#162d59]",
+    timeClass: "text-[#162d59]",
+    pdfBg: [212, 228, 247],
+    pdfAccent: [22, 45, 89],
     items: [
       ["4:30 PM – 6:00 PM", "Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)"],
       ["4:30 PM onwards", "TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)"],
@@ -233,6 +262,12 @@ const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string
   {
     day: "Saturday, 9 January 2027",
     tag: "Music & Dance",
+    bgClass: "bg-white",
+    headingClass: "text-plum",
+    tagClass: "bg-tint text-plum",
+    timeClass: "text-plum",
+    pdfBg: [255, 255, 255],
+    pdfAccent: [63, 20, 65],
     items: [
       ["10:00 AM – 4:00 PM", "Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall"],
       ["3:30 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium"],
@@ -244,6 +279,12 @@ const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string
   {
     day: "Sunday, 10 January 2027",
     tag: "Fusion & Finale",
+    bgClass: "bg-[#fdf1f3]",
+    headingClass: "text-[#931929]",
+    tagClass: "bg-[#f8dce1] text-[#931929]",
+    timeClass: "text-[#931929]",
+    pdfBg: [253, 241, 243],
+    pdfAccent: [147, 25, 41],
     items: [
       ["7:15 AM – 9:30 AM", "Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre"],
       ["9:30 AM – 4:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration"],
@@ -254,11 +295,39 @@ const FESTIVAL_ITINERARY: Array<{ day: string; tag: string; items: Array<[string
   },
 ];
 
+async function loadLogoPng(
+  src: string,
+): Promise<{ dataUrl: string; ratio: number } | null> {
+  try {
+    const res = await fetch(src);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    const ratio = await new Promise<number>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalHeight ? img.naturalWidth / img.naturalHeight : 2);
+      img.onerror = () => resolve(2);
+      img.src = dataUrl;
+    });
+    return { dataUrl, ratio };
+  } catch {
+    return null;
+  }
+}
+
 async function downloadTicketsPdf(
   list: PassBooking[],
   entries: Array<{ pass: PassBooking; ticket: PassTicket; slot: string }>,
 ) {
-  const { jsPDF } = await import("jspdf");
+  const [{ jsPDF }, logo] = await Promise.all([
+    import("jspdf"),
+    loadLogoPng("/images/logo-white.png"),
+  ]);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -294,15 +363,25 @@ async function downloadTicketsPdf(
     doc.setFillColor(217, 164, 65);
     doc.rect(margin, y + 13, contentW, 1.4, "F");
 
-    // Header text
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("times", "bold");
-    doc.setFontSize(13);
-    doc.text("RASA", margin + 5, y + 8.5);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(255, 215, 122);
-    doc.text("OFFICIAL PASS", margin + 22, y + 8.3);
+    // Header logo + text
+    if (logo) {
+      const logoH = 8.5;
+      const logoW = logoH * logo.ratio;
+      doc.addImage(logo.dataUrl, "PNG", margin + 4.5, y + 2.2, logoW, logoH);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(255, 215, 122);
+      doc.text("OFFICIAL PASS", margin + 4.5 + logoW + 3.5, y + 8.3);
+    } else {
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("times", "bold");
+      doc.setFontSize(13);
+      doc.text("RASA", margin + 5, y + 8.5);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(255, 215, 122);
+      doc.text("OFFICIAL PASS", margin + 22, y + 8.3);
+    }
 
     doc.setTextColor(235, 225, 240);
     doc.setFont("helvetica", "normal");
@@ -379,42 +458,70 @@ async function downloadTicketsPdf(
   y += 2;
 
   // Itinerary header
+  const itinHeaderH = 19;
   doc.setFillColor(63, 20, 65);
-  doc.roundedRect(margin, y, contentW, 14, 3, 3, "F");
-  doc.setTextColor(255, 215, 122);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.text("FESTIVAL ITINERARY", margin + 5, y + 5.5);
+  doc.roundedRect(margin, y, contentW, itinHeaderH, 3, 3, "F");
+  if (logo) {
+    const logoH = 10;
+    const logoW = logoH * logo.ratio;
+    doc.addImage(logo.dataUrl, "PNG", margin + 4.5, y + 4.5, logoW, logoH);
+    doc.setTextColor(255, 215, 122);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.text("FESTIVAL ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
+  } else {
+    doc.setTextColor(255, 215, 122);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.text("FESTIVAL ITINERARY", margin + 5, y + 10.7);
+  }
   doc.setTextColor(255, 255, 255);
   doc.setFont("times", "bold");
-  doc.setFontSize(11.5);
-  doc.text("RASA 2027 - 8-10 January - PCPA, Bengaluru", margin + 5, y + 11);
-  y += 17;
+  doc.setFontSize(9.5);
+  doc.text("RASA 2027", margin + contentW - 5, y + 6.2, { align: "right" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.2);
+  doc.text("8-10 January", margin + contentW - 5, y + 11.2, { align: "right" });
+  doc.text("PCPA, Bengaluru", margin + contentW - 5, y + 16, { align: "right" });
+  y += itinHeaderH + 4;
 
   for (const day of FESTIVAL_ITINERARY) {
-    ensureSpace(26);
-    doc.setTextColor(63, 20, 65);
+    // Pre-measure block height so we can draw the day's tinted background box
+    const preparedRows = day.items.map(([time, desc]) => {
+      const descLines = doc.splitTextToSize(desc.replace(/·/g, "-"), contentW - 42) as string[];
+      const rowH = Math.max(descLines.length * 4.1, 4.5);
+      return { time: time.replace(/–/g, "-"), descLines, rowH };
+    });
+    const blockH = 9 + preparedRows.reduce((sum, r) => sum + r.rowH + 1, 0) + 2;
+    ensureSpace(blockH + 2);
+
+    const [bgR, bgG, bgB] = day.pdfBg;
+    const [acR, acG, acB] = day.pdfAccent;
+    doc.setFillColor(bgR, bgG, bgB);
+    doc.setDrawColor(228, 213, 230);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(margin, y, contentW, blockH, 2, 2, "FD");
+
+    let rowY = y + 6;
+    doc.setTextColor(acR, acG, acB);
     doc.setFont("times", "bold");
     doc.setFontSize(10.5);
-    doc.text(`${day.day}  (${day.tag})`, margin + 2, y);
-    y += 4.5;
+    doc.text(`${day.day}  (${day.tag})`, margin + 4, rowY);
+    rowY += 5;
 
-    for (const [time, desc] of day.items) {
-      const descLines = doc.splitTextToSize(desc.replace(/·/g, "-"), contentW - 38) as string[];
-      const rowH = Math.max(descLines.length * 4.1, 4.5);
-      ensureSpace(rowH + 2);
-      doc.setTextColor(91, 31, 93);
+    for (const row of preparedRows) {
+      doc.setTextColor(acR, acG, acB);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
-      doc.text(time.replace(/–/g, "-"), margin + 2, y);
+      doc.text(row.time, margin + 4, rowY);
 
       doc.setTextColor(46, 28, 48);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(descLines, margin + 38, y);
-      y += rowH + 1;
+      doc.text(row.descLines, margin + 40, rowY);
+      rowY += row.rowH + 1;
     }
-    y += 3;
+    y += blockH + 2.5;
   }
 
   // Footer
