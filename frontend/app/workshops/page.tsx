@@ -16,7 +16,7 @@ export default function WorkshopsPage() {
       <PageBody className={wrapTight}>
         <WorkshopsGrid />
         <p className={note}>
-          Limited-seat workshops are offered on a first come, first served basis. Pricing and registration for Fusion Culinary, Dance Fitness and the organic breakfast will be announced separately.
+          Pricing and registration for Fusion Culinary, Dance Fitness and the organic breakfast will be announced separately.
         </p>
       </PageBody>
     </>

@@ -248,7 +248,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
       <PageHero
         tight
         title="RASA Festival January 2027"
-        lead="Three days at PCPA. Tap a session for details. Tick to save your plan."
+        lead="Three days at PCPA. Tap a session for details and tickets."
       />
       <PageBody className={`${wrapTight} max-md:pb-28`}>
         <div className="mb-4 flex flex-wrap items-center gap-3">

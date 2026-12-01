@@ -42,9 +42,6 @@ export function SiteFooter() {
             <Link className="font-medium text-[#f2e8f4] no-underline transition hover:text-white hover:underline" href="/faq">
               Terms
             </Link>
-            <Link className="font-medium text-[#f2e8f4] no-underline transition hover:text-white hover:underline" href="/faq">
-              Refunds
-            </Link>
           </nav>
 
           <ContactRow
