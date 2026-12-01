@@ -65,16 +65,9 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 className={`relative flex min-h-11 items-center whitespace-nowrap rounded-full px-3 py-2 text-[0.9rem] no-underline transition-colors xl:px-3.5 xl:py-2.5 xl:text-[0.97rem] ${
-                  active ? "font-bold text-plum" : "font-medium text-ink hover:text-plum"
+                  active ? "bg-tint2/90 font-bold text-plum ring-1 ring-plum/10" : "font-medium text-ink hover:bg-tint/70 hover:text-plum"
                 }`}
               >
-                {active ? (
-                  <motion.span
-                    layoutId="main-nav-pill"
-                    transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-full bg-tint2/90 ring-1 ring-plum/10"
-                  />
-                ) : null}
                 {item.label}
               </Link>
             );
@@ -115,9 +108,35 @@ export function SiteHeader() {
             initial={reduced ? false : { opacity: 0 }}
             animate={{ opacity: 1, transition: { duration: 0.25, ease: "easeOut" } }}
             exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.28, ease: "easeInOut" } }}
-            className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto overscroll-contain bg-white px-5 pt-16 pb-6 lg:hidden"
+            className="fixed inset-0 z-[60] flex flex-col justify-between overflow-y-auto overscroll-contain bg-white px-5 pb-6 lg:hidden"
             aria-label="Mobile menu"
           >
+            <div className="mx-auto flex min-h-[3.25rem] w-full max-w-[1240px] shrink-0 items-center justify-between border-b border-line/70 py-2 md:min-h-16">
+              <Link
+                href="/"
+                onClick={() => setOpenForPath(null)}
+                className="flex shrink-0 items-center text-plum no-underline"
+                aria-label="RASA home"
+              >
+                <RasaImage
+                  img="logo-color"
+                  alt="RASA, Roots to Rhythm"
+                  width={900}
+                  height={450}
+                  className="!h-10 !w-auto md:!h-[52px]"
+                />
+              </Link>
+              <button
+                type="button"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-line bg-white text-plum hover:bg-tint"
+                aria-label="Close menu"
+                onClick={() => setOpenForPath(null)}
+              >
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
             <motion.div
               initial={reduced ? false : "hidden"}
               animate="visible"
@@ -232,59 +251,59 @@ export function SiteHeader() {
                   <SubNavIcon slug={slug} className={`size-4 ${on ? "text-burg" : "text-muted/75"}`} />
                   <span>{label}</span>
                   {on ? (
-                    <motion.span
-                      layoutId="desktop-sub-indicator"
-                      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 440, damping: 34 }}
-                      className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-gradient-to-r from-burg to-plum"
-                    />
+                    <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-gradient-to-r from-burg to-plum" />
                   ) : null}
                 </Link>
               );
             })}
           </div>
 
-          {/* Mobile / Tablet (<lg): high-contrast single-row tab strip (all items visible, no scroll) */}
-          <div className="bg-tint/85 px-2.5 py-2 lg:hidden" role="navigation" aria-label="Section">
+          {/* Mobile / Tablet (<lg): balanced 3+2 grid on phones, single row on sm+, no truncation */}
+          <div className="bg-tint/85 px-2.5 py-1.5 lg:hidden" role="navigation" aria-label="Section">
             <div
-              className="grid gap-1.5"
-              style={{ gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))` }}
+              className={
+                subs.length === 5
+                  ? "grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center"
+                  : "grid gap-1.5"
+              }
+              style={
+                subs.length === 5
+                  ? undefined
+                  : { gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))` }
+              }
             >
-              {subs.map(([slug, label]) => {
+              {subs.map(([slug, label], idx) => {
                 const href = slug === "events" ? "/events" : `/${slug}`;
                 const on = sub === slug || (slug === "events" && pathname.startsWith("/events"));
-                const compact = subs.length > 3;
-                const shortLabel = compact && slug === "exhibitions" ? "Exhibits" : label;
+                const isFive = subs.length === 5;
+                const spanCls = isFive ? (idx < 3 ? "col-span-2" : "col-span-3") : "";
                 return (
                   <Link
                     key={slug}
                     href={href}
-                    className={`relative flex items-center justify-center rounded-xl text-center no-underline transition-colors ${
-                      compact
-                        ? "flex-col gap-1 px-1 py-2"
-                        : "min-h-10 flex-row gap-2 px-3 py-2"
+                    className={`relative flex items-center justify-center rounded-xl text-center no-underline transition-colors ${spanCls} ${
+                      isFive
+                        ? "min-h-8 gap-1.5 px-2 py-1 sm:px-3 sm:py-1.5"
+                        : "min-h-10 gap-2 px-3 py-2"
                     } ${on ? "text-white" : "text-ink hover:text-plum"}`}
                   >
                     {on ? (
-                      <motion.span
-                        layoutId="mobile-sub-active"
-                        transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 34 }}
-                        className="absolute inset-0 rounded-xl bg-plum shadow-sm shadow-plum/25"
-                      />
+                      <span className="absolute inset-0 rounded-xl bg-plum shadow-sm shadow-plum/25" />
                     ) : (
                       <span className="absolute inset-0 rounded-xl border border-line bg-white" />
                     )}
                     <SubNavIcon
                       slug={slug}
                       className={`relative z-10 shrink-0 ${
-                        compact ? "size-4" : "size-[18px]"
+                        isFive ? "size-3.5" : "size-[18px]"
                       } ${on ? "text-white" : "text-plum"}`}
                     />
                     <span
-                      className={`relative z-10 truncate leading-tight ${
-                        compact ? "w-full text-[0.74rem]" : "text-[0.84rem]"
+                      className={`relative z-10 whitespace-nowrap leading-tight ${
+                        isFive ? "text-[0.75rem] sm:text-[0.8rem]" : "text-[0.84rem]"
                       } ${on ? "font-bold text-white" : "font-semibold text-ink"}`}
                     >
-                      {shortLabel}
+                      {label}
                     </span>
                   </Link>
                 );

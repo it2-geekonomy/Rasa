@@ -1,9 +1,9 @@
 /** Shared Tailwind class strings matching the handover design. */
 
 export const wrap =
-  "mx-auto max-w-[1240px] px-6 py-11 pb-14 max-md:px-4 max-md:py-8 max-md:pb-12";
+  "mx-auto max-w-[1240px] px-6 pt-11 pb-8 max-md:px-4 max-md:pt-8 max-md:pb-6";
 export const wrapTight =
-  "mx-auto max-w-[1240px] px-6 pt-7 pb-14 max-md:px-4 max-md:py-6 max-md:pb-12";
+  "mx-auto max-w-[1240px] px-6 pt-7 pb-8 max-md:px-4 max-md:pt-6 max-md:pb-6";
 
 export const ph1 =
   "bg-plum text-white py-11 max-md:py-7 [&_h1]:text-white [&_h1]:text-[clamp(2rem,5vw,3.2rem)] [&_p]:text-[#eadcee] [&_p]:mt-2.5 [&_p]:max-w-[720px] [&_p]:text-[1.05rem]";
