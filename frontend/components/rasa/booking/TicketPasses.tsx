@@ -76,6 +76,10 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
       isFusionExpressEvent(p.session.event.title) ||
       p.tickets.some((t) => isFusionExpressEvent(t.showTitle)),
   );
+  const bookedTitles = list.flatMap((p) => [
+    p.session.event.title,
+    ...p.tickets.map((t) => t.showTitle ?? ""),
+  ]);
   const allEntries = list.flatMap((p) => {
     const slot = `${when.format(new Date(p.session.startAt))} – ${when.format(new Date(p.session.endAt))}`;
     return p.tickets.map((ticket) => ({ pass: p, ticket, slot }));
@@ -222,7 +226,7 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
               className="!h-8 !w-auto shrink-0 sm:!h-10"
             />
             <span className="rounded-full border border-[#ffd77a]/40 bg-white/10 px-2.5 py-0.5 font-lab text-[0.65rem] font-bold tracking-[0.2em] text-[#ffd77a] uppercase">
-              Festival Itinerary
+              My Itinerary
             </span>
           </div>
           <div className="text-right font-display text-xs font-semibold leading-snug text-white sm:text-sm">
@@ -243,12 +247,34 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
                 </span>
               </div>
               <ul className="mt-2 space-y-1.5 text-xs text-ink">
-                {day.items.map(([time, desc]) => (
-                  <li key={`${day.day}-${time}`} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[124px_1fr] sm:gap-3">
-                    <span className={`font-semibold ${day.timeClass}`}>{time}</span>
-                    <span className="text-muted">{desc}</span>
-                  </li>
-                ))}
+                {day.items.map(([time, desc, keywords]) => {
+                  const highlighted = isItineraryItemBooked(keywords, bookedTitles);
+                  const highlightBg = day.bgClass === "bg-white" ? "bg-tint/70" : "bg-white/90";
+                  return (
+                    <li
+                      key={`${day.day}-${time}`}
+                      className={`grid grid-cols-1 gap-0.5 rounded-lg transition sm:grid-cols-[124px_1fr] sm:items-center sm:gap-3 ${
+                        highlighted
+                          ? `${highlightBg} border border-burg/25 border-l-[3px] border-l-burg px-2.5 py-1.5 shadow-2xs`
+                          : ""
+                      }`}
+                    >
+                      <span className={`font-semibold ${highlighted ? "text-burg" : day.timeClass}`}>
+                        {time}
+                      </span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={highlighted ? "font-semibold text-plum" : "text-muted"}>
+                          {desc}
+                        </span>
+                        {highlighted ? (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-burg px-2 py-0.5 font-lab text-[0.6rem] font-bold tracking-wider text-white uppercase">
+                            Booked
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -264,6 +290,11 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
   );
 }
 
+function isItineraryItemBooked(keywords: readonly string[], bookedTitles: readonly string[]) {
+  const normalized = bookedTitles.map((t) => t.toLowerCase());
+  return keywords.some((kw) => normalized.some((title) => title.includes(kw)));
+}
+
 const FESTIVAL_ITINERARY: Array<{
   day: string;
   tag: string;
@@ -273,7 +304,7 @@ const FESTIVAL_ITINERARY: Array<{
   timeClass: string;
   pdfBg: [number, number, number];
   pdfAccent: [number, number, number];
-  items: Array<[string, string]>;
+  items: Array<[string, string, string[]]>;
 }> = [
   {
     day: "Friday, 8 January 2027",
@@ -285,9 +316,9 @@ const FESTIVAL_ITINERARY: Array<{
     pdfBg: [243, 220, 224],
     pdfAccent: [122, 23, 40],
     items: [
-      ["4:30 PM – 6:00 PM", "Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)"],
-      ["4:30 PM onwards", "TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)"],
-      ["6:30 PM", "Three Forces, One Stage and Agam Band · Auditorium"],
+      ["4:30 PM – 6:00 PM", "Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)", ["inauguration"]],
+      ["4:30 PM onwards", "TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)", ["tandav"]],
+      ["6:30 PM", "Three Forces, One Stage and Agam Band · Auditorium", ["three forces", "agam"]],
     ],
   },
   {
@@ -300,11 +331,11 @@ const FESTIVAL_ITINERARY: Array<{
     pdfBg: [255, 255, 255],
     pdfAccent: [63, 20, 65],
     items: [
-      ["10:00 AM – 4:00 PM", "Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall"],
-      ["3:30 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium"],
-      ["5:00 PM onwards", "Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)"],
-      ["5:45 PM", "Dance Alchemy and Sri Nimishambha School of Dance · Auditorium"],
-      ["7:45 PM", "Fusion Express · Auditorium"],
+      ["10:00 AM – 4:00 PM", "Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall", ["kolu", "kalaripayattu", "salsa", "jive", "sound healing", "drumming"]],
+      ["3:30 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium", ["kathak", "khechara"]],
+      ["5:00 PM onwards", "Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)", ["swasti"]],
+      ["5:45 PM", "Dance Alchemy and Sri Nimishambha School of Dance · Auditorium", ["dance alchemy", "nimishambha"]],
+      ["7:45 PM", "Fusion Express · Auditorium", ["fusion express"]],
     ],
   },
   {
@@ -317,11 +348,11 @@ const FESTIVAL_ITINERARY: Array<{
     pdfBg: [234, 220, 237],
     pdfAccent: [63, 20, 65],
     items: [
-      ["7:15 AM – 9:30 AM", "Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre"],
-      ["9:30 AM – 4:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration"],
-      ["4:30 PM – 6:00 PM", "Interactive Discussion on Mahabharata · Amphitheatre (Open for All)"],
-      ["6:00 PM", "Nritya Naada · Amphitheatre (Open for All)"],
-      ["7:00 PM", "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium"],
+      ["7:15 AM – 9:30 AM", "Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre", ["yoga raaga", "dance fitness"]],
+      ["9:30 AM – 4:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration", ["meipadam", "dikshitar", "bharatanatyam workshop", "carving rhythm", "linocut", "culinary"]],
+      ["4:30 PM – 6:00 PM", "Interactive Discussion on Mahabharata · Amphitheatre (Open for All)", ["interactive discussion"]],
+      ["6:00 PM", "Nritya Naada · Amphitheatre (Open for All)", ["nritya naada"]],
+      ["7:00 PM", "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium", ["warrior's path", "mirror to humanity"]],
     ],
   },
 ];
@@ -487,9 +518,14 @@ async function downloadTicketsPdf(
     y += cardH + 6;
   }
 
-  // Festival Itinerary section
+  // My Itinerary section
   ensureSpace(95);
   y += 2;
+
+  const bookedTitles = list.flatMap((p) => [
+    p.session.event.title,
+    ...p.tickets.map((t) => t.showTitle ?? ""),
+  ]);
 
   // Itinerary header
   const itinHeaderH = 19;
@@ -502,12 +538,12 @@ async function downloadTicketsPdf(
     doc.setTextColor(255, 215, 122);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    doc.text("FESTIVAL ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
+    doc.text("MY ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
   } else {
     doc.setTextColor(255, 215, 122);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    doc.text("FESTIVAL ITINERARY", margin + 5, y + 10.7);
+    doc.text("MY ITINERARY", margin + 5, y + 10.7);
   }
   doc.setTextColor(255, 255, 255);
   doc.setFont("times", "bold");
@@ -521,12 +557,14 @@ async function downloadTicketsPdf(
 
   for (const day of FESTIVAL_ITINERARY) {
     // Pre-measure block height so we can draw the day's tinted background box
-    const preparedRows = day.items.map(([time, desc]) => {
-      const descLines = doc.splitTextToSize(desc.replace(/·/g, "-"), contentW - 42) as string[];
+    const preparedRows = day.items.map(([time, desc, keywords]) => {
+      const highlighted = isItineraryItemBooked(keywords, bookedTitles);
+      const text = highlighted ? `${desc.replace(/·/g, "-")}  [BOOKED]` : desc.replace(/·/g, "-");
+      const descLines = doc.splitTextToSize(text, contentW - 44) as string[];
       const rowH = Math.max(descLines.length * 4.1, 4.5);
-      return { time: time.replace(/–/g, "-"), descLines, rowH };
+      return { time: time.replace(/–/g, "-"), descLines, rowH, highlighted };
     });
-    const blockH = 9 + preparedRows.reduce((sum, r) => sum + r.rowH + 1, 0) + 2;
+    const blockH = 9 + preparedRows.reduce((sum, r) => sum + r.rowH + (r.highlighted ? 2.4 : 1.2), 0) + 2;
     ensureSpace(blockH + 2);
 
     const [bgR, bgG, bgB] = day.pdfBg;
@@ -544,16 +582,27 @@ async function downloadTicketsPdf(
     rowY += 5;
 
     for (const row of preparedRows) {
-      doc.setTextColor(acR, acG, acB);
+      if (row.highlighted) {
+        if (bgR === 255 && bgG === 255 && bgB === 255) {
+          doc.setFillColor(246, 238, 247);
+        } else {
+          doc.setFillColor(255, 255, 255);
+        }
+        doc.roundedRect(margin + 2.5, rowY - 3.3, contentW - 5, row.rowH + 1.4, 1, 1, "F");
+        doc.setFillColor(143, 37, 54);
+        doc.rect(margin + 2.5, rowY - 3.3, 1.2, row.rowH + 1.4, "F");
+      }
+
+      doc.setTextColor(row.highlighted ? 143 : acR, row.highlighted ? 37 : acG, row.highlighted ? 54 : acB);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
-      doc.text(row.time, margin + 4, rowY);
+      doc.text(row.time, margin + 5, rowY);
 
-      doc.setTextColor(46, 28, 48);
-      doc.setFont("helvetica", "normal");
+      doc.setTextColor(row.highlighted ? 63 : 46, row.highlighted ? 20 : 28, row.highlighted ? 65 : 48);
+      doc.setFont("helvetica", row.highlighted ? "bold" : "normal");
       doc.setFontSize(8);
-      doc.text(row.descLines, margin + 40, rowY);
-      rowY += row.rowH + 1;
+      doc.text(row.descLines, margin + 41, rowY);
+      rowY += row.rowH + (row.highlighted ? 2.4 : 1.2);
     }
     y += blockH + 2.5;
   }
