@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { RasaImage } from "./RasaImage";
 import { ContactRow } from "./ContactRow";
+import { VENUE_MAPS_URL } from "@/lib/rasa/ui";
 
 const subscribe = () => () => {};
 
@@ -30,7 +31,7 @@ export function SiteFooter() {
           <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[0.9rem]" aria-label="Footer">
             <a
               className="font-medium text-[#f2e8f4] no-underline transition hover:text-white hover:underline"
-              href="https://maps.app.goo.gl/ZHzxbwwJcqjcJk3U8"
+              href={VENUE_MAPS_URL}
               target="_blank"
               rel="noopener noreferrer"
             >
