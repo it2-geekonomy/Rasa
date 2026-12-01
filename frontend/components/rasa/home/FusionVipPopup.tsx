@@ -80,11 +80,7 @@ export function FusionVipPopup() {
           >
             <div className="space-y-2 p-3">
               {/* 1 Landscape: Fusion Express */}
-              <Link
-                href="/booking?event=s12"
-                onClick={close}
-                className="block border border-line"
-              >
+              <div className="block border border-line">
                 <Image
                   src="/images/sat-vip-fusion-express.jpg"
                   alt="Fusion Express"
@@ -93,15 +89,11 @@ export function FusionVipPopup() {
                   className="h-auto w-full object-contain"
                   priority
                 />
-              </Link>
+              </div>
 
               {/* 2 Portraits side-by-side */}
               <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/booking?event=s8"
-                  onClick={close}
-                  className="block border border-line"
-                >
+                <div className="block border border-line">
                   <Image
                     src="/images/sat-vip-kathak-bharatanatyam.jpg"
                     alt="Kathak Solo and Bharatanatyam by Khechara Academy"
@@ -109,12 +101,8 @@ export function FusionVipPopup() {
                     height={750}
                     className="h-auto w-full object-contain"
                   />
-                </Link>
-                <Link
-                  href="/booking?event=s14"
-                  onClick={close}
-                  className="block border border-line"
-                >
+                </div>
+                <div className="block border border-line">
                   <Image
                     src="/images/sat-vip-dance-alchemy-nimishambha.jpg"
                     alt="Dance Alchemy and Sri Nimishambha School of Dance"
@@ -122,7 +110,7 @@ export function FusionVipPopup() {
                     height={750}
                     className="h-auto w-full object-contain"
                   />
-                </Link>
+                </div>
               </div>
 
               {/* Title + Date + 5 Events (3 left, 2 right) */}
@@ -132,7 +120,7 @@ export function FusionVipPopup() {
                     id="fusion-vip-title"
                     className="font-display text-base font-semibold text-plum sm:text-lg"
                   >
-                    Saturday VIP Pass
+                    Saturday Pass
                   </h2>
                   <span className={`${lab} text-[0.68rem] text-burg`}>
                     Sat, 9 Jan 2027 · Auditorium
