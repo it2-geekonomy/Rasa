@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Festival Venue");
+export const metadata = rasaSeo("venue");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { RasaImage } from "@/components/rasa/RasaImage";
 import { VenueGallery } from "@/components/rasa/VenueGallery";

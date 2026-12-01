@@ -9,6 +9,8 @@ type Props = {
   width?: number;
   height?: number;
   priority?: boolean;
+  fill?: boolean;
+  sizes?: string;
 };
 
 export function RasaImage({
@@ -19,6 +21,8 @@ export function RasaImage({
   width = 1200,
   height = 800,
   priority,
+  fill = false,
+  sizes,
 }: Props) {
   const src = IMG[img as keyof typeof IMG];
   if (!src) return null;
@@ -28,6 +32,24 @@ export function RasaImage({
     img === "logo-white" ||
     img.endsWith("-logo") ||
     img.includes("logo");
+
+  const sharedPriority = priority
+    ? ({ priority: true, fetchPriority: "high" as const })
+    : { loading: "lazy" as const };
+
+  if (fill) {
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        className={`object-cover ${className}`}
+        style={style}
+        sizes={sizes ?? "(max-width: 640px) 45vw, 320px"}
+        {...sharedPriority}
+      />
+    );
+  }
 
   return (
     <Image
@@ -41,8 +63,12 @@ export function RasaImage({
           : `block w-full rounded-rasa bg-plum-d object-cover ${className}`
       }
       style={style}
-      priority={priority}
-      sizes={isLogo ? undefined : "(max-width: 860px) 100vw, 600px"}
+      sizes={
+        isLogo
+          ? sizes ?? "(max-width: 768px) 160px, 280px"
+          : sizes ?? "(max-width: 860px) 100vw, 600px"
+      }
+      {...sharedPriority}
     />
   );
 }
