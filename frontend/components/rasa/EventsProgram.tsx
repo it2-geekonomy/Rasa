@@ -18,8 +18,6 @@ import { PlanSidebar } from "./PlanSidebar";
 import { BookingSeatSheet } from "@/components/rasa/booking/BookingSeatSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
-import { useBookingCart } from "@/contexts/booking-cart-context";
-import { formatInr } from "@/lib/rasa/booking-pricing";
 import { usePlan } from "@/contexts/plan-context";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 
@@ -169,7 +167,6 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
   const [ticketEventId, setTicketEventId] = useState<string | null>(null);
   const [workshopEventId, setWorkshopEventId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const { lines, cartTotal, seatCount } = useBookingCart();
 
   useEffect(() => {
     setDay(initialDay);
@@ -250,7 +247,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
         title="RASA Festival January 2027"
         lead="Three days at PCPA. Tap a session for details and tickets."
       />
-      <PageBody className={`${wrapTight} max-md:pb-28`}>
+      <PageBody className={wrapTight}>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="flex w-full gap-2 max-md:w-full" role="group" aria-label="Day">
             {DAYS.map((x) => (
@@ -369,27 +366,6 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
         onClose={() => setCartOpen(false)}
         onEditShow={handleEditItem}
       />
-      {seatCount > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md px-3 lg:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-plum/20 bg-white/95 px-3.5 py-2 shadow-lg backdrop-blur-md">
-            <div className="min-w-0">
-              <p className="truncate font-display text-xs font-bold text-plum">
-                {seatCount} seat{seatCount === 1 ? "" : "s"} · {lines.length} show{lines.length === 1 ? "" : "s"}
-              </p>
-              <p className="font-lab text-xs font-bold text-burg tabular-nums">
-                {formatInr(cartTotal)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="shrink-0 rounded-full bg-burg px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-burg-d"
-            >
-              Checkout &amp; pay
-            </button>
-          </div>
-        </div>
-      ) : null}
       <WorkshopBookingSheet
         eventId={workshopEventId}
         sessionId={selectedWorkshopSession?.id ?? null}
