@@ -42,14 +42,17 @@ export function FusionVipPopup() {
 
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
       window.removeEventListener("keydown", onKey);
     };
   }, [open, close]);
@@ -70,7 +73,7 @@ export function FusionVipPopup() {
           onClick={close}
         >
           <motion.div
-            className="relative max-h-[92dvh] w-full max-w-[410px] overflow-y-auto rounded-2xl border border-line bg-white shadow-2xl"
+            className="relative max-h-[92dvh] w-full max-w-[410px] overscroll-contain overflow-y-auto rounded-2xl border border-line bg-white shadow-2xl"
             onClick={(ev) => ev.stopPropagation()}
             initial={reduced ? false : "hidden"}
             animate="visible"
