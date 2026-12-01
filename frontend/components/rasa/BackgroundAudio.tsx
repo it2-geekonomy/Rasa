@@ -63,9 +63,17 @@ export function BackgroundAudio() {
     [clearFade],
   );
 
+  const ensureAudioSrc = useCallback((audio: HTMLAudioElement) => {
+    if (!audio.getAttribute("src")) {
+      audio.src = AUDIO_SRC;
+      audio.load();
+    }
+  }, []);
+
   const startPlayback = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return Promise.resolve(false);
+    ensureAudioSrc(audio);
     audio.muted = false;
     audio.volume = 0;
     const playPromise = audio.play();
@@ -78,19 +86,14 @@ export function BackgroundAudio() {
         fadeInToTarget(audio);
         return true;
       })
-      .catch(() => {
-        // Pre-buffer silently while muted so unmuting on first tap is instantaneous.
-        audio.muted = true;
-        void audio.play().catch(() => null);
-        return false;
-      });
-  }, [fadeInToTarget]);
+      .catch(() => false);
+  }, [ensureAudioSrc, fadeInToTarget]);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.loop = true;
-    audio.preload = "auto";
+    audio.preload = "none";
 
     if (muted) {
       audio.pause();
@@ -119,15 +122,11 @@ export function BackgroundAudio() {
       });
     };
 
-    void startPlayback().then((ok) => {
-      if (!ok && !cleanedUp) {
-        setPromptOpen(true);
-        listening = true;
-        for (const ev of gestureEvents) {
-          document.addEventListener(ev, onFirstGesture, { capture: true, passive: true });
-        }
-      }
-    });
+    setPromptOpen(true);
+    listening = true;
+    for (const ev of gestureEvents) {
+      document.addEventListener(ev, onFirstGesture, { capture: true, passive: true });
+    }
 
     return () => {
       cleanedUp = true;
@@ -170,11 +169,9 @@ export function BackgroundAudio() {
     <>
       <audio
         ref={audioRef}
-        src={AUDIO_SRC}
-        autoPlay
         loop
         playsInline
-        preload="auto"
+        preload="none"
         onPlay={() => {
           if (!audioRef.current?.muted) setPlaying(true);
         }}

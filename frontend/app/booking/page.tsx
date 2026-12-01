@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import { PageHero } from "@/components/rasa/PageHero";
 import { BookingLive } from "@/components/rasa/booking/BookingLive";
 import { PageBody } from "@/components/rasa/motion/PageBody";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Tickets");
+export const metadata = rasaSeo("booking");
 
 export default function BookingPage() {
   return (

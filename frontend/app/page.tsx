@@ -2,9 +2,9 @@ import { FusionVipPopup } from "@/components/rasa/home/FusionVipPopup";
 import { HomeContent } from "@/components/rasa/home/HomeContent";
 import { HomeHero } from "@/components/rasa/home/HomeHero";
 import { EV } from "@/lib/rasa/catalog";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Home");
+export const metadata = rasaSeo("home");
 
 export default function HomePage() {
   const real = EV.filter((e) => e.ty !== "brk");

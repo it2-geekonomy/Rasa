@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Team");
+export const metadata = rasaSeo("team");
 import { RasaImage } from "@/components/rasa/RasaImage";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { card, lnk, wrapTight } from "@/lib/rasa/ui";

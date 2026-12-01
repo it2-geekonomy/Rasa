@@ -8,6 +8,7 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
 import { ContactRow } from "./ContactRow";
+
 type Props = { id: string };
 
 const WIDE_IMGS = new Set([
@@ -71,12 +72,15 @@ export function ArtistProfile({ id }: Props) {
     : local?.ct;
   const cred = live?.socialLinks?.credit ?? local?.cred;
 
-  const livePrimaryImg = resolveArtistImageUrl(live?.profileImage);
-  const liveGalleryImgs = (live?.photos ?? [])
+  const livePhotoUrls = (live?.photos ?? [])
     .map((p) => resolveArtistImageUrl(p.imageUrl))
-    .filter((u): u is string => Boolean(u) && u !== livePrimaryImg);
+    .filter((u): u is string => Boolean(u));
 
-  const hasLivePhotos = Boolean(livePrimaryImg || liveGalleryImgs.length);
+  const livePrimaryImg = resolveArtistImageUrl(live?.profileImage) ?? livePhotoUrls[0] ?? null;
+  const liveGalleryImgs = livePhotoUrls.filter((u) => u !== livePrimaryImg);
+
+  const useLiveMedia = Boolean(live && (livePrimaryImg || liveGalleryImgs.length > 0));
+  const localGalleryKeys = !useLiveMedia && (local?.img.length ?? 0) > 1 ? local!.img.slice(1) : [];
 
   const evs = (local?.ev || [])
     .map((eid) => EV.find((e) => e.id === eid))
@@ -97,6 +101,9 @@ export function ArtistProfile({ id }: Props) {
       })),
     ) ?? [];
 
+  const showGallery = useLiveMedia ? liveGalleryImgs.length > 0 : localGalleryKeys.length > 0;
+  const objectPos = local?.pos || "50% 30%";
+
   return (
     <>
       <div className="bg-plum text-white py-11 max-md:py-7">
@@ -104,11 +111,26 @@ export function ArtistProfile({ id }: Props) {
           <ArtistHero name={name} role={role} />
         </div>
       </div>
+
       <div className={wrapTight}>
-        <div className="grid grid-cols-1 gap-7 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]" id="a-cols">
-          <div>
+        <div
+          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
+          id="a-cols"
+        >
+          <div className="order-1 md:order-2 md:sticky md:top-24">
+            <PortraitImage
+              name={name}
+              local={local}
+              objectPos={objectPos}
+              useLiveMedia={useLiveMedia}
+              livePrimaryImg={livePrimaryImg}
+              localKey={local?.img[0]}
+            />
+          </div>
+
+          <div className="order-2 min-w-0 md:order-1">
             {bio.map((p) => (
-              <p key={p.slice(0, 40)} className="mb-3 text-[1.05rem] text-muted">
+              <p key={p.slice(0, 40)} className="mb-3 text-[0.98rem] leading-relaxed text-muted md:text-[1.05rem]">
                 {p}
               </p>
             ))}
@@ -129,19 +151,19 @@ export function ArtistProfile({ id }: Props) {
             ) : null}
             {liveSessions.length > 0 || evs.length > 0 ? (
               <>
-                <h3 className="mt-7 font-display text-xl font-semibold text-plum">At RASA</h3>
+                <h3 className="mt-6 font-display text-lg font-semibold text-plum md:mt-7 md:text-xl">At RASA</h3>
                 <div className="my-4 grid gap-2">
                   {liveSessions.length > 0
                     ? liveSessions.map((s) => (
                         <Link
                           key={s.id}
                           href={s.bookingMode === "SEAT_BASED" ? `/booking?session=${s.id}` : "/events"}
-                          className="flex min-h-12 items-center gap-3.5 rounded-[10px] bg-tint px-3.5 py-2.5 no-underline max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-0.5"
+                          className="flex min-h-12 items-center gap-3.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 no-underline max-md:flex-col max-md:items-start max-md:gap-1 md:bg-tint md:border-0"
                         >
-                          <b className="min-w-[160px] font-lab tracking-wide text-burg max-[520px]:min-w-0">
+                          <b className="min-w-[160px] font-lab tracking-wide text-burg max-md:min-w-0">
                             {sessionWhen.format(new Date(s.startAt))}
                           </b>
-                          <span>
+                          <span className="text-[0.95rem]">
                             {s.title}
                             {s.venue ? `, ${s.venue}` : ""}
                           </span>
@@ -151,12 +173,12 @@ export function ArtistProfile({ id }: Props) {
                         <Link
                           key={e!.id}
                           href={`/events/${e!.d}?focus=${e!.id}`}
-                          className="flex min-h-12 items-center gap-3.5 rounded-[10px] bg-tint px-3.5 py-2.5 no-underline max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-0.5"
+                          className="flex min-h-12 items-center gap-3.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 no-underline max-md:flex-col max-md:items-start max-md:gap-1 md:bg-tint md:border-0"
                         >
-                          <b className="min-w-[130px] font-lab tracking-wide text-burg max-[520px]:min-w-0">
+                          <b className="min-w-[130px] font-lab tracking-wide text-burg max-md:min-w-0">
                             {dayOf(e!.d).short} {dayOf(e!.d).num}, {e!.tl || fmtMinutes(e!.s)}
                           </b>
-                          <span>
+                          <span className="text-[0.95rem]">
                             {e!.t}
                             {e!.v ? `, ${e!.v}` : ""}
                           </span>
@@ -166,67 +188,53 @@ export function ArtistProfile({ id }: Props) {
               </>
             ) : null}
           </div>
-          <div>
-            {hasLivePhotos ? (
-              livePrimaryImg ? (
-                <img
-                  src={livePrimaryImg}
-                  alt={local?.altn || name}
-                  className="block aspect-[4/5] w-full rounded-rasa bg-plum-d object-cover"
-                  style={{ objectPosition: local?.pos || "50% 30%" }}
-                />
-              ) : (
-                <PhotoPlaceholder />
-              )
-            ) : local?.img.length ? (
-              <RasaImage
-                img={local.img[0]}
-                alt={local.altn || name}
-                className="!aspect-[4/5]"
-                style={{ objectPosition: local.pos || "50% 30%" }}
-                width={600}
-                height={750}
-              />
-            ) : (
-              <PhotoPlaceholder />
-            )}
-          </div>
         </div>
-        {hasLivePhotos && liveGalleryImgs.length > 0 ? (
-          <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
-            {liveGalleryImgs.map((url, i) => (
-              <img
-                key={url}
-                src={url}
-                alt={`${local?.altn || name}, photo ${i + 2}`}
-                className="block aspect-[4/5] w-full rounded-rasa bg-plum-d object-cover"
-                style={{ objectPosition: "50% 30%" }}
-              />
-            ))}
-          </div>
-        ) : !hasLivePhotos && (local?.img.length ?? 0) > 1 ? (
-          <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
-            {local!.img.slice(1).map((k, i) => (
-              <RasaImage
-                key={k}
-                img={k}
-                alt={`${a.altn || a.n}, photo ${i + 2}`}
-                className={
-                  k === "Art of Drumming-01"
-                    ? "h-auto aspect-[16/9]!"
-                    : `!aspect-[4/5] ${isWide(a, k) ? "!aspect-[3/2]" : ""}`
-                }
-                style={
-                  k === "Art of Drumming-01"
-                    ? { aspectRatio: "16 / 9", objectPosition: "50% 45%" }
-                    : { objectPosition: "50% 30%" }
-                }
-                width={500}
-                height={k === "Art of Drumming-01" ? 281 : 625}
-              />
-            ))}
-          </div>
+
+        {showGallery ? (
+          <section className="mt-6 md:mt-5">
+            <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
+              {useLiveMedia
+                ? liveGalleryImgs.map((url, i) => (
+                    <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
+                      <img
+                        src={url}
+                        alt={`${local?.altn || name}, photo ${i + 2}`}
+                        className="h-full w-full object-cover"
+                        style={{ objectPosition: "50% 35%" }}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  ))
+                : localGalleryKeys.map((k, i) => {
+                    const wide = k === "Art of Drumming-01" || isWide(a, k);
+                    return (
+                      <div
+                        key={k}
+                        className={`relative overflow-hidden rounded-rasa bg-white ${
+                          wide ? "col-span-2 aspect-[16/10] max-md:aspect-[3/2]" : "aspect-[4/5]"
+                        }`}
+                      >
+                        <RasaImage
+                          fill
+                          img={k}
+                          alt={`${a.altn || a.n}, photo ${i + 2}`}
+                          className="rounded-none"
+                          style={
+                            k === "Art of Drumming-01"
+                              ? { objectPosition: "50% 45%" }
+                              : { objectPosition: "50% 35%" }
+                          }
+                          sizes={wide ? "(max-width: 768px) 95vw, 420px" : "(max-width: 768px) 45vw, 220px"}
+                        />
+                      </div>
+                    );
+                  })}
+            </div>
+          </section>
         ) : null}
+
         <p className="mt-3.5 text-[0.9rem] text-muted">
           <Link href="/artists" className={lnk}>
             All artists
@@ -235,6 +243,60 @@ export function ArtistProfile({ id }: Props) {
       </div>
     </>
   );
+}
+
+const PORTRAIT_WRAP =
+  "relative mx-auto aspect-[4/5] w-full max-w-[17rem] overflow-hidden rounded-rasa md:mx-0 md:max-w-none";
+
+function PortraitImage({
+  name,
+  local,
+  objectPos,
+  useLiveMedia,
+  livePrimaryImg,
+  localKey,
+}: {
+  name: string;
+  local: ReturnType<typeof byArtistId>;
+  objectPos: string;
+  useLiveMedia: boolean;
+  livePrimaryImg: string | null;
+  localKey?: string;
+}) {
+  if (useLiveMedia && livePrimaryImg) {
+    return (
+      <div className={PORTRAIT_WRAP}>
+        <img
+          src={livePrimaryImg}
+          alt={local?.altn || name}
+          className="h-full w-full object-cover"
+          style={{ objectPosition: objectPos }}
+        />
+      </div>
+    );
+  }
+
+  if (useLiveMedia) {
+    return <PhotoPlaceholder />;
+  }
+
+  if (localKey) {
+    return (
+      <div className={PORTRAIT_WRAP}>
+        <RasaImage
+          fill
+          img={localKey}
+          alt={local?.altn || name}
+          className="rounded-none"
+          style={{ objectPosition: objectPos }}
+          priority
+          sizes="(max-width: 768px) 272px, 400px"
+        />
+      </div>
+    );
+  }
+
+  return <PhotoPlaceholder />;
 }
 
 function ArtistHero({ name, role }: { name: string; role: string }) {
@@ -253,7 +315,9 @@ function ArtistHero({ name, role }: { name: string; role: string }) {
 
 function PhotoPlaceholder() {
   return (
-    <div className="grid aspect-[4/5] place-items-center rounded-rasa border-2 border-dashed border-[#c9b0cd] bg-[repeating-linear-gradient(45deg,#faf6fb,#faf6fb_10px,#f2e8f3_10px,#f2e8f3_20px)] p-3 text-center text-[0.85rem] text-[#7d5f82]">
+    <div
+      className={`${PORTRAIT_WRAP} grid place-items-center border border-dashed border-line bg-white text-center text-[0.85rem] text-muted`}
+    >
       Photo to come
     </div>
   );

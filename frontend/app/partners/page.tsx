@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Make a difference");
+export const metadata = rasaSeo("partners");
 import { CopyButton } from "@/components/rasa/CopyButton";
 import { RasaImage } from "@/components/rasa/RasaImage";
 import { ContactRow } from "@/components/rasa/ContactRow";

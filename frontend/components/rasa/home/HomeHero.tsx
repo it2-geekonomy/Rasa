@@ -24,7 +24,7 @@ export function HomeHero() {
       y: 12,
       clipPath: "inset(100% 0 0 0)",
     });
-    gsap.set("[data-hero-img]", { autoAlpha: 0, y: 22, scale: 0.96 });
+    gsap.set("[data-hero-img]:not([data-hero-lcp])", { autoAlpha: 0, y: 22, scale: 0.96 });
   }, [reduced]);
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export function HomeHero() {
     const ctx = gsap.context(() => {
       const lines = gsap.utils.toArray<HTMLElement>("[data-hero-line]", root);
       const [firstLine, ...restLines] = lines;
-      const imgs = gsap.utils.toArray<HTMLElement>("[data-hero-img]", root);
+      const imgs = gsap.utils.toArray<HTMLElement>("[data-hero-img]:not([data-hero-lcp])", root);
 
       const tl = gsap.timeline();
 
@@ -114,9 +114,10 @@ export function HomeHero() {
             <RasaImage
               img="logo-white"
               alt="RASA, Roots to Rhythm"
-              width={900}
-              height={450}
+              width={380}
+              height={190}
               className="!h-auto !w-full"
+              sizes="(max-width: 640px) 62vw, 380px"
               priority
             />
           </h1>
@@ -150,13 +151,15 @@ export function HomeHero() {
         </div>
         <div className="min-w-0 w-full">
           <div className="grid grid-cols-2 gap-2.5">
-            <div data-hero-img className="col-span-2 overflow-hidden rounded-[14px]">
+            <div data-hero-lcp className="col-span-2 overflow-hidden rounded-[14px]">
               <RasaImage
                 img="agam-hero"
                 alt="Agam Band"
                 className="!aspect-[16/9] !rounded-[14px] sm:!aspect-[3/2]"
-                width={1600}
-                height={1067}
+                width={800}
+                height={534}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px"
+                priority
               />
             </div>
             <div data-hero-img className="overflow-hidden rounded-[14px]">

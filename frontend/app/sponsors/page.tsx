@@ -1,7 +1,7 @@
 import { SponsorsActions } from "@/components/rasa/SponsorsActions";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Sponsors");
+export const metadata = rasaSeo("sponsors");
 import { PageHero } from "@/components/rasa/PageHero";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { btn, btnLine, lead, wrapTight } from "@/lib/rasa/ui";

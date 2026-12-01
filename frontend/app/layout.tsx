@@ -3,17 +3,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/rasa/Providers";
 import { SiteFrame } from "@/components/rasa/SiteFrame";
+import { getSiteOrigin, rasaSeo } from "@/lib/rasa/metadata";
+
+const homeMeta = rasaSeo("home");
 
 export const metadata: Metadata = {
-  title: "RASA, Roots to Rhythm",
-  description:
-    "RASA, Roots to Rhythm: music, dance and wellness, 8 to 10 January 2027 at the Prestige Centre for Performing Arts, Bengaluru. A fundraiser for HCG Foundation and IHDUA.",
-  openGraph: {
-    title: "RASA, Roots to Rhythm",
-    description:
-      "Music, dance and wellness, 8 to 10 January 2027 at the Prestige Centre for Performing Arts, Bengaluru.",
-    type: "website",
-  },
+  metadataBase: new URL(getSiteOrigin()),
+  title: homeMeta.title,
+  description: homeMeta.description,
+  alternates: homeMeta.alternates,
+  openGraph: homeMeta.openGraph,
   icons: {
     icon: "/images/favicon.png",
     shortcut: "/images/favicon.png",
