@@ -50,9 +50,10 @@ export function SiteHeader() {
             <RasaImage
               img="logo-color"
               alt="RASA, Roots to Rhythm"
-              width={160}
-              height={80}
-              sizes="(max-width: 768px) 120px, 160px"
+              width={128}
+              height={64}
+              sizes="120px"
+              quality={75}
               className="!h-10 !w-auto md:!h-[52px]"
               priority
             />
@@ -122,9 +123,10 @@ export function SiteHeader() {
                 <RasaImage
                   img="logo-color"
                   alt="RASA, Roots to Rhythm"
-                  width={160}
-                  height={80}
-                  sizes="(max-width: 768px) 120px, 160px"
+                  width={128}
+                  height={64}
+                  sizes="120px"
+                  quality={75}
                   className="!h-10 !w-auto md:!h-[52px]"
                 />
               </Link>
