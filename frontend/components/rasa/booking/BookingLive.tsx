@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TicketPasses, type PassBooking } from "@/components/rasa/booking/TicketPasses";
@@ -41,6 +42,29 @@ type Offer = {
 const SLUG_TO_CATALOG_ID: Record<string, string> = Object.fromEntries(
   Object.entries(PROGRAMME_TICKET_SLUG).map(([id, slug]) => [slug, id]),
 );
+
+const SHOW_BANNER_BY_SLUG: Record<string, { src: string; alt: string }> = {
+  "three-forces-agam-band": {
+    src: "/images/booking-banner-three-forces.jpg",
+    alt: "Three Forces, One Stage and Agam Band",
+  },
+  "kathak-and-bharatanatyam": {
+    src: "/images/booking-banner-kathak.jpg",
+    alt: "Kathak Solo and Bharatanatyam by Khechara Academy",
+  },
+  "dance-alchemy-and-nimishambha": {
+    src: "/images/booking-banner-dance-alchemy.jpg",
+    alt: "Dance Alchemy and Sri Nimishambha School of Dance",
+  },
+  "fusion-express": {
+    src: "/images/booking-banner-fusion-express.jpg",
+    alt: "Fusion Express",
+  },
+  "warriors-path-and-mahabharata": {
+    src: "/images/booking-banner-warriors-path.jpg",
+    alt: "Kalaripayattu: The Warrior's Path and Mahabharata: A Mirror to Humanity",
+  },
+};
 
 const when = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -150,37 +174,75 @@ export function BookingLive() {
               const seatQty = inCartLine?.seats.length ?? 0;
               const isFusionFree =
                 fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(item.catalogId);
+              const banner = SHOW_BANNER_BY_SLUG[item.slug];
+              const ctaText =
+                seatQty > 0
+                  ? `In cart (${seatQty} seat${seatQty === 1 ? "" : "s"}) · Edit seats →`
+                  : "Choose seats →";
+
               return (
                 <button
                   key={item.session.id}
                   type="button"
                   onClick={() => setActiveCatalogId(item.catalogId)}
-                  className={`${card} flex flex-col justify-between border-2 text-left shadow-sm transition hover:border-plum/30 ${
-                    seatQty > 0 ? "border-burg/40 bg-tint/30" : "border-transparent"
-                  }`}
+                  className="group relative h-full w-full text-left [perspective:1200px] focus:outline-none"
                 >
-                  <div>
-                    <p className={`${lab} text-burg`}>
-                      {when.format(new Date(item.session.startAt))}
-                      {" – "}
-                      {when.format(new Date(item.session.endAt))}
-                    </p>
-                    <h3 className="!mb-1 mt-2">{item.title}</h3>
-                    <p>{item.session.venue.name}</p>
-                    {item.shortDescription ? (
-                      <p className="mt-2 line-clamp-3">{item.shortDescription}</p>
-                    ) : null}
-                    {isFusionFree ? (
-                      <p className="mt-2 inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                        Up to {fusionSeatCount} seat{fusionSeatCount === 1 ? "" : "s"} free with Fusion Express
-                      </p>
+                  <div
+                    className={`relative h-full w-full transition-transform duration-500 ease-out [transform-style:preserve-3d] motion-reduce:transition-none ${
+                      banner
+                        ? "group-hover:[transform:rotateY(180deg)] group-focus-visible:[transform:rotateY(180deg)]"
+                        : ""
+                    }`}
+                  >
+                    {/* Front face: show details */}
+                    <div
+                      className={`${card} flex h-full flex-col justify-between border-2 shadow-sm transition group-hover:border-plum/30 [backface-visibility:hidden] ${
+                        seatQty > 0 ? "border-burg/40 bg-tint/30" : "border-transparent"
+                      }`}
+                    >
+                      <div>
+                        <p className={`${lab} text-burg`}>
+                          {when.format(new Date(item.session.startAt))}
+                          {" – "}
+                          {when.format(new Date(item.session.endAt))}
+                        </p>
+                        <h3 className="!mb-1 mt-2">{item.title}</h3>
+                        <p>{item.session.venue.name}</p>
+                        {item.shortDescription ? (
+                          <p className="mt-2 line-clamp-3">{item.shortDescription}</p>
+                        ) : null}
+                        {isFusionFree ? (
+                          <p className="mt-2 inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                            Up to {fusionSeatCount} seat{fusionSeatCount === 1 ? "" : "s"} free with Fusion Express
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className="mt-3 inline-block font-bold text-burg">{ctaText}</span>
+                    </div>
+
+                    {/* Back face: hover poster flip */}
+                    {banner ? (
+                      <div
+                        className={`absolute inset-0 flex flex-col justify-between overflow-hidden rounded-rasa border-2 bg-plum shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)] max-md:rounded-xl ${
+                          seatQty > 0 ? "border-burg" : "border-plum"
+                        }`}
+                      >
+                        <div className="flex min-h-0 flex-1 items-center justify-center bg-plum-d/60 p-1.5">
+                          <Image
+                            src={banner.src}
+                            alt={banner.alt}
+                            width={1024}
+                            height={512}
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <div className="flex shrink-0 items-center justify-between gap-2 bg-plum px-3.5 py-2 text-xs font-bold text-white">
+                          <span className="truncate">{item.title}</span>
+                          <span className="shrink-0 text-[#f3d6b6]">{ctaText}</span>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
-                  <span className="mt-3 inline-block font-bold text-burg">
-                    {seatQty > 0
-                      ? `In cart (${seatQty} seat${seatQty === 1 ? "" : "s"}) · Edit seats →`
-                      : "Choose seats →"}
-                  </span>
                 </button>
               );
             })}
