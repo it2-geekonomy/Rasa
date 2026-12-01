@@ -243,7 +243,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
                               {pricing.freeSeats > 0 ? (
                                 <p className="mt-1 text-xs font-semibold text-emerald-700">
-                                  {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} included free with Fusion Express
+                                  {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
                                 </p>
                               ) : null}
                             </div>
@@ -276,7 +276,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                                       {isFree ? (
                                         <>
                                           <span className="mr-1.5 text-xs line-through">{formatInr(s.price)}</span>
-                                          <span className="font-semibold text-emerald-700">Free</span>
+                                          <span className="font-semibold text-emerald-700">Complimentary</span>
                                         </>
                                       ) : (
                                         formatInr(s.price)
@@ -314,7 +314,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                     {missingFusionShows.length > 0 && onEditShow ? (
                       <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
                         <p className="font-semibold text-emerald-900">
-                          Your Fusion Express pass includes {fusionSeatCount} free seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
+                          Your Fusion Express pass includes {fusionSeatCount} complimentary seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
                         </p>
                         <p className="mt-0.5 text-emerald-800/90">
                           Pick any available seats you like at ₹0 before paying:
