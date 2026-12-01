@@ -44,7 +44,6 @@ const VENUE_SECTIONS: VenueSection[] = [
     subtitle: "Dedicated workshop studios, banquet space, and the Swasti Gallery exhibition.",
     photos: [
       { src: "/venue/Studio1.jpg", alt: "Rehearsal Studio 1" },
-      { src: "/venue/Studio 2.jpeg", alt: "Studio 2" },
       { src: "/venue/Banquet.jpg", alt: "Banquet Hall" },
     ],
   },

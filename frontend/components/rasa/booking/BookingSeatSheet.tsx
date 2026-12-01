@@ -413,7 +413,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
               </div>
               {isFusionIncludedShow ? (
                 <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
-                  Included free with your Fusion Express pass — pick up to {fusionSeatCount} seat
+                  Complimentary with your Fusion Express pass — pick up to {fusionSeatCount} seat
                   {fusionSeatCount === 1 ? "" : "s"} anywhere in the auditorium at ₹0!
                 </p>
               ) : null}

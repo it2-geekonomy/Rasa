@@ -139,7 +139,10 @@ export function WorkshopsGrid() {
             priceLabel,
             capacityLabel,
             soldOut: session.remaining === 0,
-            posterUrl: banners[0] ?? null,
+            posterUrl:
+              row.slug === "dance-fitness"
+                ? "/images/Dance Fitness2.jpg"
+                : banners[0] ?? null,
             artists,
           });
         }

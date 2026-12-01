@@ -57,7 +57,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             )}
             {pricing.freeSeats > 0 ? (
               <p className="mt-2 inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} included free with Fusion Express
+                {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
               </p>
             ) : null}
             {isCapacity ? (
@@ -88,7 +88,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
                             <span className="mr-1.5 text-xs font-normal text-muted line-through">
                               {formatInr(s.price)}
                             </span>
-                            <span className="text-emerald-700">Free</span>
+                            <span className="text-emerald-700">Complimentary</span>
                           </>
                         ) : (
                           formatInr(s.price)
@@ -111,7 +111,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
       {missingFusionShows.length > 0 ? (
         <div className="rounded-rasa border border-emerald-200 bg-emerald-50/80 p-4">
           <p className="text-sm font-semibold text-emerald-900">
-            Your Fusion Express pass includes {fusionSeatCount} free seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
+            Your Fusion Express pass includes {fusionSeatCount} complimentary seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
           </p>
           <p className="mt-1 text-xs text-emerald-800/90">
             Pick any available seats you like — up to {fusionSeatCount} seat{fusionSeatCount === 1 ? "" : "s"} per show at ₹0:

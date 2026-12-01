@@ -208,60 +208,72 @@ export function EventCard({
                 ))}
               </p>
             ) : null}
-            {parseBannerImages(bannerImage).length > 0 ? (
-              <>
-                <div className="mt-2.5 flex flex-wrap gap-3">
-                  {parseBannerImages(bannerImage).map((url, idx) => {
-                    const alt = `${e.t}${idx > 0 ? ` (${idx + 1})` : ""}`;
-                    return (
-                      <button
-                        key={`${url}-${idx}`}
-                        type="button"
-                        onClick={() => setPreview({ src: url, alt })}
-                        className="group block w-full max-w-[300px] cursor-zoom-in overflow-hidden rounded-xl border border-line p-0 text-left"
-                        aria-label={`View full poster for ${alt}`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={url}
-                          alt={alt}
-                          className="h-auto w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
-                          loading="lazy"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
-              </>
-            ) : bannerImage === undefined && e.img?.length ? (
-              <>
-                <div className="mt-2.5 flex flex-wrap gap-3">
-                  {e.img.map((k, i) => {
-                    const src = IMG[k as keyof typeof IMG];
-                    const alt = e.imgalt?.[i] || e.t;
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => src && setPreview({ src, alt })}
-                        className="group block max-w-[300px] flex-[0_1_300px] cursor-zoom-in overflow-hidden rounded-rasa p-0 text-left"
-                        aria-label={`View full poster for ${alt}`}
-                      >
-                        <RasaImage
-                          img={k}
-                          alt={`${alt}. Tap to enlarge.`}
-                          className="h-auto w-full !bg-transparent !object-contain transition-transform duration-300 group-hover:scale-[1.02]"
-                          width={300}
-                          height={375}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
-              </>
-            ) : null}
+            {(() => {
+              const bannerList =
+                e.id === "u1"
+                  ? ["/images/Dance Fitness1.jpg"]
+                  : parseBannerImages(bannerImage);
+              if (bannerList.length > 0) {
+                return (
+                  <>
+                    <div className="mt-2.5 flex flex-wrap gap-3">
+                      {bannerList.map((url, idx) => {
+                        const alt = `${e.t}${idx > 0 ? ` (${idx + 1})` : ""}`;
+                        return (
+                          <button
+                            key={`${url}-${idx}`}
+                            type="button"
+                            onClick={() => setPreview({ src: url, alt })}
+                            className="group block w-full max-w-[300px] cursor-zoom-in overflow-hidden rounded-xl border border-line p-0 text-left"
+                            aria-label={`View full poster for ${alt}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={alt}
+                              className="h-auto w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                              loading="lazy"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
+                  </>
+                );
+              }
+              if (bannerImage === undefined && e.img?.length) {
+                return (
+                  <>
+                    <div className="mt-2.5 flex flex-wrap gap-3">
+                      {e.img.map((k, i) => {
+                        const src = IMG[k as keyof typeof IMG];
+                        const alt = e.imgalt?.[i] || e.t;
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => src && setPreview({ src, alt })}
+                            className="group block max-w-[300px] flex-[0_1_300px] cursor-zoom-in overflow-hidden rounded-rasa p-0 text-left"
+                            aria-label={`View full poster for ${alt}`}
+                          >
+                            <RasaImage
+                              img={k}
+                              alt={`${alt}. Tap to enlarge.`}
+                              className="h-auto w-full !bg-transparent !object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                              width={300}
+                              height={375}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1.5 text-[0.9rem] text-muted">Tap a poster to enlarge it.</p>
+                  </>
+                );
+              }
+              return null;
+            })()}
           </div>
             </motion.div>
           ) : null}

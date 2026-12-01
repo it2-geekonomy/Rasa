@@ -98,7 +98,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                         </p>
                         {pricing.freeSeats > 0 ? (
                           <p className="mt-1 text-[0.72rem] font-semibold text-emerald-700">
-                            {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} included free with Fusion Express
+                            {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
                           </p>
                         ) : null}
                       </div>
@@ -139,7 +139,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
             {missingFusionShows.length > 0 && onEditShow ? (
               <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                 <p className="font-semibold text-emerald-900">
-                  Fusion Express includes {fusionSeatCount} free seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier shows!
+                  Fusion Express includes {fusionSeatCount} complimentary seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier shows!
                 </p>
                 <p className="mt-0.5 text-emerald-800/90">Pick any available seats at ₹0:</p>
                 <div className="mt-2 flex flex-col gap-1.5">
