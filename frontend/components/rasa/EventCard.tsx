@@ -319,11 +319,12 @@ export function EventCard({
             </span>
             <button
               type="button"
-              disabled={maxTickets != null && ticketCount >= maxTickets}
+              disabled={ticketCount >= (maxTickets != null ? Math.min(maxTickets, 50) : 50)}
               className="flex size-7 items-center justify-center rounded-full bg-white text-base font-bold text-burg shadow-xs transition hover:bg-burg hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-burg max-md:size-6 max-md:text-xs"
               onClick={() => {
-                if (maxTickets != null && ticketCount >= maxTickets) return;
-                const next = maxTickets != null ? Math.min(maxTickets, ticketCount + 1) : ticketCount + 1;
+                const limit = maxTickets != null ? Math.min(maxTickets, 50) : 50;
+                if (ticketCount >= limit) return;
+                const next = Math.min(limit, ticketCount + 1);
                 setCapacitySession(e.id, sessionId, next, unitPrice ?? 0, e.t);
                 toast(
                   ticketCount === 0
