@@ -102,8 +102,8 @@ export class TicketMailer {
         await this.notifySoldOutIfNeeded(b, { apiKey, from });
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown error';
-      this.logger.error(`Ticket email failed for bookings [${uniqueIds.join(', ')}]: ${message}`);
+      const detail = formatFetchError(error);
+      this.logger.error(`Ticket email failed for bookings [${uniqueIds.join(', ')}]: ${detail}`);
     }
   }
 
@@ -187,7 +187,7 @@ async function sendGroupedTicketEmail(
   );
   const refs = bookings.map((b) => b.bookingReference).join(' · ');
   const primary = bookings[0];
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetchWithRetry('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${options.apiKey}`,
@@ -209,6 +209,31 @@ async function sendGroupedTicketEmail(
   if (!response.ok) {
     throw new Error(await response.text());
   }
+}
+
+async function fetchWithRetry(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+  let lastError: unknown;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      return await fetch(url, init);
+    } catch (err) {
+      lastError = err;
+      if (i < attempts) {
+        await new Promise((r) => setTimeout(r, 800 * i));
+      }
+    }
+  }
+  throw lastError;
+}
+
+function formatFetchError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = (error as Error & { cause?: unknown }).cause;
+  if (cause instanceof Error) {
+    const code = (cause as Error & { code?: string }).code;
+    return `${error.message} (${code ? `${code}: ` : ''}${cause.message})`;
+  }
+  return cause ? `${error.message} (${String(cause)})` : error.message;
 }
 
 function groupedEmailHtml(bookings: PassBooking[], categoryLabel: string) {
