@@ -226,7 +226,7 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
               className="!h-8 !w-auto shrink-0 sm:!h-10"
             />
             <span className="rounded-full border border-[#ffd77a]/40 bg-white/10 px-2.5 py-0.5 font-lab text-[0.65rem] font-bold tracking-[0.2em] text-[#ffd77a] uppercase">
-              My Itinerary
+              Itinerary
             </span>
           </div>
           <div className="text-right font-display text-xs font-semibold leading-snug text-white sm:text-sm">
@@ -249,13 +249,12 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
               <ul className="mt-2 space-y-1.5 text-xs text-ink">
                 {day.items.map(([time, desc, keywords]) => {
                   const highlighted = isItineraryItemBooked(keywords, bookedTitles);
-                  const highlightBg = day.bgClass === "bg-white" ? "bg-tint/70" : "bg-white/90";
                   return (
                     <li
                       key={`${day.day}-${time}`}
                       className={`grid grid-cols-1 gap-0.5 rounded-lg transition sm:grid-cols-[124px_1fr] sm:items-center sm:gap-3 ${
                         highlighted
-                          ? `${highlightBg} border border-burg/25 border-l-[3px] border-l-burg px-2.5 py-1.5 shadow-2xs`
+                          ? "bg-[#fef9c3] border border-amber-300 border-l-[3px] border-l-burg px-2.5 py-1.5 shadow-2xs"
                           : ""
                       }`}
                     >
@@ -318,7 +317,7 @@ const FESTIVAL_ITINERARY: Array<{
     items: [
       ["4:30 PM – 6:00 PM", "Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)", ["inauguration"]],
       ["4:30 PM onwards", "TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)", ["tandav"]],
-      ["6:30 PM", "Three Forces, One Stage and Agam Band · Auditorium", ["three forces", "agam"]],
+      ["6:30 PM onwards", "Three Forces, One Stage and Agam Band · Auditorium", ["three forces", "agam"]],
     ],
   },
   {
@@ -331,11 +330,11 @@ const FESTIVAL_ITINERARY: Array<{
     pdfBg: [255, 255, 255],
     pdfAccent: [63, 20, 65],
     items: [
-      ["10:00 AM – 4:00 PM", "Workshops: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing & Drumming · Studio / Banquet Hall", ["kolu", "kalaripayattu", "salsa", "jive", "sound healing", "drumming"]],
-      ["3:30 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium", ["kathak", "khechara"]],
+      ["10:00 AM – 4:00 PM", "Workshops & Wellness: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing, Drumming & Yoga Raaga · Studio / Banquet Hall", ["kolu", "kalaripayattu", "salsa", "jive", "sound healing", "drumming", "yoga raaga"]],
+      ["3:30 PM – 5:45 PM", "A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium", ["kathak", "khechara"]],
       ["5:00 PM onwards", "Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)", ["swasti"]],
-      ["5:45 PM", "Dance Alchemy and Sri Nimishambha School of Dance · Auditorium", ["dance alchemy", "nimishambha"]],
-      ["7:45 PM", "Fusion Express · Auditorium", ["fusion express"]],
+      ["5:45 PM – 7:35 PM", "Dance Alchemy and Sri Nimishambha School of Dance · Auditorium", ["dance alchemy", "nimishambha"]],
+      ["7:45 PM onwards", "Fusion Express · Auditorium", ["fusion express"]],
     ],
   },
   {
@@ -348,11 +347,13 @@ const FESTIVAL_ITINERARY: Array<{
     pdfBg: [234, 220, 237],
     pdfAccent: [63, 20, 65],
     items: [
-      ["7:15 AM – 9:30 AM", "Wellness Morning: Yoga Raaga & Dance Fitness Marathon · Banquet Hall / Amphitheatre", ["yoga raaga", "dance fitness"]],
-      ["9:30 AM – 4:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration", ["meipadam", "dikshitar", "bharatanatyam workshop", "carving rhythm", "linocut", "culinary"]],
+      ["7:15 AM onwards", "Wellness Morning: Dance Fitness Marathon & Organic Food Breakfast · Amphitheatre / Banquet Hall", ["dance fitness", "organic", "breakfast"]],
+      ["8:30 AM – 9:30 AM", "Talk on Active Health and Longevity · Amphitheatre (Open for All)", ["active health", "longevity"]],
+      ["10:00 AM – 6:00 PM", "Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration", ["meipadam", "dikshitar", "bharatanatyam workshop", "carving rhythm", "linocut", "culinary"]],
       ["4:30 PM – 6:00 PM", "Interactive Discussion on Mahabharata · Amphitheatre (Open for All)", ["interactive discussion"]],
-      ["6:00 PM", "Nritya Naada · Amphitheatre (Open for All)", ["nritya naada"]],
-      ["7:00 PM", "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium", ["warrior's path", "mirror to humanity"]],
+      ["6:00 PM onwards", "Nritya Naada · Amphitheatre (Open for All)", ["nritya naada"]],
+      ["7:00 PM onwards", "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium", ["warrior's path", "mirror to humanity"]],
+      ["Post-show", "Meet the RASA Artists · Amphitheatre (Open for All)", ["meet the rasa artists"]],
     ],
   },
 ];
@@ -538,12 +539,12 @@ async function downloadTicketsPdf(
     doc.setTextColor(255, 215, 122);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    doc.text("MY ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
+    doc.text("ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
   } else {
     doc.setTextColor(255, 215, 122);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    doc.text("MY ITINERARY", margin + 5, y + 10.7);
+    doc.text("ITINERARY", margin + 5, y + 10.7);
   }
   doc.setTextColor(255, 255, 255);
   doc.setFont("times", "bold");
@@ -583,11 +584,7 @@ async function downloadTicketsPdf(
 
     for (const row of preparedRows) {
       if (row.highlighted) {
-        if (bgR === 255 && bgG === 255 && bgB === 255) {
-          doc.setFillColor(246, 238, 247);
-        } else {
-          doc.setFillColor(255, 255, 255);
-        }
+        doc.setFillColor(254, 249, 195);
         doc.roundedRect(margin + 2.5, rowY - 3.3, contentW - 5, row.rowH + 1.4, 1, 1, "F");
         doc.setFillColor(143, 37, 54);
         doc.rect(margin + 2.5, rowY - 3.3, 1.2, row.rowH + 1.4, "F");
