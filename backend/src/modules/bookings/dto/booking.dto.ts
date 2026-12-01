@@ -110,16 +110,16 @@ export class CartItemDto {
   @ApiPropertyOptional({ minimum: 1, maximum: 50 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
+  @IsInt({ message: 'Ticket quantity must be a whole number.' })
+  @Min(1, { message: 'Please select at least 1 ticket.' })
+  @Max(50, { message: 'You can book up to 50 tickets per event at a time.' })
   quantity?: number;
 
   @ApiPropertyOptional({ type: [AttendeeDto] })
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(50)
+  @ArrayMinSize(1, { message: 'Please add at least 1 attendee.' })
+  @ArrayMaxSize(50, { message: 'You can book up to 50 tickets per event at a time.' })
   @ValidateNested({ each: true })
   @Type(() => AttendeeDto)
   attendees?: AttendeeDto[];
@@ -128,22 +128,22 @@ export class CartItemDto {
 export class CreateCartBookingDto {
   @ApiProperty({ example: 'Asha Rao', maxLength: 150 })
   @IsString()
-  @MaxLength(150)
+  @MaxLength(150, { message: 'Name is too long.' })
   customerName: string;
 
   @ApiProperty({ example: 'asha@example.com' })
-  @IsEmail()
+  @IsEmail({}, { message: 'Please enter a valid email address.' })
   customerEmail: string;
 
   @ApiProperty({ example: '9845012345' })
   @IsString()
-  @Matches(/^[0-9+\-\s]{8,20}$/)
+  @Matches(/^[0-9+\-\s]{8,20}$/, { message: 'Please enter a valid phone number.' })
   customerPhone: string;
 
   @ApiProperty({ type: [CartItemDto], minItems: 1, maxItems: 10 })
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(10)
+  @ArrayMinSize(1, { message: 'Please add at least one event to your cart.' })
+  @ArrayMaxSize(10, { message: 'You can book up to 10 events in a single checkout.' })
   @ValidateNested({ each: true })
   @Type(() => CartItemDto)
   items: CartItemDto[];
