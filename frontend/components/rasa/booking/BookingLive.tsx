@@ -54,6 +54,7 @@ const when = new Intl.DateTimeFormat("en-IN", {
 export function BookingLive() {
   const searchParams = useSearchParams();
   const requestedSession = searchParams.get("session");
+  const requestedEvent = searchParams.get("event");
   const autoOpened = useRef(false);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,12 +100,16 @@ export function BookingLive() {
   }, []);
 
   useEffect(() => {
-    if (autoOpened.current || !requestedSession || offers.length === 0) return;
-    const match = offers.find((item) => item.session.id === requestedSession);
+    if (autoOpened.current || (!requestedSession && !requestedEvent) || offers.length === 0) return;
+    const match = offers.find(
+      (item) =>
+        (requestedSession && item.session.id === requestedSession) ||
+        (requestedEvent && (item.catalogId === requestedEvent || item.slug === requestedEvent)),
+    );
     if (!match) return;
     autoOpened.current = true;
     setActiveCatalogId(match.catalogId);
-  }, [requestedSession, offers]);
+  }, [requestedSession, requestedEvent, offers]);
 
   const sessionByCatalogId = useMemo(() => {
     const map = new Map<string, string>();
