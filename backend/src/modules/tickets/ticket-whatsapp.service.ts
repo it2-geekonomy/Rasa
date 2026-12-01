@@ -58,6 +58,11 @@ function formatPhoneForMeta(phone: string): string | null {
   return null;
 }
 
+function cleanParam(value: string | null | undefined, fallback = '-') {
+  const cleaned = (value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  return cleaned || fallback;
+}
+
 @Injectable()
 export class TicketWhatsappService {
   private readonly logger = new Logger(TicketWhatsappService.name);
@@ -100,7 +105,7 @@ export class TicketWhatsappService {
         return;
       }
 
-      await this.sendMetaTemplate(booking, {
+      const data = await this.sendMetaTemplate(booking, {
         phoneNumberId,
         accessToken,
         templateName,
@@ -108,7 +113,11 @@ export class TicketWhatsappService {
         recipient,
       });
 
-      this.logger.log(`Ticket WhatsApp sent via Meta Cloud API for ${booking.bookingReference} to ${recipient}`);
+      const msgId = data?.messages?.[0]?.id ?? 'unknown';
+      const msgStatus = data?.messages?.[0]?.message_status ?? 'accepted';
+      this.logger.log(
+        `Ticket WhatsApp accepted by Meta Cloud API for ${booking.bookingReference} to ${recipient} (wamid=${msgId}, status=${msgStatus})`,
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error';
       this.logger.error(`Ticket WhatsApp failed for booking ${bookingId}: ${message}`);
@@ -133,19 +142,20 @@ export class TicketWhatsappService {
     // {{3}} = Venue Name
     // {{4}} = Booking Reference
     // {{5}} = Seats or ticket numbers
-    const customerName = booking.customerName || 'Guest';
-    const eventTitle = booking.session.event.title;
-    const venueName = booking.session.venue.name;
-    const bookingRef = booking.bookingReference;
+    const customerName = cleanParam(booking.customerName, 'Guest');
+    const eventTitle = cleanParam(booking.session.event.title, 'RASA Festival Event');
+    const venueName = cleanParam(booking.session.venue.name, 'PCPA, Bengaluru');
+    const bookingRef = cleanParam(booking.bookingReference);
 
     const seatLabels = booking.tickets
       .map((t) => t.bookingSeat?.eventSeat?.seat?.seatLabel)
       .filter((label): label is string => Boolean(label));
 
-    const seatsOrPasses =
+    const seatsOrPasses = cleanParam(
       seatLabels.length > 0
         ? seatLabels.join(', ')
-        : `${booking.tickets.length} General Admission Pass(es)`;
+        : `${booking.tickets.length} General Admission ${booking.tickets.length === 1 ? 'Ticket' : 'Tickets'}`,
+    );
 
     const payload = {
       messaging_product: 'whatsapp',
