@@ -16,6 +16,8 @@ import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
+import { PlanSidebar } from "@/components/rasa/PlanSidebar";
+import { useBookingCart } from "@/contexts/booking-cart-context";
 
 type PosterPreview = {
   src: string;
@@ -84,6 +86,7 @@ export function WorkshopsGrid() {
   const [loading, setLoading] = useState(true);
   const [bookingItem, setBookingItem] = useState<WorkshopCardItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const { lineForEvent } = useBookingCart();
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -206,12 +209,16 @@ export function WorkshopsGrid() {
           </button>
         ))}
       </div>
-      {loading && workshops.length === 0 ? (
-        <p className="text-sm text-muted">Loading workshops…</p>
-      ) : (
-        <ScrollStagger className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((e) => {
-            const waHref = whatsappHrefForWorkshop(e.slug) ?? whatsappHrefForWorkshop(e.id);
+      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div>
+          {loading && workshops.length === 0 ? (
+            <p className="text-sm text-muted">Loading workshops…</p>
+          ) : (
+            <ScrollStagger className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2">
+              {list.map((e) => {
+                const waHref = whatsappHrefForWorkshop(e.slug) ?? whatsappHrefForWorkshop(e.id);
+                const cartLine = lineForEvent(e.id);
+                const ticketCount = cartLine?.seats.length ?? 0;
             return (
               <div key={e.id} data-scroll-item className={gridAnimItem}>
                 <div className={`${card} relative flex h-full min-h-0 flex-col gap-2 overflow-hidden`}>
@@ -272,10 +279,16 @@ export function WorkshopsGrid() {
                   <div className="mt-auto flex items-center gap-1.5 border-t border-line/60 pt-3">
                     <button
                       type="button"
-                      className="min-h-9 whitespace-nowrap rounded-full bg-burg px-3.5 py-2 text-[0.82rem] font-bold text-white transition-colors hover:bg-burg-d"
+                      className={`min-h-9 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.82rem] font-bold text-white transition-colors ${
+                        ticketCount > 0 ? "bg-plum hover:bg-plum/90" : "bg-burg hover:bg-burg-d"
+                      }`}
                       onClick={() => setBookingItem(e)}
                     >
-                      {e.price === 0 ? "Get free tickets" : "Book workshop"}
+                      {ticketCount > 0
+                        ? `In cart (${ticketCount})`
+                        : e.price === 0
+                          ? "Get free tickets"
+                          : "Book workshop"}
                     </button>
                     <Link
                       href={`/events/${e.day}?focus=${e.id}`}
@@ -295,6 +308,15 @@ export function WorkshopsGrid() {
           })}
         </ScrollStagger>
       )}
+        </div>
+        <PlanSidebar
+          onOpenCart={() => setCartOpen(true)}
+          onEditShow={(id) => {
+            const found = workshops.find((w) => w.id === id);
+            if (found) setBookingItem(found);
+          }}
+        />
+      </div>
       <AnimatePresence>
         {preview ? (
           <motion.div

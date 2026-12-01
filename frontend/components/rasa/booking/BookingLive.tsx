@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { TicketPasses, type PassBooking } from "@/components/rasa/booking/TicketPasses";
 import { BookingSeatSheet } from "@/components/rasa/booking/BookingSeatSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
@@ -76,6 +76,7 @@ const when = new Intl.DateTimeFormat("en-IN", {
 });
 
 export function BookingLive() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedSession = searchParams.get("session");
   const requestedEvent = searchParams.get("event");
@@ -258,7 +259,12 @@ export function BookingLive() {
       <BookingSeatSheet
         eventId={activeCatalogId}
         sessionId={activeCatalogId ? sessionByCatalogId.get(activeCatalogId) ?? null : null}
-        onClose={() => setActiveCatalogId(null)}
+        onClose={() => {
+          setActiveCatalogId(null);
+          if (requestedSession || requestedEvent) {
+            router.replace("/booking", { scroll: false });
+          }
+        }}
         onOpenCart={() => setCartOpen(true)}
       />
 
