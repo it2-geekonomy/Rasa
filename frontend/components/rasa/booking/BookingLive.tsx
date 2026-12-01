@@ -114,13 +114,6 @@ export function BookingLive() {
     return map;
   }, [offers]);
 
-  async function loadLookupPass(bookingId: string, customerEmail: string) {
-    const full = await publicApi<PassBooking>(
-      `/bookings/${bookingId}/tickets?email=${encodeURIComponent(customerEmail)}`,
-    );
-    setLookupPass(full);
-  }
-
   if (lookupPass) {
     return (
       <div className={wrapTight}>
@@ -139,7 +132,7 @@ export function BookingLive() {
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-6">
-          <TicketLookup onFound={(bookingId, customerEmail) => loadLookupPass(bookingId, customerEmail)} />
+          <TicketLookup onFound={(found) => setLookupPass(found)} />
 
           {loading ? <p className="text-muted">Loading shows…</p> : null}
           {!loading && offers.length === 0 ? (
@@ -211,7 +204,7 @@ export function BookingLive() {
   );
 }
 
-function TicketLookup({ onFound }: { onFound: (bookingId: string, email: string) => Promise<void> }) {
+function TicketLookup({ onFound }: { onFound: (pass: PassBooking) => void }) {
   const [reference, setReference] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [pending, setPending] = useState(false);
@@ -229,7 +222,7 @@ function TicketLookup({ onFound }: { onFound: (bookingId: string, email: string)
         setMessage("That booking is not confirmed yet.");
         return;
       }
-      await onFound(found.id, found.customerEmail);
+      onFound(found);
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Could not find that booking");
     } finally {

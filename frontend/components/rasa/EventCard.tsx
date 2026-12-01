@@ -159,24 +159,10 @@ export function EventCard({
         </button>
         {(() => {
           const waHref = whatsappHrefForWorkshop(e.id);
-          const showPickButton = Boolean(onPickTickets && isSeatBased);
-          if (!showPickButton && !waHref) return null;
+          if (!waHref) return null;
           return (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 max-md:mt-1.5">
-              {showPickButton ? (
-                <button
-                  type="button"
-                  className={`inline-flex min-h-11 items-center rounded-full border-2 border-plum px-4 py-2 text-sm font-bold transition hover:bg-tint max-md:min-h-8 max-md:px-3 max-md:py-1 max-md:text-xs ${
-                    inCart ? "bg-plum text-white hover:bg-plum/90" : "bg-white text-plum"
-                  }`}
-                  onClick={onPickTickets}
-                >
-                  {inCart
-                    ? `In cart (${ticketCount} seat${ticketCount === 1 ? "" : "s"})`
-                    : "Get tickets"}
-                </button>
-              ) : null}
-              {waHref ? <WhatsAppIconLink href={waHref} label={`WhatsApp for ${e.t}`} size="sm" /> : null}
+              <WhatsAppIconLink href={waHref} label={`WhatsApp for ${e.t}`} size="sm" />
             </div>
           );
         })()}
@@ -272,7 +258,21 @@ export function EventCard({
         </AnimatePresence>
       </div>
       <div className="justify-self-end">
-        {!isSeatBased && sessionId ? (
+        {isSeatBased && onPickTickets ? (
+          <button
+            type="button"
+            className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full border-2 px-3.5 py-1 text-xs font-bold shadow-xs transition max-md:min-h-8 max-md:px-2.5 max-md:text-[11px] ${
+              inCart
+                ? "border-burg bg-burg text-white hover:bg-burg/90"
+                : "border-plum bg-white text-plum hover:bg-tint"
+            }`}
+            onClick={onPickTickets}
+          >
+            {inCart
+              ? `${ticketCount} seat${ticketCount === 1 ? "" : "s"}`
+              : "Get tickets"}
+          </button>
+        ) : !isSeatBased && sessionId ? (
           maxTickets === 0 && ticketCount === 0 ? (
             <span className="inline-flex min-h-9 items-center rounded-full border border-burg/25 bg-burg/10 px-3 py-1 text-xs font-bold text-burg max-md:min-h-8 max-md:px-2.5 max-md:text-[11px]">
               Sold out
