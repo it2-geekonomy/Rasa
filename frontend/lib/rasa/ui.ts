@@ -45,3 +45,7 @@ export const tab =
   "flex min-h-[58px] flex-col items-start rounded-xl border-2 border-line bg-white px-5 py-2.5 text-left";
 export const tabOn =
   "flex min-h-[58px] flex-col items-start rounded-xl border-2 border-plum bg-plum px-5 py-2.5 text-left [&_small]:text-white [&_b]:text-white";
+
+/** Google Maps directions URL to PCPA; omits origin so Maps defaults to the user's current location. */
+export const VENUE_MAPS_URL =
+  "https://www.google.com/maps/dir/?api=1&destination=Prestige+Centre+for+Performing+Arts,+Konanakunte+Cross,+Kanakapura+Road,+JP+Nagar,+Bengaluru,+Karnataka+560062";

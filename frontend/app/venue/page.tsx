@@ -5,7 +5,7 @@ export const metadata = rasaTitle("Festival Venue");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { RasaImage } from "@/components/rasa/RasaImage";
 import { VenueGallery } from "@/components/rasa/VenueGallery";
-import { btn, card, grid2, grid3, note, wrapTight } from "@/lib/rasa/ui";
+import { btn, card, grid2, grid3, note, VENUE_MAPS_URL, wrapTight } from "@/lib/rasa/ui";
 
 export default function VenuePage() {
   return (
@@ -24,7 +24,7 @@ export default function VenuePage() {
             </p>
             <p className="mt-2.5">Next to Forum South Bengaluru. Konanakunte Cross metro station on the Green Line serves the venue.</p>
             <p className="mt-4">
-              <a className={btn} href="https://maps.app.goo.gl/ZHzxbwwJcqjcJk3U8" target="_blank" rel="noopener noreferrer">
+              <a className={btn} href={VENUE_MAPS_URL} target="_blank" rel="noopener noreferrer">
                 Open the map
               </a>
             </p>
