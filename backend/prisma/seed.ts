@@ -850,17 +850,17 @@ const WORKSHOPS: Array<{
   {
     slug: 'dance-fitness',
     title: 'Dance Fitness Marathon',
-    sessionName: 'Sunday 7:00 AM (7:30 – 8:30 AM)',
+    sessionName: 'Sunday 7:00 AM (7:30 – 8:45 AM)',
     venue: 'Amphitheatre',
     startAt: '2027-01-10T01:30:00.000Z',
-    endAt: '2027-01-10T03:00:00.000Z',
+    endAt: '2027-01-10T03:15:00.000Z',
     price: 499,
     slots: null,
     eventType: 'WELLNESS',
     category: 'Wellness',
-    shortDescription: 'Sunday 10 January, 7:00 AM reporting (7:30 to 8:30 AM), Amphitheatre. ₹499 per person.',
+    shortDescription: 'By Isheeta, Nandini & Deeksha (LVDS). Sunday 10 January, 7:00 AM reporting (7:30 to 8:45 AM), Amphitheatre. ₹499 per person.',
     description:
-      'Join us for an energetic 75-minute Dance Fitness session led by three amazing trainers, featuring a power-packed mix of trending Bollywood and regional tracks. 7:00 AM reporting; 7:30 to 8:30 AM Dance Fitness Marathon.',
+      'Join us for an energetic 75-minute Dance Fitness Marathon led by Isheeta, Nandini & Deeksha (LVDS), featuring a power-packed mix of trending Bollywood and regional tracks. 7:00 AM reporting; 7:30 to 8:45 AM Dance Fitness Marathon.',
     artistSlugs: [],
   },
   {
@@ -1027,6 +1027,7 @@ const DEFAULT_EVENT_BANNERS: Record<string, string> = {
   'bharatanatyam-dikshitar-kriti': r2Img('Bharatanatyam-01.jpg'),
   'carving-rhythm-linocut': r2Img('Linocut_-03.jpg'),
   'fusion-culinary-exploration': r2Img('Fusion Culinary.jpg'),
+  'dance-fitness': JSON.stringify(['/images/Dance Fitness2.jpg', '/images/Dance Fitness1.jpg']),
 };
 
 async function seedEventBanners() {
