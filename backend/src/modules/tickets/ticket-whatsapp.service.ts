@@ -119,8 +119,8 @@ export class TicketWhatsappService {
         `Ticket WhatsApp accepted by Meta Cloud API for ${booking.bookingReference} to ${recipient} (wamid=${msgId}, status=${msgStatus})`,
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown error';
-      this.logger.error(`Ticket WhatsApp failed for booking ${bookingId}: ${message}`);
+      const detail = formatFetchError(error);
+      this.logger.error(`Ticket WhatsApp failed for booking ${bookingId}: ${detail}`);
     }
   }
 
@@ -182,7 +182,7 @@ export class TicketWhatsappService {
       },
     };
 
-    const response = await fetch(url, {
+    const response = await fetchWithRetry(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${options.accessToken}`,
@@ -199,4 +199,29 @@ export class TicketWhatsappService {
 
     return data;
   }
+}
+
+async function fetchWithRetry(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+  let lastError: unknown;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      return await fetch(url, init);
+    } catch (err) {
+      lastError = err;
+      if (i < attempts) {
+        await new Promise((r) => setTimeout(r, 800 * i));
+      }
+    }
+  }
+  throw lastError;
+}
+
+function formatFetchError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = (error as Error & { cause?: unknown }).cause;
+  if (cause instanceof Error) {
+    const code = (cause as Error & { code?: string }).code;
+    return `${error.message} (${code ? `${code}: ` : ''}${cause.message})`;
+  }
+  return cause ? `${error.message} (${String(cause)})` : error.message;
 }
