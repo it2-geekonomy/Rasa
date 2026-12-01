@@ -43,6 +43,17 @@ const LINKS = [
   { href: "/admin/checkin", label: "Check-in", icon: ScanIcon },
 ] as const;
 
+const BOOKINGS_VIEWER_PATHS = [
+  "/admin/bookings",
+  "/admin/workshop-bookings",
+  "/admin/open-registrations",
+] as const;
+
+function isPathAllowedForSession(pathname: string, session: AdminSession | null) {
+  if (!session || session.user.role !== "BOOKINGS_VIEWER") return true;
+  return BOOKINGS_VIEWER_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 export function AdminGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -53,12 +64,18 @@ export function AdminGate({ children }: { children: ReactNode }) {
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const login = pathname === "/admin/login";
+  const allowed = isPathAllowedForSession(pathname, session);
 
   useEffect(() => {
-    if (!login && !readAdminSession()) {
+    const current = readAdminSession();
+    if (!login && !current) {
       router.replace("/admin/login");
+      return;
     }
-  }, [login, session, router]);
+    if (!login && current && !isPathAllowedForSession(pathname, current)) {
+      router.replace("/admin/bookings");
+    }
+  }, [login, pathname, session, router]);
 
   const logout = useCallback(() => {
     clearAdminApiCache();
@@ -72,7 +89,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
   );
 
   if (login) return children;
-  if (!session || !contextValue) {
+  if (!session || !contextValue || !allowed) {
     return <p className="min-h-dvh bg-tint p-6 text-sm text-muted">Checking the admin session…</p>;
   }
 
@@ -137,7 +154,11 @@ function Sidebar({
         <p className="font-display text-2xl leading-none">RASA</p>
       </div>
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Admin">
-        {LINKS.map((item) => {
+        {LINKS.filter((item) =>
+          session.user.role === "BOOKINGS_VIEWER"
+            ? (BOOKINGS_VIEWER_PATHS as readonly string[]).includes(item.href)
+            : true,
+        ).map((item) => {
           const active = item.href === "/admin" ? pathname === item.href : pathname.startsWith(item.href);
           const Icon = item.icon;
           return (

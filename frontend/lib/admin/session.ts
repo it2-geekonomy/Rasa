@@ -1,7 +1,10 @@
+export type AdminRole = "SUPER_ADMIN" | "BOOKINGS_VIEWER";
+
 export type AdminUser = {
   id: string;
   email: string;
   name: string;
+  role?: AdminRole;
   isActive: boolean;
 };
 

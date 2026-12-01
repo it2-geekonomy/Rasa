@@ -39,7 +39,7 @@ export class AuthService {
     });
 
     const token = jwt.sign(
-      { id: admin.id, email: admin.email, name: admin.name },
+      { id: admin.id, email: admin.email, name: admin.name, role: admin.role },
       this.jwtSecret,
       { expiresIn: this.jwtExpiresIn },
     );
@@ -50,6 +50,7 @@ export class AuthService {
         id: admin.id,
         email: admin.email,
         name: admin.name,
+        role: admin.role,
         isActive: admin.isActive,
       },
     };
