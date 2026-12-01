@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Workshops");
+export const metadata = rasaSeo("workshops");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { WorkshopsGrid } from "@/components/rasa/WorkshopsGrid";
 import { note, wrapTight } from "@/lib/rasa/ui";

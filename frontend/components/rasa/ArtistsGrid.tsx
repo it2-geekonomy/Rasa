@@ -120,23 +120,25 @@ export function ArtistsGrid() {
             <div key={x.k} data-scroll-item className={gridAnimItem}>
             <Link href={`/artists/${x.artist.id}`} className="block h-full no-underline hover:[&_h4]:underline">
               {x.artist.imgUrl ? (
-                x.artist.imgUrl.startsWith("/") || /^https?:\/\//i.test(x.artist.imgUrl) ? (
-                  <img
-                    src={x.artist.imgUrl}
-                    alt={x.artist.name}
-                    className="block aspect-[4/5] w-full rounded-rasa bg-plum-d object-cover hover:brightness-105"
-                    style={{ objectPosition: x.artist.pos || "50% 30%" }}
-                  />
-                ) : (
-                  <RasaImage
-                    img={x.artist.imgUrl}
-                    alt={x.artist.name}
-                    className="!aspect-[4/5] hover:brightness-105"
-                    style={{ objectPosition: x.artist.pos || "50% 30%" }}
-                    width={500}
-                    height={625}
-                  />
-                )
+                <div className="relative aspect-[4/5] overflow-hidden rounded-rasa bg-white">
+                  {x.artist.imgUrl.startsWith("/") || /^https?:\/\//i.test(x.artist.imgUrl) ? (
+                    <img
+                      src={x.artist.imgUrl}
+                      alt={x.artist.name}
+                      className="h-full w-full object-cover hover:brightness-105"
+                      style={{ objectPosition: x.artist.pos || "50% 30%" }}
+                    />
+                  ) : (
+                    <RasaImage
+                      fill
+                      img={x.artist.imgUrl}
+                      alt={x.artist.name}
+                      className="rounded-none hover:brightness-105"
+                      style={{ objectPosition: x.artist.pos || "50% 30%" }}
+                      sizes="(max-width: 640px) 45vw, 280px"
+                    />
+                  )}
+                </div>
               ) : (
                 <div className="grid aspect-[4/5] place-items-center rounded-rasa border-2 border-dashed border-[#c9b0cd] bg-[repeating-linear-gradient(45deg,#faf6fb,#faf6fb_10px,#f2e8f3_10px,#f2e8f3_20px)] p-3 text-center text-[0.85rem] text-[#7d5f82]">
                   Photo to come

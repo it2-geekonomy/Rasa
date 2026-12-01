@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("FAQ");
+export const metadata = rasaSeo("faq");
 import { FAQ, POLICY } from "@/lib/rasa/catalog";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { wrapTight } from "@/lib/rasa/ui";

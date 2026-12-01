@@ -1,7 +1,7 @@
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Artists");
+export const metadata = rasaSeo("artists");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { ArtistsGrid } from "@/components/rasa/ArtistsGrid";
 import { wrapTight } from "@/lib/rasa/ui";

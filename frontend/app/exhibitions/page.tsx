@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { PageHero } from "@/components/rasa/PageHero";
-import { rasaTitle } from "@/lib/rasa/metadata";
+import { rasaSeo } from "@/lib/rasa/metadata";
 
-export const metadata = rasaTitle("Art Exhibitions");
+export const metadata = rasaSeo("exhibitions");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { card, grid2, lnk, wrapTight } from "@/lib/rasa/ui";
 
