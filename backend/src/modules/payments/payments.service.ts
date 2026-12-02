@@ -272,7 +272,6 @@ export class PaymentsService {
     const confirmedIds: string[] = [];
     if (result.outcome === 'confirmed' && result.booking) {
       confirmedIds.push(result.booking.id);
-      void this.whatsapp.deliver(result.booking.id);
     }
     const companions = await this.captureCartCompanions(
       dto.razorpayOrderId,
@@ -282,11 +281,11 @@ export class PaymentsService {
     for (const item of companions) {
       if (item.outcome === 'confirmed' && item.booking) {
         confirmedIds.push(item.booking.id);
-        void this.whatsapp.deliver(item.booking.id);
       }
     }
     if (confirmedIds.length > 0) {
       void this.mailer.deliverBatch(confirmedIds);
+      void this.whatsapp.deliverBatch(confirmedIds);
     }
     return result.booking;
   }
@@ -323,17 +322,16 @@ export class PaymentsService {
       const confirmedIds: string[] = [];
       if (result.outcome === 'confirmed' && result.booking) {
         confirmedIds.push(result.booking.id);
-        void this.whatsapp.deliver(result.booking.id);
       }
       const companions = await this.captureCartCompanions(orderId, paymentId);
       for (const item of companions) {
         if (item.outcome === 'confirmed' && item.booking) {
           confirmedIds.push(item.booking.id);
-          void this.whatsapp.deliver(item.booking.id);
         }
       }
       if (confirmedIds.length > 0) {
         void this.mailer.deliverBatch(confirmedIds);
+        void this.whatsapp.deliverBatch(confirmedIds);
       }
       if (result.outcome === 'ignored') {
         return { received: true, ignored: true };
