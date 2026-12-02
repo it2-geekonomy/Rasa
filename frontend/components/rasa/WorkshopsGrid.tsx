@@ -14,6 +14,7 @@ import { WhatsAppIconLink } from "@/components/rasa/WhatsAppIconLink";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
+import { programmeBrowseHref, stashProgrammeFocus } from "@/lib/rasa/programme-link";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { PlanSidebar } from "@/components/rasa/PlanSidebar";
@@ -294,7 +295,11 @@ export function WorkshopsGrid() {
                           : "Book workshop"}
                     </button>
                     <Link
-                      href={`/events/${e.day}?focus=${e.id}`}
+                      href={programmeBrowseHref(e.day)}
+                      onPointerDown={(ev) => {
+                        if (ev.button !== 0) return;
+                        stashProgrammeFocus(e.id, e.day);
+                      }}
                       className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full border border-plum/30 bg-white px-3.5 py-2 text-[0.82rem] font-semibold text-plum no-underline transition-colors hover:bg-tint"
                     >
                       See in programme
