@@ -4,19 +4,29 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, inr, when } from "@/lib/admin/api";
 import { useAdmin } from "./admin-gate";
-import { EyeIcon, fieldClass, Notice, PaginationBar } from "./ui";
+import { EyeIcon, fieldClass, Notice, PaginationBar, quietButtonClass } from "./ui";
 
 type BookingRow = {
   id: string;
   bookingReference: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
   quantity: number;
   totalAmount: string;
   bookingStatus: string;
   paymentStatus: string;
   createdAt: string;
-  session: { sessionName: string | null; event: { title: string } };
+  bookedAt?: string | null;
+  session: {
+    sessionName: string | null;
+    startAt?: string;
+    venue?: { name: string };
+    event: { title: string };
+  };
+  bookingSeats?: Array<{
+    eventSeat: { seat: { seatLabel: string } };
+  }>;
 };
 
 type SessionOption = {
@@ -39,6 +49,7 @@ export function BookingsScreen({
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
   const pageSize = 10;
   const isWorkshop = mode === "CAPACITY_BASED";
   const isFree = mode === "FREE_ENTRY";
@@ -115,6 +126,93 @@ export function BookingsScreen({
     };
   }, [search, token, mode, sessionId, page]);
 
+  async function exportToExcel() {
+    setExporting(true);
+    setError("");
+    try {
+      const exportLimit = 100;
+      const allRows: BookingRow[] = [];
+      let currentPage = 1;
+      let pages = 1;
+      do {
+        const query = new URLSearchParams({
+          page: String(currentPage),
+          limit: String(exportLimit),
+          bookingStatus: "CONFIRMED",
+          bookingMode: mode,
+        });
+        if (sessionId) query.set("eventSessionId", sessionId);
+        if (search.trim()) query.set("search", search.trim());
+        const result = await api<{
+          data: BookingRow[];
+          meta?: { totalPages: number };
+        }>(`/bookings?${query}`, { token });
+        allRows.push(...result.data);
+        pages = result.meta?.totalPages ?? 1;
+        currentPage += 1;
+      } while (currentPage <= pages);
+
+      const headers = [
+        "Reference",
+        "Customer Name",
+        "Email",
+        "Phone",
+        itemColumnLabel,
+        "Session",
+        "Venue",
+        "Show time",
+        "Seats",
+        "Quantity",
+        "Status",
+        "Total (INR)",
+        "Booked at",
+      ];
+      const lines = allRows.map((row) => {
+        const seats =
+          row.bookingSeats
+            ?.map((s) => s.eventSeat.seat.seatLabel)
+            .filter(Boolean)
+            .join(", ") ?? "";
+        return [
+          row.bookingReference,
+          row.customerName,
+          row.customerEmail,
+          row.customerPhone ?? "",
+          row.session.event.title,
+          row.session.sessionName ?? "",
+          row.session.venue?.name ?? "",
+          row.session.startAt ? when(row.session.startAt) : "",
+          seats,
+          String(row.quantity),
+          isFree ? "Registered" : "Paid",
+          isFree ? "0" : String(row.totalAmount),
+          when(row.bookedAt ?? row.createdAt),
+        ];
+      });
+
+      const csv = [headers, ...lines]
+        .map((cols) => cols.map(csvEscape).join(","))
+        .join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], {
+        type: "application/vnd.ms-excel;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const slug = isFree ? "open-registrations" : isWorkshop ? "workshop-bookings" : "bookings";
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rasa-${slug}-${stamp}.xls`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not export bookings");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -140,6 +238,14 @@ export function BookingsScreen({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className={quietButtonClass}
+            disabled={exporting || total === 0}
+            onClick={exportToExcel}
+          >
+            {exporting ? "Exporting…" : "Export to Excel"}
+          </button>
         </div>
       </div>
       {error ? <Notice>{error}</Notice> : null}
@@ -206,4 +312,11 @@ export function BookingsScreen({
       />
     </>
   );
+}
+
+function csvEscape(value: string) {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
 }
