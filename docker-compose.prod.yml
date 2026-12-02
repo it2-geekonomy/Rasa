@@ -36,6 +36,10 @@ services:
     dns:
       - 8.8.8.8
       - 1.1.1.1
+    # Meta Graph often returns AAAA; unreachable IPv6 paths cause ETIMEDOUT.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+      - net.ipv6.conf.default.disable_ipv6=1
 
   frontend:
     build:

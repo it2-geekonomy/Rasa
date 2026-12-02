@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import * as dns from 'node:dns';
+import * as https from 'node:https';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 // Prefer IPv4 — Meta AAAA routes often ETIMEDOUT / ENETUNREACH from VPS hosts.
@@ -10,6 +11,13 @@ try {
 } catch {
   /* older Node */
 }
+
+/** Force IPv4 TCP to Meta — VPS IPv6 paths to graph.facebook.com often hang. */
+const metaHttpsAgent = new https.Agent({
+  family: 4,
+  keepAlive: true,
+  timeout: 30_000,
+});
 
 const passInclude = {
   tickets: {
@@ -245,30 +253,26 @@ export class TicketWhatsappService {
       },
     };
 
-    const response = await fetchWithRetry(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${options.accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
+    const { status, data } = await postJsonWithRetry(url, payload, options.accessToken);
+    if (status < 200 || status >= 300) {
       const errDetail = data?.error?.message || JSON.stringify(data);
-      throw new Error(`Meta Cloud API error (${response.status}): ${errDetail}`);
+      throw new Error(`Meta Cloud API error (${status}): ${errDetail}`);
     }
 
     return data;
   }
 }
 
-async function fetchWithRetry(url: string, init: RequestInit, attempts = 6): Promise<Response> {
+async function postJsonWithRetry(
+  url: string,
+  body: unknown,
+  accessToken: string,
+  attempts = 6,
+): Promise<{ status: number; data: any }> {
   let lastError: unknown;
   for (let i = 1; i <= attempts; i++) {
     try {
-      return await fetch(url, init);
+      return await postJsonIpv4(url, body, accessToken);
     } catch (err) {
       lastError = err;
       if (i < attempts) {
@@ -278,6 +282,56 @@ async function fetchWithRetry(url: string, init: RequestInit, attempts = 6): Pro
     }
   }
   throw lastError;
+}
+
+function postJsonIpv4(
+  url: string,
+  body: unknown,
+  accessToken: string,
+): Promise<{ status: number; data: any }> {
+  const payload = JSON.stringify(body);
+  const parsed = new URL(url);
+
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'POST',
+        agent: metaHttpsAgent,
+        family: 4,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+        timeout: 30_000,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let data: any = {};
+          try {
+            data = raw ? JSON.parse(raw) : {};
+          } catch {
+            data = { raw };
+          }
+          resolve({ status: res.statusCode ?? 0, data });
+        });
+      },
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error('ETIMEDOUT'));
+    });
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
 }
 
 function formatFetchError(error: unknown): string {
