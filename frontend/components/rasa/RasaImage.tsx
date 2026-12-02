@@ -36,7 +36,7 @@ export function RasaImage({
     img.includes("logo");
 
   const sharedPriority = priority
-    ? ({ priority: true, fetchPriority: "high" as const })
+    ? ({ priority: true, fetchPriority: "high" as const, placeholder: "empty" as const })
     : { loading: "lazy" as const };
   const q = quality ?? (isLogo ? 78 : 74);
 

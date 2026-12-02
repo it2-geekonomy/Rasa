@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { useReducedMotion } from "framer-motion";
@@ -9,13 +10,22 @@ import { RasaImage } from "@/components/rasa/RasaImage";
 import { EASE_GLIDE, EASE_POP, EASE_SNAP } from "@/lib/rasa/gsap-presets";
 import { btn, btnGhost, lab } from "@/lib/rasa/ui";
 
-export function HomeHero() {
+type HomeHeroProps = {
+  lcpImage: ReactNode;
+};
+
+export function HomeHero({ lcpImage }: HomeHeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
 
   useLayoutEffect(() => {
     const root = sectionRef.current;
-    if (!root || reduced) return;
+    if (!root) return;
+
+    if (reduced) {
+      gsap.set("[data-hero-line], [data-hero-logo], [data-hero-img]", { clearProps: "all" });
+      return;
+    }
 
     gsap.set("[data-hero-line]", { autoAlpha: 0, y: 18 });
     gsap.set("[data-hero-logo]", {
@@ -111,13 +121,15 @@ export function HomeHero() {
             className="herologo mb-2 mt-2.5 w-full max-w-[380px] max-md:max-w-[min(62vw,240px)]"
             data-hero-logo
           >
+            <span className="sr-only">RASA, Roots to Rhythm</span>
             <RasaImage
               img="logo-white"
-              alt="RASA, Roots to Rhythm"
-              width={280}
-              height={140}
+              alt=""
+              width={240}
+              height={120}
               className="!h-auto !w-full"
-              sizes="(max-width: 640px) 62vw, 280px"
+              sizes="(max-width: 640px) 60vw, 380px"
+              quality={72}
             />
           </h1>
           <p
@@ -150,17 +162,7 @@ export function HomeHero() {
         </div>
         <div className="min-w-0 w-full">
           <div className="grid grid-cols-2 gap-2.5">
-            <div data-hero-lcp className="col-span-2 overflow-hidden rounded-[14px]">
-              <RasaImage
-                img="agam-hero"
-                alt="Agam Band"
-                className="!aspect-[16/9] !rounded-[14px] sm:!aspect-[3/2]"
-                width={800}
-                height={534}
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px"
-                priority
-              />
-            </div>
+            {lcpImage}
             <div data-hero-img className="overflow-hidden rounded-[14px]">
               <RasaImage
                 img="lab-pink"

@@ -59,33 +59,35 @@ export function HomeContent({ stats }: Props) {
     }, root);
 
     return () => ctx.revert();
-  }, [reduced, stats]);
+  }, [reduced]);
 
   return (
     <div ref={wrapRef} className={wrap}>
-      <h2
-        data-home-intro
-        className="mb-1 font-display text-[clamp(1.5rem,3vw,2rem)] max-md:text-[1.35rem]"
-      >
-        Pick a day
-      </h2>
-      <p data-home-intro-sub className={lead}>
-        Tap a day to see its full schedule.
-      </p>
+      <section aria-labelledby="home-pick-day">
+        <h2
+          id="home-pick-day"
+          data-home-intro
+          className="mb-1 font-display text-[clamp(1.5rem,3vw,2rem)] max-md:text-[1.35rem]"
+        >
+          Pick a day
+        </h2>
+        <p data-home-intro-sub className={lead}>
+          Tap a day to see its full schedule.
+        </p>
 
-      <ScrollStagger className={`${grid3} max-md:gap-4`}>
-        {DAYS.map((d) => (
-          <div key={d.id} data-scroll-item className={gridAnimItem}>
-            <Link href={`/events/${d.id}`} className={`${card} flex h-full min-h-0 flex-col gap-2.5 no-underline`}>
-              <div
-                className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[10px] px-3 py-2.5 font-lab text-sm font-semibold uppercase tracking-widest max-md:px-2.5 max-md:py-2 max-md:text-xs ${dayChipCls(d.cls)}`}
-              >
-                <span>{d.short}</span>
-                <b className="font-display text-[1.7rem] normal-case tracking-normal max-md:text-[1.25rem]">
-                  {d.num}
-                </b>
-              </div>
-              <h3>{d.title}</h3>
+        <ScrollStagger className={`${grid3} max-md:gap-4`}>
+          {DAYS.map((d) => (
+            <div key={d.id} data-scroll-item className={gridAnimItem}>
+              <Link href={`/events/${d.id}`} className={`${card} flex h-full min-h-0 flex-col gap-2.5 no-underline`}>
+                <div
+                  className={`flex flex-wrap items-baseline gap-x-2.5 gap-y-1 rounded-[10px] px-3 py-2.5 font-lab text-sm font-semibold uppercase tracking-widest max-md:px-2.5 max-md:py-2 max-md:text-xs ${dayChipCls(d.cls)}`}
+                >
+                  <span>{d.short}</span>
+                  <b className="font-display text-[1.7rem] normal-case tracking-normal max-md:text-[1.25rem]">
+                    {d.num}
+                  </b>
+                </div>
+                <h3 className="font-display text-lg font-semibold text-plum">{d.title}</h3>
               <ul className="grid list-none gap-1.5 text-[0.98rem] text-muted max-md:gap-1 max-md:text-[0.9rem]">
                 {d.pts.map((p) => (
                   <li
@@ -97,10 +99,11 @@ export function HomeContent({ stats }: Props) {
                 ))}
               </ul>
               <span className="mt-auto font-bold text-burg max-md:text-[0.92rem]">See the day →</span>
-            </Link>
-          </div>
-        ))}
-      </ScrollStagger>
+              </Link>
+            </div>
+          ))}
+        </ScrollStagger>
+      </section>
 
       <section className="mt-10 max-md:mt-8" aria-label="Festival at a glance">
         <ScrollStagger className="grid grid-cols-4 items-stretch gap-3.5 max-md:grid-cols-2 max-md:gap-3">
@@ -119,19 +122,24 @@ export function HomeContent({ stats }: Props) {
         </ScrollStagger>
       </section>
 
-      <ScrollStagger
-        className={`${grid3} mt-10 grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] max-md:mt-8 max-md:gap-4`}
-      >
-        {quickLinks.map(([href, title, body, go]) => (
-          <div key={href} data-scroll-item className={gridAnimItem}>
-            <Link href={href} className={`${card} flex h-full min-h-0 flex-col gap-2 no-underline`}>
-              <h3>{title}</h3>
+      <section className="mt-10 max-md:mt-8" aria-labelledby="home-explore">
+        <h2 id="home-explore" className="sr-only">
+          Explore the festival
+        </h2>
+        <ScrollStagger
+          className={`${grid3} grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] max-md:gap-4`}
+        >
+          {quickLinks.map(([href, title, body, go]) => (
+            <div key={href} data-scroll-item className={gridAnimItem}>
+              <Link href={href} className={`${card} flex h-full min-h-0 flex-col gap-2 no-underline`}>
+                <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
               <p>{body}</p>
               <span className={`${lnk} mt-auto max-md:text-[0.92rem]`}>{go} →</span>
-            </Link>
-          </div>
-        ))}
-      </ScrollStagger>
+              </Link>
+            </div>
+          ))}
+        </ScrollStagger>
+      </section>
     </div>
   );
 }
