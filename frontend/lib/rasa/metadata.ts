@@ -282,7 +282,7 @@ export function getSiteOrigin(): string {
   if (fromEnv) return fromEnv.replace(/\/+$/, "");
   const vercel = process.env.VERCEL_URL?.trim();
   if (vercel) return `https://${vercel.replace(/\/+$/, "")}`;
-  return "http://localhost:3000";
+  return process.env.NODE_ENV === "production" ? "https://rasafestival.com" : "http://localhost:3000";
 }
 
 function entryFromPath(pathname: string): SeoEntry | null {
