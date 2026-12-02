@@ -1,8 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
+import * as dns from 'node:dns';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { buildTicketPdfBuffer } from './ticket-pdf.builder';
+
+// Prefer IPv4 — Meta AAAA routes often ETIMEDOUT / ENETUNREACH from VPS hosts.
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  /* older Node */
+}
 
 const passInclude = {
   tickets: {
@@ -40,6 +47,9 @@ const passInclude = {
 
 type PassBooking = Prisma.BookingGetPayload<{ include: typeof passInclude }>;
 
+/** Delays (ms) before deferred re-attempts after a full Meta network failure. */
+const DEFERRED_RETRY_DELAYS_MS = [30_000, 120_000, 300_000];
+
 function formatPhoneForMeta(phone: string): string | null {
   const digits = phone.replace(/[^0-9]/g, '');
   if (!digits) return null;
@@ -61,9 +71,27 @@ function cleanParam(value: string | null | undefined, fallback = '-') {
   return cleaned || fallback;
 }
 
+function isTransientNetworkError(error: unknown): boolean {
+  const text = formatFetchError(error).toUpperCase();
+  return (
+    text.includes('ETIMEDOUT') ||
+    text.includes('ENETUNREACH') ||
+    text.includes('ECONNRESET') ||
+    text.includes('ECONNREFUSED') ||
+    text.includes('EAI_AGAIN') ||
+    text.includes('UND_ERR_CONNECT_TIMEOUT') ||
+    text.includes('UND_ERR_HEADERS_TIMEOUT') ||
+    text.includes('UND_ERR_SOCKET') ||
+    text.includes('FETCH FAILED') ||
+    text.includes('NETWORK') ||
+    text.includes('SOCKET')
+  );
+}
+
 @Injectable()
 export class TicketWhatsappService {
   private readonly logger = new Logger(TicketWhatsappService.name);
+  private readonly pendingDeferred = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -74,8 +102,8 @@ export class TicketWhatsappService {
     return this.deliverBatch([bookingId]);
   }
 
-  /** One WhatsApp + one combined PDF for all booking IDs. Emails stay event-separate. */
-  async deliverBatch(bookingIds: string[]) {
+  /** One WhatsApp confirmation for all booking IDs. Emails stay event-separate (with PDF). */
+  async deliverBatch(bookingIds: string[], wave = 0) {
     const uniqueIds = [...new Set(bookingIds.filter(Boolean))];
     if (uniqueIds.length === 0) return;
 
@@ -91,10 +119,9 @@ export class TicketWhatsappService {
       const phoneNumberId = (this.config.get<string>('whatsapp.phoneNumberId') ?? '').trim();
       const accessToken = (this.config.get<string>('whatsapp.accessToken') ?? '').trim();
       const templateName = (
-        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_confirmation_pdf'
+        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_confirmation'
       ).trim();
       const languageCode = (this.config.get<string>('whatsapp.languageCode') ?? 'en').trim();
-      const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
 
       if (!phoneNumberId || !accessToken) {
         this.logger.warn(
@@ -112,63 +139,47 @@ export class TicketWhatsappService {
         return;
       }
 
-      const pdfBuffer = await buildTicketPdfBuffer(ready, siteUrl);
-      const refs = ready.map((b) => b.bookingReference).join('-');
-      const filename = `RASA-tickets-${refs.slice(0, 80)}.pdf`;
-      const mediaId = await this.uploadDocument(phoneNumberId, accessToken, pdfBuffer, filename);
-
       const data = await this.sendMetaTemplate(ready, {
         phoneNumberId,
         accessToken,
         templateName,
         languageCode,
         recipient,
-        mediaId,
-        filename,
       });
 
       const msgId = data?.messages?.[0]?.id ?? 'unknown';
       const msgStatus = data?.messages?.[0]?.message_status ?? 'accepted';
       this.logger.log(
-        `Ticket WhatsApp accepted for ${ready.map((b) => b.bookingReference).join(', ')} to ${recipient} (wamid=${msgId}, status=${msgStatus}, media=${mediaId})`,
+        `Ticket WhatsApp accepted for ${ready.map((b) => b.bookingReference).join(', ')} to ${recipient} (wamid=${msgId}, status=${msgStatus}, template=${templateName}${wave > 0 ? `, wave=${wave}` : ''})`,
       );
     } catch (error) {
       const detail = formatFetchError(error);
-      this.logger.error(`Ticket WhatsApp failed for bookings [${uniqueIds.join(', ')}]: ${detail}`);
+      this.logger.error(
+        `Ticket WhatsApp failed for bookings [${uniqueIds.join(', ')}]${wave > 0 ? ` (wave ${wave})` : ''}: ${detail}`,
+      );
+
+      if (isTransientNetworkError(error) && wave < DEFERRED_RETRY_DELAYS_MS.length) {
+        this.scheduleDeferredRetry(uniqueIds, wave);
+      }
     }
   }
 
-  private async uploadDocument(
-    phoneNumberId: string,
-    accessToken: string,
-    pdfBuffer: Buffer,
-    filename: string,
-  ): Promise<string> {
-    const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/media`;
-    const form = new FormData();
-    form.append('messaging_product', 'whatsapp');
-    form.append('type', 'application/pdf');
-    form.append(
-      'file',
-      new Blob([new Uint8Array(pdfBuffer)], { type: 'application/pdf' }),
-      filename,
+  private scheduleDeferredRetry(bookingIds: string[], wave: number) {
+    const key = [...bookingIds].sort().join(',');
+    const nextWave = wave + 1;
+    const delay = DEFERRED_RETRY_DELAYS_MS[wave];
+    const dedupeKey = `${key}:${nextWave}`;
+    if (this.pendingDeferred.has(dedupeKey)) return;
+    this.pendingDeferred.add(dedupeKey);
+
+    this.logger.warn(
+      `Scheduling WhatsApp retry wave ${nextWave} in ${Math.round(delay / 1000)}s for [${bookingIds.join(', ')}]`,
     );
 
-    const response = await fetchWithRetry(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: form,
-    });
-
-    const data = (await response.json()) as { id?: string; error?: { message?: string } };
-    if (!response.ok || !data.id) {
-      throw new Error(
-        `Meta media upload failed (${response.status}): ${data?.error?.message || JSON.stringify(data)}`,
-      );
-    }
-    return data.id;
+    setTimeout(() => {
+      this.pendingDeferred.delete(dedupeKey);
+      void this.deliverBatch(bookingIds, nextWave);
+    }, delay);
   }
 
   private async sendMetaTemplate(
@@ -179,13 +190,13 @@ export class TicketWhatsappService {
       templateName: string;
       languageCode: string;
       recipient: string;
-      mediaId: string;
-      filename: string;
     },
   ) {
     const url = `https://graph.facebook.com/v21.0/${options.phoneNumberId}/messages`;
     const primary = bookings[0];
 
+    // rasa_ticket_confirmation (UTILITY, text only):
+    // {{1}} name, {{2}} event, {{3}} venue, {{4}} booking ref, {{5}} seats/passes
     const customerName = cleanParam(primary.customerName, 'Guest');
     const eventTitle = cleanParam(
       [...new Set(bookings.map((b) => b.session.event.title))].join(' + '),
@@ -221,18 +232,6 @@ export class TicketWhatsappService {
         },
         components: [
           {
-            type: 'header',
-            parameters: [
-              {
-                type: 'document',
-                document: {
-                  id: options.mediaId,
-                  filename: options.filename,
-                },
-              },
-            ],
-          },
-          {
             type: 'body',
             parameters: [
               { type: 'text', text: customerName },
@@ -265,7 +264,7 @@ export class TicketWhatsappService {
   }
 }
 
-async function fetchWithRetry(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+async function fetchWithRetry(url: string, init: RequestInit, attempts = 6): Promise<Response> {
   let lastError: unknown;
   for (let i = 1; i <= attempts; i++) {
     try {
@@ -273,7 +272,8 @@ async function fetchWithRetry(url: string, init: RequestInit, attempts = 3): Pro
     } catch (err) {
       lastError = err;
       if (i < attempts) {
-        await new Promise((r) => setTimeout(r, 800 * i));
+        const delay = Math.min(1000 * 2 ** (i - 1), 16_000);
+        await new Promise((r) => setTimeout(r, delay));
       }
     }
   }
@@ -286,6 +286,17 @@ function formatFetchError(error: unknown): string {
   if (cause instanceof Error) {
     const code = (cause as Error & { code?: string }).code;
     return `${error.message} (${code ? `${code}: ` : ''}${cause.message})`;
+  }
+  if (cause && typeof cause === 'object' && 'code' in cause) {
+    const c = cause as { code?: string; message?: string; errors?: unknown[] };
+    const nested = Array.isArray(c.errors)
+      ? c.errors
+          .map((e) =>
+            e instanceof Error ? `${(e as Error & { code?: string }).code ?? ''} ${e.message}` : String(e),
+          )
+          .join('; ')
+      : '';
+    return `${error.message} (${c.code ?? 'unknown'}${c.message ? `: ${c.message}` : ''}${nested ? ` [${nested}]` : ''})`;
   }
   return cause ? `${error.message} (${String(cause)})` : error.message;
 }
