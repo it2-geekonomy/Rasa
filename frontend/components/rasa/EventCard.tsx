@@ -59,6 +59,10 @@ export function EventCard({
 }: Props) {
   const [open, setOpen] = useState(defaultOpen ?? false);
   const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null);
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -280,15 +284,16 @@ export function EventCard({
         </AnimatePresence>
       </div>
       <div className="justify-self-end">
-        {isSeatBased && onPickTickets ? (
+        {isSeatBased ? (
           <button
             type="button"
-            className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full border-2 px-3.5 py-1 text-xs font-bold shadow-xs transition max-md:min-h-8 max-md:px-2.5 max-md:text-[11px] ${
+            disabled={!onPickTickets}
+            className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full border-2 px-3.5 py-1 text-xs font-bold shadow-xs transition max-md:min-h-8 max-md:px-2.5 max-md:text-[11px] disabled:cursor-wait disabled:opacity-60 ${
               inCart
                 ? "border-burg bg-burg text-white hover:bg-burg/90"
                 : "border-plum bg-white text-plum hover:bg-tint"
             }`}
-            onClick={onPickTickets}
+            onClick={() => onPickTickets?.()}
           >
             {inCart
               ? `${ticketCount} seat${ticketCount === 1 ? "" : "s"}`
