@@ -20,8 +20,19 @@ export function ScrollStagger({ children, className }: Props) {
     if (!items.length) return;
 
     gsap.set(items, scrollReveal.from);
+    const vh = window.innerHeight;
+    const hidden: HTMLElement[] = [];
+    items.forEach((item) => {
+      const el = item as HTMLElement;
+      if (el.getBoundingClientRect().top < vh * 0.92) {
+        gsap.set(el, { opacity: 1, y: 0 });
+      } else {
+        hidden.push(el);
+      }
+    });
+    if (!hidden.length) return;
 
-    const tween = gsap.to(items, {
+    const tween = gsap.to(hidden, {
       ...scrollReveal.to,
       stagger: scrollReveal.stagger,
       clearProps: "transform",
