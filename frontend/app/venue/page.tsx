@@ -4,6 +4,7 @@ import { rasaSeo } from "@/lib/rasa/metadata";
 export const metadata = rasaSeo("venue");
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { RasaImage } from "@/components/rasa/RasaImage";
+import { VenueFloorPlan } from "@/components/rasa/VenueFloorPlan";
 import { VenueGallery } from "@/components/rasa/VenueGallery";
 import { btn, card, grid2, grid3, note, VENUE_MAPS_URL, wrapTight } from "@/lib/rasa/ui";
 
@@ -52,6 +53,8 @@ export default function VenuePage() {
             <p>Workshops. Studio 1 is the Rehearsal Studio and Studio 2 is the Banquet Hall. The Banquet Hall also hosts the Swasti Gallery art exhibition.</p>
           </div>
         </div>
+        <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">Venue floor plan</h2>
+        <VenueFloorPlan />
         <h2 className="mt-11 font-display text-[clamp(1.5rem,3vw,2rem)]">Photos of the venue</h2>
         <VenueGallery />
       </PageBody>
