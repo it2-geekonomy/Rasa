@@ -170,10 +170,9 @@ export class BookingsService {
 
     const freeConfirmed = created.filter((b) => b.bookingStatus === 'CONFIRMED');
     if (freeConfirmed.length > 0) {
-      void this.mailer.deliverBatch(freeConfirmed.map((b) => b.id));
-      for (const b of freeConfirmed) {
-        void this.whatsapp.deliver(b.id);
-      }
+      const freeIds = freeConfirmed.map((b) => b.id);
+      void this.mailer.deliverBatch(freeIds);
+      void this.whatsapp.deliverBatch(freeIds);
     }
 
     const pendingPaid = created.filter((b) => b.bookingStatus !== 'CONFIRMED');

@@ -28,7 +28,7 @@ export default () => ({
   whatsapp: {
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
     accessToken: process.env.WHATSAPP_ACCESS_TOKEN ?? '',
-    templateName: process.env.WHATSAPP_TEMPLATE_NAME ?? 'rasa_ticket_confirmation',
+    templateName: process.env.WHATSAPP_TEMPLATE_NAME ?? 'rasa_ticket_confirmation_pdf',
     languageCode: process.env.WHATSAPP_LANGUAGE_CODE ?? 'en',
   },
   holds: {
