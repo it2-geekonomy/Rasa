@@ -168,7 +168,8 @@ const QUICK_LINKS = [
 ] as const;
 
 export function OverviewScreen() {
-  const { token } = useAdmin();
+  const { token, user } = useAdmin();
+  const isBookingsViewer = user.role === "BOOKINGS_VIEWER";
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -348,9 +349,11 @@ export function OverviewScreen() {
           >
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
-          <Link href="/admin/events/new" className={`${primaryButtonClass} no-underline`}>
-            Create event
-          </Link>
+          {!isBookingsViewer ? (
+            <Link href="/admin/events/new" className={`${primaryButtonClass} no-underline`}>
+              Create event
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -496,14 +499,16 @@ export function OverviewScreen() {
         </>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {QUICK_LINKS.map(([href, title, text]) => (
-          <Link key={href} href={href} className="rounded-rasa border border-line bg-white p-4 no-underline transition hover:border-plum">
-            <h2 className="font-display text-xl text-plum">{title}</h2>
-            <p className="mt-1 text-sm text-muted">{text}</p>
-          </Link>
-        ))}
-      </div>
+      {!isBookingsViewer ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {QUICK_LINKS.map(([href, title, text]) => (
+            <Link key={href} href={href} className="rounded-rasa border border-line bg-white p-4 no-underline transition hover:border-plum">
+              <h2 className="font-display text-xl text-plum">{title}</h2>
+              <p className="mt-1 text-sm text-muted">{text}</p>
+            </Link>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

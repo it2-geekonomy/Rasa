@@ -44,6 +44,7 @@ const LINKS = [
 ] as const;
 
 const BOOKINGS_VIEWER_PATHS = [
+  "/admin",
   "/admin/bookings",
   "/admin/workshop-bookings",
   "/admin/open-registrations",
@@ -51,7 +52,10 @@ const BOOKINGS_VIEWER_PATHS = [
 
 function isPathAllowedForSession(pathname: string, session: AdminSession | null) {
   if (!session || session.user.role !== "BOOKINGS_VIEWER") return true;
-  return BOOKINGS_VIEWER_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (pathname === "/admin") return true;
+  return BOOKINGS_VIEWER_PATHS.filter((p) => p !== "/admin").some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
 }
 
 export function AdminGate({ children }: { children: ReactNode }) {
@@ -73,7 +77,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       return;
     }
     if (!login && current && !isPathAllowedForSession(pathname, current)) {
-      router.replace("/admin/bookings");
+      router.replace("/admin");
     }
   }, [login, pathname, session, router]);
 
@@ -156,7 +160,10 @@ function Sidebar({
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Admin">
         {LINKS.filter((item) =>
           session.user.role === "BOOKINGS_VIEWER"
-            ? (BOOKINGS_VIEWER_PATHS as readonly string[]).includes(item.href)
+            ? item.href === "/admin" ||
+              item.href === "/admin/bookings" ||
+              item.href === "/admin/workshop-bookings" ||
+              item.href === "/admin/open-registrations"
             : true,
         ).map((item) => {
           const active = item.href === "/admin" ? pathname === item.href : pathname.startsWith(item.href);
