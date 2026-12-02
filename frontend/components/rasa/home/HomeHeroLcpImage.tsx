@@ -1,22 +1,28 @@
-import Image from "next/image";
+import {
+  HOME_LCP_DESKTOP,
+  HOME_LCP_HEIGHT,
+  HOME_LCP_MOBILE,
+  HOME_LCP_SIZES,
+  HOME_LCP_WIDTH,
+} from "@/lib/rasa/home-lcp";
 
-/** Static LCP block: in initial HTML, fixed box, no GSAP, no blur placeholder bleed. */
 export function HomeHeroLcpImage() {
+  const srcSet = `${HOME_LCP_MOBILE.src} ${HOME_LCP_MOBILE.width}w, ${HOME_LCP_DESKTOP.src} ${HOME_LCP_DESKTOP.width}w`;
+
   return (
     <div
       data-hero-lcp
       className="col-span-2 isolate aspect-[16/9] overflow-hidden rounded-[14px] bg-plum-d sm:aspect-[3/2]"
     >
-      <Image
-        src="/images/agam-hero.jpg"
+      <img
+        src={HOME_LCP_MOBILE.src}
+        srcSet={srcSet}
+        sizes={HOME_LCP_SIZES}
         alt="Agam Band"
-        width={750}
-        height={500}
-        quality={75}
-        priority
+        width={HOME_LCP_WIDTH}
+        height={HOME_LCP_HEIGHT}
+        decoding="async"
         fetchPriority="high"
-        placeholder="empty"
-        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px"
         className="size-full object-cover"
       />
     </div>

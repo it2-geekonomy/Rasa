@@ -12,6 +12,7 @@ type Props = {
   fill?: boolean;
   sizes?: string;
   quality?: number;
+  loading?: "lazy" | "eager";
 };
 
 export function RasaImage({
@@ -25,6 +26,7 @@ export function RasaImage({
   fill = false,
   sizes,
   quality,
+  loading,
 }: Props) {
   const src = IMG[img as keyof typeof IMG];
   if (!src) return null;
@@ -37,7 +39,9 @@ export function RasaImage({
 
   const sharedPriority = priority
     ? ({ priority: true, fetchPriority: "high" as const, placeholder: "empty" as const })
-    : { loading: "lazy" as const };
+    : loading === "eager"
+      ? { loading: "eager" as const, fetchPriority: "low" as const }
+      : { loading: "lazy" as const };
   const q = quality ?? (isLogo ? 78 : 74);
 
   if (fill) {
