@@ -29,8 +29,8 @@ services:
     environment:
       PORT: 6060
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-rasa_db}?schema=public
-      PUBLIC_SITE_URL: http://45.74.156.51
-      CORS_ORIGIN: http://45.74.156.51,http://localhost:3000
+      PUBLIC_SITE_URL: https://rasafestival.com
+      CORS_ORIGIN: https://rasafestival.com,https://www.rasafestival.com,http://45.74.156.51,http://localhost:3000
       RUN_SEED: ${RUN_SEED:-false}
       NODE_OPTIONS: --dns-result-order=ipv4first
     dns:
