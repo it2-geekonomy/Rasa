@@ -1,6 +1,7 @@
 import { FusionVipPopup } from "@/components/rasa/home/FusionVipPopup";
 import { HomeContent } from "@/components/rasa/home/HomeContent";
 import { HomeHero } from "@/components/rasa/home/HomeHero";
+import { HomeHeroLcpImage } from "@/components/rasa/home/HomeHeroLcpImage";
 import { EV } from "@/lib/rasa/catalog";
 import { rasaSeo } from "@/lib/rasa/metadata";
 
@@ -17,7 +18,7 @@ export default function HomePage() {
 
   return (
     <>
-      <HomeHero />
+      <HomeHero lcpImage={<HomeHeroLcpImage />} />
       <HomeContent stats={stats} />
       <FusionVipPopup />
     </>
