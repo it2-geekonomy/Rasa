@@ -23,6 +23,8 @@ export type SingleBookingResult = {
     orderId: string;
     amount: number;
     currency: string;
+    description?: string;
+    notes?: Record<string, string>;
   } | null;
 };
 
@@ -176,8 +178,15 @@ export async function payBookingsSequentially(
       amount: checkout.amount,
       currency: checkout.currency,
       name: "RASA Festival 2027",
-      description: `Cart payment for ${results.length} bookings`,
+      description:
+        checkout.description ??
+        `RASA · ${results.map((r) => r.booking.bookingReference).join(" + ")}`,
       order_id: checkout.orderId,
+      notes: checkout.notes ?? {
+        source: "rasa",
+        project: "RASA Festival",
+        bookingReferences: results.map((r) => r.booking.bookingReference).join(","),
+      },
       handler: async (response: {
         razorpay_payment_id: string;
         razorpay_order_id: string;

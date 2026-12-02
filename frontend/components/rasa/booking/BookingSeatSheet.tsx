@@ -44,6 +44,8 @@ type BookingResult = {
     orderId: string;
     amount: number;
     currency: string;
+    description?: string;
+    notes?: Record<string, string>;
   } | null;
 };
 
@@ -659,8 +661,15 @@ function openCheckout(
       amount: checkout.amount,
       currency: checkout.currency,
       order_id: checkout.orderId,
-      name: "RASA Festival",
-      description: result.booking.bookingReference,
+      name: "RASA Festival 2027",
+      description:
+        checkout.description ?? `RASA · ${result.booking.bookingReference}`,
+      notes: checkout.notes ?? {
+        source: "rasa",
+        project: "RASA Festival",
+        bookingId: result.booking.id,
+        bookingReference: result.booking.bookingReference,
+      },
       handler: async (response: RazorpayHandler) => {
         try {
           await publicApi("/payments/verify", {
