@@ -27,6 +27,8 @@ export type CheckoutPayload = {
   amount: number;
   currency: 'INR';
   paymentId: string;
+  description: string;
+  notes: Record<string, string>;
 };
 
 const paymentSelect = {
@@ -56,7 +58,15 @@ export class PaymentsService {
   async createCheckout(bookingId: string): Promise<CheckoutPayload> {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { bookingSeats: { select: { eventSeatId: true } } },
+      include: {
+        bookingSeats: { select: { eventSeatId: true } },
+        session: {
+          select: {
+            sessionName: true,
+            event: { select: { title: true, slug: true, bookingMode: true } },
+          },
+        },
+      },
     });
     if (!booking) {
       throw new NotFoundException('Booking not found');
@@ -67,6 +77,22 @@ export class PaymentsService {
     await this.assertReservation(booking);
     const { keyId, keySecret } = this.credentials(booking.bookingReference);
     const amount = this.toPaise(booking.totalAmount);
+    const notes: Record<string, string> = {
+      source: 'rasa',
+      project: 'RASA Festival',
+      bookingId: booking.id,
+      bookingReference: booking.bookingReference,
+      event: booking.session.event.title.slice(0, 120),
+      eventSlug: booking.session.event.slug.slice(0, 80),
+      bookingMode: booking.session.event.bookingMode,
+      sessionName: (booking.session.sessionName ?? '').slice(0, 80),
+      quantity: String(booking.quantity),
+      amountInr: String(booking.totalAmount),
+    };
+    const description = `RASA · ${booking.session.event.title} · ${booking.bookingReference}`.slice(
+      0,
+      255,
+    );
     let orderId: string;
     try {
       const client = new Razorpay({ key_id: keyId, key_secret: keySecret });
@@ -74,7 +100,7 @@ export class PaymentsService {
         amount,
         currency: 'INR',
         receipt: booking.bookingReference.slice(0, 40),
-        notes: { bookingId: booking.id },
+        notes,
       });
       orderId = order.id;
     } catch (error) {
@@ -104,6 +130,8 @@ export class PaymentsService {
       amount,
       currency: 'INR',
       paymentId: payment.id,
+      description,
+      notes,
     };
   }
 
@@ -117,8 +145,15 @@ export class PaymentsService {
         id: true,
         bookingReference: true,
         totalAmount: true,
+        quantity: true,
         bookingStatus: true,
         paymentStatus: true,
+        session: {
+          select: {
+            sessionName: true,
+            event: { select: { title: true, slug: true, bookingMode: true } },
+          },
+        },
       },
     });
     if (bookings.length !== bookingIds.length) {
@@ -133,6 +168,36 @@ export class PaymentsService {
       throw new BadRequestException('Free bookings do not need Razorpay checkout');
     }
 
+    const ordered = bookingIds
+      .map((id) => bookings.find((b) => b.id === id))
+      .filter((b): b is (typeof bookings)[number] => Boolean(b));
+    const eventTitles = ordered.map((b) => b.session.event.title);
+    const eventBreakdown = ordered
+      .map((b) => `${b.session.event.title}=${b.totalAmount}`)
+      .join(' | ')
+      .slice(0, 240);
+    const notes: Record<string, string> = {
+      source: 'rasa',
+      project: 'RASA Festival',
+      cart: 'true',
+      cartBookingIds: bookingIds.join(',').slice(0, 240),
+      bookingReferences: ordered
+        .map((b) => b.bookingReference)
+        .join(',')
+        .slice(0, 240),
+      events: eventTitles.join(' | ').slice(0, 240),
+      eventSlugs: ordered
+        .map((b) => b.session.event.slug)
+        .join(',')
+        .slice(0, 240),
+      eventBreakdown,
+      amountInr: String(total),
+    };
+    const description =
+      eventTitles.length === 1
+        ? `RASA · ${eventTitles[0]} · ${ordered[0].bookingReference}`.slice(0, 255)
+        : `RASA · ${eventTitles.join(' + ')}`.slice(0, 255);
+
     const { keyId, keySecret } = this.credentials();
     const client = new Razorpay({ key_id: keyId, key_secret: keySecret });
     let orderId: string;
@@ -140,10 +205,8 @@ export class PaymentsService {
       const order = await client.orders.create({
         amount,
         currency: 'INR',
-        receipt: bookings[0].bookingReference,
-        notes: {
-          cartBookingIds: bookingIds.join(','),
-        },
+        receipt: bookings[0].bookingReference.slice(0, 40),
+        notes,
       });
       orderId = order.id;
     } catch (error) {
@@ -185,6 +248,8 @@ export class PaymentsService {
       amount,
       currency: 'INR',
       paymentId: primary.id,
+      description,
+      notes,
     };
   }
 
