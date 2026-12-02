@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { buildTicketPdfBuffer } from './ticket-pdf.builder';
 
 const passInclude = {
   tickets: {
@@ -43,15 +44,12 @@ function formatPhoneForMeta(phone: string): string | null {
   const digits = phone.replace(/[^0-9]/g, '');
   if (!digits) return null;
 
-  // If already 12 digits starting with 91 (e.g. 919876543210)
   if (digits.length === 12 && digits.startsWith('91')) {
     return digits;
   }
-  // Standard 10-digit Indian phone number
   if (digits.length === 10) {
     return `91${digits}`;
   }
-  // International with country code
   if (digits.length > 10) {
     return digits;
   }
@@ -73,88 +71,142 @@ export class TicketWhatsappService {
   ) {}
 
   async deliver(bookingId: string) {
-    try {
-      const booking = await this.prisma.booking.findUnique({
-        where: { id: bookingId },
-        include: passInclude,
-      });
+    return this.deliverBatch([bookingId]);
+  }
 
-      if (!booking || booking.bookingStatus !== 'CONFIRMED' || booking.tickets.length === 0) {
-        return;
-      }
+  /** One WhatsApp + one combined PDF for all booking IDs. Emails stay event-separate. */
+  async deliverBatch(bookingIds: string[]) {
+    const uniqueIds = [...new Set(bookingIds.filter(Boolean))];
+    if (uniqueIds.length === 0) return;
+
+    try {
+      const bookings = await this.prisma.booking.findMany({
+        where: { id: { in: uniqueIds }, bookingStatus: 'CONFIRMED' },
+        include: passInclude,
+        orderBy: { createdAt: 'asc' },
+      });
+      const ready = bookings.filter((b) => b.tickets.length > 0);
+      if (ready.length === 0) return;
 
       const phoneNumberId = (this.config.get<string>('whatsapp.phoneNumberId') ?? '').trim();
       const accessToken = (this.config.get<string>('whatsapp.accessToken') ?? '').trim();
       const templateName = (
-        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_confirmation'
+        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_confirmation_pdf'
       ).trim();
       const languageCode = (this.config.get<string>('whatsapp.languageCode') ?? 'en').trim();
+      const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
 
       if (!phoneNumberId || !accessToken) {
         this.logger.warn(
-          `WhatsApp skipped for ${booking.bookingReference}: Meta Cloud API not configured (phoneNumberId or accessToken missing)`,
+          `WhatsApp skipped for ${ready.map((b) => b.bookingReference).join(', ')}: Meta Cloud API not configured`,
         );
         return;
       }
 
-      const recipient = formatPhoneForMeta(booking.customerPhone);
+      const primary = ready[0];
+      const recipient = formatPhoneForMeta(primary.customerPhone);
       if (!recipient) {
         this.logger.warn(
-          `WhatsApp skipped for ${booking.bookingReference}: invalid customerPhone "${booking.customerPhone}"`,
+          `WhatsApp skipped for ${primary.bookingReference}: invalid customerPhone "${primary.customerPhone}"`,
         );
         return;
       }
 
-      const data = await this.sendMetaTemplate(booking, {
+      const pdfBuffer = await buildTicketPdfBuffer(ready, siteUrl);
+      const refs = ready.map((b) => b.bookingReference).join('-');
+      const filename = `RASA-tickets-${refs.slice(0, 80)}.pdf`;
+      const mediaId = await this.uploadDocument(phoneNumberId, accessToken, pdfBuffer, filename);
+
+      const data = await this.sendMetaTemplate(ready, {
         phoneNumberId,
         accessToken,
         templateName,
         languageCode,
         recipient,
+        mediaId,
+        filename,
       });
 
       const msgId = data?.messages?.[0]?.id ?? 'unknown';
       const msgStatus = data?.messages?.[0]?.message_status ?? 'accepted';
       this.logger.log(
-        `Ticket WhatsApp accepted by Meta Cloud API for ${booking.bookingReference} to ${recipient} (wamid=${msgId}, status=${msgStatus})`,
+        `Ticket WhatsApp accepted for ${ready.map((b) => b.bookingReference).join(', ')} to ${recipient} (wamid=${msgId}, status=${msgStatus}, media=${mediaId})`,
       );
     } catch (error) {
       const detail = formatFetchError(error);
-      this.logger.error(`Ticket WhatsApp failed for booking ${bookingId}: ${detail}`);
+      this.logger.error(`Ticket WhatsApp failed for bookings [${uniqueIds.join(', ')}]: ${detail}`);
     }
   }
 
+  private async uploadDocument(
+    phoneNumberId: string,
+    accessToken: string,
+    pdfBuffer: Buffer,
+    filename: string,
+  ): Promise<string> {
+    const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/media`;
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', 'application/pdf');
+    form.append(
+      'file',
+      new Blob([new Uint8Array(pdfBuffer)], { type: 'application/pdf' }),
+      filename,
+    );
+
+    const response = await fetchWithRetry(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: form,
+    });
+
+    const data = (await response.json()) as { id?: string; error?: { message?: string } };
+    if (!response.ok || !data.id) {
+      throw new Error(
+        `Meta media upload failed (${response.status}): ${data?.error?.message || JSON.stringify(data)}`,
+      );
+    }
+    return data.id;
+  }
+
   private async sendMetaTemplate(
-    booking: PassBooking,
+    bookings: PassBooking[],
     options: {
       phoneNumberId: string;
       accessToken: string;
       templateName: string;
       languageCode: string;
       recipient: string;
+      mediaId: string;
+      filename: string;
     },
   ) {
     const url = `https://graph.facebook.com/v21.0/${options.phoneNumberId}/messages`;
+    const primary = bookings[0];
 
-    // Prepare parameters matching template:
-    // {{1}} = Customer Name
-    // {{2}} = Event Title
-    // {{3}} = Venue Name
-    // {{4}} = Booking Reference
-    // {{5}} = Seats or ticket numbers
-    const customerName = cleanParam(booking.customerName, 'Guest');
-    const eventTitle = cleanParam(booking.session.event.title, 'RASA Festival Event');
-    const venueName = cleanParam(booking.session.venue.name, 'PCPA, Bengaluru');
-    const bookingRef = cleanParam(booking.bookingReference);
+    const customerName = cleanParam(primary.customerName, 'Guest');
+    const eventTitle = cleanParam(
+      [...new Set(bookings.map((b) => b.session.event.title))].join(' + '),
+      'RASA Festival Event',
+    );
+    const venueName = cleanParam(
+      [...new Set(bookings.map((b) => b.session.venue.name))].join(' + '),
+      'PCPA, Bengaluru',
+    );
+    const bookingRef = cleanParam(bookings.map((b) => b.bookingReference).join(', '));
 
-    const seatLabels = booking.tickets
-      .map((t) => t.bookingSeat?.eventSeat?.seat?.seatLabel)
-      .filter((label): label is string => Boolean(label));
-
+    const seatLabels = bookings.flatMap((b) =>
+      b.tickets
+        .map((t) => t.bookingSeat?.eventSeat?.seat?.seatLabel)
+        .filter((label): label is string => Boolean(label)),
+    );
+    const ticketCount = bookings.reduce((sum, b) => sum + b.tickets.length, 0);
     const seatsOrPasses = cleanParam(
       seatLabels.length > 0
         ? seatLabels.join(', ')
-        : `${booking.tickets.length} General Admission ${booking.tickets.length === 1 ? 'Ticket' : 'Tickets'}`,
+        : `${ticketCount} General Admission ${ticketCount === 1 ? 'Ticket' : 'Tickets'}`,
     );
 
     const payload = {
@@ -168,6 +220,18 @@ export class TicketWhatsappService {
           code: options.languageCode,
         },
         components: [
+          {
+            type: 'header',
+            parameters: [
+              {
+                type: 'document',
+                document: {
+                  id: options.mediaId,
+                  filename: options.filename,
+                },
+              },
+            ],
+          },
           {
             type: 'body',
             parameters: [
