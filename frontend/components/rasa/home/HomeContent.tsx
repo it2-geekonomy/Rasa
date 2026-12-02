@@ -1,12 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useReducedMotion } from "framer-motion";
 import { DAYS } from "@/lib/rasa/catalog";
-import { EASE_SNAP } from "@/lib/rasa/gsap-presets";
 import { card, grid3, gridAnimItem, lead, lnk, wrap } from "@/lib/rasa/ui";
 import { ScrollStagger } from "@/components/rasa/motion/ScrollStagger";
 
@@ -29,49 +24,16 @@ function dayChipCls(cls: string) {
 }
 
 export function HomeContent({ stats }: Props) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-
-  useLayoutEffect(() => {
-    const root = wrapRef.current;
-    if (!root || reduced) return;
-
-    const ctx = gsap.context(() => {
-      const heading = root.querySelector<HTMLElement>("[data-home-intro]");
-      const sub = root.querySelector<HTMLElement>("[data-home-intro-sub]");
-      if (heading && sub) {
-        gsap.set([heading, sub], { autoAlpha: 0, y: 22 });
-        ScrollTrigger.create({
-          trigger: heading,
-          start: "top 88%",
-          once: true,
-          onEnter: () => {
-            gsap.to([heading, sub], {
-              autoAlpha: 1,
-              y: 0,
-              duration: 0.55,
-              stagger: 0.07,
-              ease: EASE_SNAP,
-            });
-          },
-        });
-      }
-    }, root);
-
-    return () => ctx.revert();
-  }, [reduced]);
-
   return (
-    <div ref={wrapRef} className={wrap}>
+    <div className={wrap}>
       <section aria-labelledby="home-pick-day">
         <h2
           id="home-pick-day"
-          data-home-intro
           className="mb-1 font-display text-[clamp(1.5rem,3vw,2rem)] max-md:text-[1.35rem]"
         >
           Pick a day
         </h2>
-        <p data-home-intro-sub className={lead}>
+        <p className={lead}>
           Tap a day to see its full schedule.
         </p>
 

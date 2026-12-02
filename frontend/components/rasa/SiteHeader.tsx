@@ -18,13 +18,13 @@ export function SiteHeader() {
 
   useEffect(() => {
     const el = logoRef.current;
-    if (!el || reduced) return;
+    if (!el || reduced || pathname === "/") return;
     gsap.fromTo(
       el,
       { opacity: 0, x: -6, scale: 0.96 },
       { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "power2.out", delay: 0.08 },
     );
-  }, [reduced]);
+  }, [pathname, reduced]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -53,9 +53,10 @@ export function SiteHeader() {
               width={120}
               height={60}
               sizes="120px"
-              quality={68}
+              quality={75}
               className="!h-10 !w-auto md:!h-[52px]"
-              priority
+              priority={pathname !== "/"}
+              loading={pathname === "/" ? "eager" : undefined}
             />
           </span>
         </Link>
