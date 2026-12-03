@@ -26,6 +26,9 @@ import {
 const STORAGE = "rasa-booking-cart";
 
 export const FUSION_EXPRESS_EVENT_ID = "s12";
+/** Friday show: seats in rows A–E require Fusion Express in the same cart. */
+export const THREE_FORCES_AGAM_EVENT_ID = "f5";
+export const AE_PREMIUM_ROWS = new Set(["A", "B", "C", "D", "E"]);
 export const FUSION_INCLUDED_EVENTS = [
   { id: "s8", shortTitle: "Kathak & Khechara Academy (3:30 PM)" },
   { id: "s14", shortTitle: "Dance Alchemy & Sri Nimishambha (5:45 PM)" },
@@ -34,19 +37,16 @@ export const FUSION_INCLUDED_EVENT_IDS = new Set<string>(
   FUSION_INCLUDED_EVENTS.map((e) => e.id),
 );
 
-export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
-  const isCapacity = line.lineType === "capacity" || line.lineType === "free";
-  if (isCapacity) {
-    const subtotal = (line.quantity ?? 1) * (line.unitPrice ?? 0);
-    return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
-  }
-  const subtotal = line.seats.reduce((sum, s) => sum + s.price, 0);
-  if (fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(line.eventId)) {
-    const freeSeats = Math.min(fusionSeatCount, line.seats.length);
-    const discount = line.seats.slice(0, freeSeats).reduce((sum, s) => sum + s.price, 0);
-    return { subtotal, discount, total: Math.max(0, subtotal - discount), freeSeats };
-  }
-  return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
+/** Shown on the Three Forces seat map (before selection context is in cart). */
+export const AE_FUSION_SEAT_DISCLAIMER =
+  "Each A–E seat needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
+
+/** Shown in cart / checkout after seats are selected. */
+export const AE_FUSION_DISCLAIMER =
+  "The seats that you have selected for Agam band needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
+
+export function isAePremiumRow(row: string) {
+  return AE_PREMIUM_ROWS.has(row);
 }
 
 export type BookedSeat = {
@@ -71,6 +71,48 @@ export type BookingLine = {
   unitPrice?: number;
   title?: string;
 };
+
+/** Count of A–E seats on Three Forces / Agam Band in the cart. */
+export function aeSeatCountOnThreeForces(lines: BookingLine[]) {
+  const friday = lines.find((l) => l.eventId === THREE_FORCES_AGAM_EVENT_ID);
+  return friday?.seats.filter((s) => isAePremiumRow(s.row)).length ?? 0;
+}
+
+export function fusionSeatCountInCart(lines: BookingLine[]) {
+  return lines.find((l) => l.eventId === FUSION_EXPRESS_EVENT_ID)?.seats.length ?? 0;
+}
+
+/** How many more Fusion seats are needed to match A–E seats (0 if satisfied). */
+export function missingFusionSeatsForAe(lines: BookingLine[]) {
+  const ae = aeSeatCountOnThreeForces(lines);
+  if (ae <= 0) return 0;
+  return Math.max(0, ae - fusionSeatCountInCart(lines));
+}
+
+/** True when cart has any A–E seat on Three Forces / Agam Band. */
+export function hasAeSeatsOnThreeForces(lines: BookingLine[]) {
+  return aeSeatCountOnThreeForces(lines) > 0;
+}
+
+/** A–E on Friday requires at least the same number of Fusion Express seats. */
+export function requiresFusionExpressForAe(lines: BookingLine[]) {
+  return missingFusionSeatsForAe(lines) > 0;
+}
+
+export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
+  const isCapacity = line.lineType === "capacity" || line.lineType === "free";
+  if (isCapacity) {
+    const subtotal = (line.quantity ?? 1) * (line.unitPrice ?? 0);
+    return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
+  }
+  const subtotal = line.seats.reduce((sum, s) => sum + s.price, 0);
+  if (fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(line.eventId)) {
+    const freeSeats = Math.min(fusionSeatCount, line.seats.length);
+    const discount = line.seats.slice(0, freeSeats).reduce((sum, s) => sum + s.price, 0);
+    return { subtotal, discount, total: Math.max(0, subtotal - discount), freeSeats };
+  }
+  return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
+}
 
 type SessionSeatInput = {
   id: string;

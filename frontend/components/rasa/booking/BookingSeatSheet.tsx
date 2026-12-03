@@ -7,7 +7,17 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import { publicApi } from "@/lib/public-api";
-import { FUSION_INCLUDED_EVENT_IDS, seatIdsFromLine, useBookingCart } from "@/contexts/booking-cart-context";
+import {
+  AE_FUSION_SEAT_DISCLAIMER,
+  aeSeatCountOnThreeForces,
+  FUSION_EXPRESS_EVENT_ID,
+  FUSION_INCLUDED_EVENT_IDS,
+  fusionSeatCountInCart,
+  isAePremiumRow,
+  seatIdsFromLine,
+  THREE_FORCES_AGAM_EVENT_ID,
+  useBookingCart,
+} from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
 import { AuditoriumSeatMap, type LiveSeat } from "./AuditoriumSeatMap";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
@@ -54,6 +64,7 @@ type Props = {
   sessionId: string | null;
   onClose: () => void;
   onOpenCart?: () => void;
+  onEditShow?: (eventId: string) => void;
 };
 
 function money(value: number) {
@@ -65,18 +76,39 @@ function money(value: number) {
   }).format(value);
 }
 
-export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Props) {
+export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEditShow }: Props) {
   const reduced = useReducedMotion();
-  const { setSessionSeats, lineForEvent, seatCount, fusionSeatCount } = useBookingCart();
+  const { setSessionSeats, lineForEvent, seatCount, fusionSeatCount, lines } = useBookingCart();
   const isFusionIncludedShow = Boolean(
     eventId && fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(eventId),
   );
+  const isThreeForcesShow = eventId === THREE_FORCES_AGAM_EVENT_ID;
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
   const open = Boolean(eventId && sessionId && ev);
   const [step, setStep] = useState<"seats" | "details" | "done">("seats");
   const [seats, setSeats] = useState<Map<string, SeatOffer>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selectedAeCount = useMemo(() => {
+    let count = 0;
+    for (const key of selected) {
+      const row = key.split("-")[0];
+      if (row && isAePremiumRow(row)) count += 1;
+    }
+    return count;
+  }, [selected]);
+  const fusionInCart = fusionSeatCountInCart(lines);
+  const aeRequiredFusion =
+    isThreeForcesShow && selectedAeCount > 0
+      ? selectedAeCount
+      : eventId === FUSION_EXPRESS_EVENT_ID
+        ? aeSeatCountOnThreeForces(lines)
+        : 0;
+  const needsFusionForAe =
+    aeRequiredFusion > 0 &&
+    (isThreeForcesShow
+      ? fusionInCart < selectedAeCount
+      : eventId === FUSION_EXPRESS_EVENT_ID && selected.size < aeRequiredFusion);
   const [holdToken, setHoldToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +214,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
   );
 
   async function saveToCart(andCheckout: boolean) {
-    if (!ev || !sessionId) return;
+    if (!ev || !sessionId) return false;
     const mapped = [...selected]
       .map((key) => {
         const offer = seats.get(key);
@@ -201,7 +233,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
     if (mapped.length === 0) {
       setSessionSeats(ev.id, sessionId, []);
       onClose();
-      return;
+      return true;
     }
 
     setBusy(true);
@@ -231,6 +263,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
       toast(`Reserved ${mapped.length} seat${mapped.length === 1 ? "" : "s"} in cart`);
       onClose();
       if (andCheckout) onOpenCart?.();
+      return true;
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -257,6 +290,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
           setSeats(map);
         })
         .catch(() => null);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -273,6 +307,22 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
 
   async function holdAndContinue() {
     if (!sessionId || picked.length === 0) return;
+    if (isThreeForcesShow && selectedAeCount > 0) {
+      setError(
+        `Rows A–E require ${selectedAeCount} matching Fusion Express seat${selectedAeCount === 1 ? "" : "s"} in the same booking. Add both shows to cart before checkout.`,
+      );
+      return;
+    }
+    if (
+      eventId === FUSION_EXPRESS_EVENT_ID &&
+      aeRequiredFusion > 0 &&
+      selected.size < aeRequiredFusion
+    ) {
+      setError(
+        `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} to match your A–E seats.`,
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -417,6 +467,18 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
                 <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                   Complimentary with your Fusion Express pass — pick up to {fusionSeatCount} seat
                   {fusionSeatCount === 1 ? "" : "s"} anywhere in the auditorium at ₹0!
+                </p>
+              ) : null}
+              {isThreeForcesShow ? (
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950">
+                  <strong>Disclaimer:</strong> {AE_FUSION_SEAT_DISCLAIMER}
+                </p>
+              ) : null}
+              {needsFusionForAe ? (
+                <p className="mt-2 rounded-lg border border-burg/25 bg-burg/5 px-3 py-1.5 text-xs font-semibold text-burg">
+                  {isThreeForcesShow
+                    ? `You selected ${selectedAeCount} A–E seat${selectedAeCount === 1 ? "" : "s"}. Add at least ${selectedAeCount} Fusion Express seat${selectedAeCount === 1 ? "" : "s"} before checkout${fusionInCart > 0 ? ` (you have ${fusionInCart}).` : "."}`
+                    : `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} to match your A–E seats (selected ${selected.size}).`}
                 </p>
               ) : null}
               {error ? (
@@ -598,20 +660,49 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart }: Pr
                         >
                           Add to cart
                         </button>
-                        <button
-                          type="button"
-                          className={`${btn} w-full min-h-11 text-sm sm:w-auto`}
-                          disabled={busy || (picked.length === 0 && seatCount === 0)}
-                          onClick={() => {
-                            if (picked.length > 0) saveToCart(true);
-                            else {
-                              onClose();
-                              onOpenCart();
+                        {isThreeForcesShow && needsFusionForAe && onEditShow ? (
+                          <button
+                            type="button"
+                            className={`${btn} w-full min-h-11 text-sm sm:w-auto`}
+                            disabled={busy || picked.length === 0}
+                            onClick={() => {
+                              void (async () => {
+                                const saved = await saveToCart(false);
+                                if (!saved) return;
+                                onEditShow(FUSION_EXPRESS_EVENT_ID);
+                              })();
+                            }}
+                          >
+                            Save & pick Fusion Express
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`${btn} w-full min-h-11 text-sm sm:w-auto`}
+                            disabled={
+                              busy ||
+                              (picked.length === 0 && seatCount === 0) ||
+                              (eventId === FUSION_EXPRESS_EVENT_ID &&
+                                aeRequiredFusion > 0 &&
+                                selected.size < aeRequiredFusion)
                             }
-                          }}
-                        >
-                          {picked.length > 0 ? "Add & checkout" : `View cart (${seatCount})`}
-                        </button>
+                            onClick={() => {
+                              if (picked.length > 0) saveToCart(true);
+                              else {
+                                onClose();
+                                onOpenCart();
+                              }
+                            }}
+                          >
+                            {picked.length > 0
+                              ? eventId === FUSION_EXPRESS_EVENT_ID &&
+                                aeRequiredFusion > 0 &&
+                                selected.size < aeRequiredFusion
+                                ? `Select ${aeRequiredFusion - selected.size} more Fusion seat${aeRequiredFusion - selected.size === 1 ? "" : "s"}`
+                                : "Add & checkout"
+                              : `View cart (${seatCount})`}
+                          </button>
+                        )}
                       </>
                     ) : (
                       <button type="button" className={`${btn} w-full min-h-11 text-sm sm:w-auto`} disabled={busy || picked.length === 0} onClick={holdAndContinue}>

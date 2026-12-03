@@ -1,14 +1,20 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import {
+  AE_FUSION_DISCLAIMER,
+  aeSeatCountOnThreeForces,
+  FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  missingFusionSeatsForAe,
+  requiresFusionExpressForAe,
   seatLabel,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
@@ -29,12 +35,26 @@ type Props = {
 };
 
 export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
+  const router = useRouter();
   const reduced = useReducedMotion();
   const { lines, cartTotal, seatCount, fusionSeatCount, removeLine, clearCart } = useBookingCart();
+  const needsFusionForAe = requiresFusionExpressForAe(lines);
+  const aeSeatCount = aeSeatCountOnThreeForces(lines);
+  const missingFusionSeatCount = missingFusionSeatsForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
+
+  function pickShow(eventId: string) {
+    handleClose();
+    if (onEditShow) {
+      onEditShow(eventId);
+      return;
+    }
+    // Mobile floating cart has no parent seat-sheet handler — open booking by event id.
+    router.push(`/booking?event=${encodeURIComponent(eventId)}`);
+  }
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -81,6 +101,14 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   async function handleCheckout(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (requiresFusionExpressForAe(lines)) {
+      const needed = missingFusionSeatsForAe(lines);
+      const ae = aeSeatCountOnThreeForces(lines);
+      setError(
+        `Rows A–E require at least ${ae} Fusion Express seat${ae === 1 ? "" : "s"} (add ${needed} more).`,
+      );
+      return;
+    }
     const items = lines
       .map((line) => {
         const isCapacity = line.lineType === "capacity" || line.lineType === "free";
@@ -288,14 +316,11 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                             </ul>
                           )}
                           <div className="mt-3 flex flex-wrap gap-3">
-                            {onEditShow && !isCapacity ? (
+                            {!isCapacity ? (
                               <button
                                 type="button"
                                 className="text-xs font-bold text-plum hover:underline"
-                                onClick={() => {
-                                  handleClose();
-                                  onEditShow(line.eventId);
-                                }}
+                                onClick={() => pickShow(line.eventId)}
                               >
                                 Change seats
                               </button>
@@ -311,7 +336,27 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         </article>
                       );
                     })}
-                    {missingFusionShows.length > 0 && onEditShow ? (
+                    {needsFusionForAe ? (
+                      <div className="rounded-rasa border border-amber-200 bg-amber-50/90 p-3.5 text-xs">
+                        <p className="font-semibold text-amber-950">
+                          <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+                        </p>
+                        <p className="mt-1.5 font-semibold text-burg">
+                          Need {aeSeatCount} Fusion Express seat{aeSeatCount === 1 ? "" : "s"}
+                          {missingFusionSeatCount > 0
+                            ? ` — add ${missingFusionSeatCount} more.`
+                            : "."}
+                        </p>
+                        <button
+                          type="button"
+                          className="mt-2.5 rounded-full border border-burg/30 bg-white px-3 py-1.5 font-semibold text-burg hover:bg-burg/5 transition"
+                          onClick={() => pickShow(FUSION_EXPRESS_EVENT_ID)}
+                        >
+                          + Pick Fusion Express seats
+                        </button>
+                      </div>
+                    ) : null}
+                    {missingFusionShows.length > 0 ? (
                       <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
                         <p className="font-semibold text-emerald-900">
                           Your Fusion Express pass includes {fusionSeatCount} complimentary seat{fusionSeatCount === 1 ? "" : "s"} for Saturday&apos;s earlier Auditorium shows!
@@ -325,10 +370,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               key={item.id}
                               type="button"
                               className="rounded-full border border-emerald-600/30 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100 transition"
-                              onClick={() => {
-                                handleClose();
-                                onEditShow(item.id);
-                              }}
+                              onClick={() => pickShow(item.id)}
                             >
                               + Pick seats: {item.shortTitle} (₹0)
                             </button>
@@ -402,8 +444,19 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                   <button type="button" className={btnLine} onClick={handleClose}>
                     Add more shows
                   </button>
-                  <button type="submit" form="cart-checkout-form" className={btn} disabled={busy}>
-                    {busy ? "Starting payment…" : cartTotal === 0 ? "Confirm free booking" : `Pay ${formatInr(cartTotal)}`}
+                  <button
+                    type="submit"
+                    form="cart-checkout-form"
+                    className={btn}
+                    disabled={busy || needsFusionForAe}
+                  >
+                    {busy
+                      ? "Starting payment…"
+                      : needsFusionForAe
+                        ? `Add ${missingFusionSeatCount} Fusion seat${missingFusionSeatCount === 1 ? "" : "s"}`
+                        : cartTotal === 0
+                          ? "Confirm free booking"
+                          : `Pay ${formatInr(cartTotal)}`}
                   </button>
                 </div>
               </div>
