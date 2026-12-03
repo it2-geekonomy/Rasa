@@ -7,9 +7,11 @@ import { btn, btnLine, card } from "@/lib/rasa/ui";
 import { formatInr, TIER_LABEL } from "@/lib/rasa/booking-pricing";
 import {
   AE_FUSION_DISCLAIMER,
+  aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  missingFusionSeatsForAe,
   requiresFusionExpressForAe,
   useBookingCart,
   seatLabel,
@@ -25,6 +27,8 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
   const { lines, cartTotal, fusionSeatCount, removeLine, clearCart } = useBookingCart();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const needsFusionForAe = requiresFusionExpressForAe(lines);
+  const aeSeatCount = aeSeatCountOnThreeForces(lines);
+  const missingFusionSeatCount = missingFusionSeatsForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
@@ -119,7 +123,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <p className="text-xs font-semibold text-burg">
-              Select Fusion Express seats to continue.
+              Need {aeSeatCount} Fusion seat{aeSeatCount === 1 ? "" : "s"} — add {missingFusionSeatCount} more.
             </p>
             <button
               type="button"

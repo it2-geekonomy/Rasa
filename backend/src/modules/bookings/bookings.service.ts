@@ -331,7 +331,7 @@ export class BookingsService {
   }
 
   /**
-   * Rows A–E on Three Forces / Agam Band require Fusion Express seats in the same cart.
+   * Each A–E seat on Three Forces / Agam Band requires a matching Fusion Express seat.
    * Single-show checkout cannot satisfy this — reject A–E holds without Fusion.
    */
   private async assertThreeForcesAeHasFusion(
@@ -351,19 +351,19 @@ export class BookingsService {
       },
       include: { seat: { select: { rowLabel: true } } },
     });
-    const hasAe = held.some((seat) => AE_ROWS.has(seat.seat.rowLabel));
-    if (!hasAe) return;
+    const aeCount = held.filter((seat) => AE_ROWS.has(seat.seat.rowLabel)).length;
+    if (aeCount <= 0) return;
 
     if (!allowWithFusionInCart) {
       throw new BadRequestException(
-        'Rows A–E for Three Forces, One Stage and Agam Band require Fusion Express seats in the same booking. Add both shows to your cart and checkout together.',
+        `Rows A–E for Three Forces, One Stage and Agam Band require ${aeCount} matching Fusion Express seat${aeCount === 1 ? '' : 's'} in the same booking. Add both shows to your cart and checkout together.`,
       );
     }
 
     const fusion = entries.find((e) => e.slug === 'fusion-express' && e.holdToken);
     if (!fusion?.holdToken) {
       throw new BadRequestException(
-        'Rows A–E for Three Forces, One Stage and Agam Band require Fusion Express seats in the same booking.',
+        `Rows A–E require ${aeCount} Fusion Express seat${aeCount === 1 ? '' : 's'} in the same booking.`,
       );
     }
     const fusionHeld = await db.eventSeat.count({
@@ -373,9 +373,9 @@ export class BookingsService {
         status: 'HELD',
       },
     });
-    if (fusionHeld < 1) {
+    if (fusionHeld < aeCount) {
       throw new BadRequestException(
-        'Rows A–E for Three Forces, One Stage and Agam Band require at least one Fusion Express seat in the same booking.',
+        `Rows A–E require at least ${aeCount} Fusion Express seat${aeCount === 1 ? '' : 's'} (you have ${fusionHeld}).`,
       );
     }
   }

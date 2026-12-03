@@ -5,9 +5,11 @@ import { DAYS, EV } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
   AE_FUSION_DISCLAIMER,
+  aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  missingFusionSeatsForAe,
   requiresFusionExpressForAe,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
@@ -34,6 +36,8 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
 ) {
   const { lines, cartTotal, seatCount, fusionSeatCount, earliestExpiryMs, removeLine, clearCart } = useBookingCart();
   const needsFusionForAe = requiresFusionExpressForAe(lines);
+  const aeSeatCount = aeSeatCountOnThreeForces(lines);
+  const missingFusionSeatCount = missingFusionSeatsForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
@@ -144,6 +148,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
               <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
                 <p className="font-semibold text-amber-950">
                   <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+                </p>
+                <p className="mt-1.5 font-semibold text-burg">
+                  Need {aeSeatCount} Fusion seat{aeSeatCount === 1 ? "" : "s"} — add {missingFusionSeatCount} more.
                 </p>
                 {onEditShow ? (
                   <button

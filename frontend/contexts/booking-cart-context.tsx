@@ -38,7 +38,7 @@ export const FUSION_INCLUDED_EVENT_IDS = new Set<string>(
 );
 
 export const AE_FUSION_DISCLAIMER =
-  "Rows A–E require a Fusion Express ticket in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
+  "Each A–E seat needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
 
 export function isAePremiumRow(row: string) {
   return AE_PREMIUM_ROWS.has(row);
@@ -67,16 +67,31 @@ export type BookingLine = {
   title?: string;
 };
 
-/** True when cart has any A–E seat on Three Forces / Agam Band. */
-export function hasAeSeatsOnThreeForces(lines: BookingLine[]) {
+/** Count of A–E seats on Three Forces / Agam Band in the cart. */
+export function aeSeatCountOnThreeForces(lines: BookingLine[]) {
   const friday = lines.find((l) => l.eventId === THREE_FORCES_AGAM_EVENT_ID);
-  return Boolean(friday?.seats.some((s) => isAePremiumRow(s.row)));
+  return friday?.seats.filter((s) => isAePremiumRow(s.row)).length ?? 0;
 }
 
-/** A–E on Friday requires Fusion Express in cart. */
+export function fusionSeatCountInCart(lines: BookingLine[]) {
+  return lines.find((l) => l.eventId === FUSION_EXPRESS_EVENT_ID)?.seats.length ?? 0;
+}
+
+/** How many more Fusion seats are needed to match A–E seats (0 if satisfied). */
+export function missingFusionSeatsForAe(lines: BookingLine[]) {
+  const ae = aeSeatCountOnThreeForces(lines);
+  if (ae <= 0) return 0;
+  return Math.max(0, ae - fusionSeatCountInCart(lines));
+}
+
+/** True when cart has any A–E seat on Three Forces / Agam Band. */
+export function hasAeSeatsOnThreeForces(lines: BookingLine[]) {
+  return aeSeatCountOnThreeForces(lines) > 0;
+}
+
+/** A–E on Friday requires at least the same number of Fusion Express seats. */
 export function requiresFusionExpressForAe(lines: BookingLine[]) {
-  if (!hasAeSeatsOnThreeForces(lines)) return false;
-  return !lines.some((l) => l.eventId === FUSION_EXPRESS_EVENT_ID && l.seats.length > 0);
+  return missingFusionSeatsForAe(lines) > 0;
 }
 
 export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
