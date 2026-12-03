@@ -27,9 +27,14 @@ export type Ga4DashboardPayload = {
   realtime?: {
     activeUsers: number;
     screenPageViews: number;
+    newUsers: number;
+    sessions: number;
+    engagements: number;
+    scrolls: number;
     activePages: Array<{ page: string; activeUsers: number; screenPageViews: number }>;
     devices: Array<{ device: string; activeUsers: number; screenPageViews: number }>;
     locations: Array<{ city: string; country: string; activeUsers: number }>;
+    events: Array<{ eventName: string; count: number }>;
     timeline: Array<{ minute: string; activeUsers: number; screenPageViews: number }>;
   };
   totals?: {
@@ -133,6 +138,7 @@ export class AnalyticsService {
         realtimeDevicesRes,
         realtimeLocationsRes,
         realtimeTimelineRes,
+        realtimeEventsRes,
         dailyRes,
         pagesRes,
         channelsRes,
@@ -156,6 +162,11 @@ export class AnalyticsService {
         this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
           dimensions: [{ name: 'minutesAgo' }],
           metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }],
+        }).catch(() => null),
+        this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          limit: 12,
         }).catch(() => null),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
@@ -252,6 +263,12 @@ export class AnalyticsService {
 
       const realtimeTotal = realtimePages.reduce((sum, p) => sum + p.activeUsers, 0);
       const realtimeViews = realtimePages.reduce((sum, p) => sum + p.screenPageViews, 0);
+      const realtimeEvents = (realtimeEventsRes?.rows ?? []).map((row) => ({
+        eventName: row.dimensionValues?.[0]?.value || 'unknown',
+        count: num(row.metricValues?.[0]?.value),
+      }));
+      const countEvent = (name: string) =>
+        realtimeEvents.find((e) => e.eventName === name)?.count ?? 0;
 
       const payload: Ga4DashboardPayload = {
         configured: true,
@@ -262,9 +279,14 @@ export class AnalyticsService {
         realtime: {
           activeUsers: realtimeTotal,
           screenPageViews: realtimeViews,
+          newUsers: countEvent('first_visit'),
+          sessions: countEvent('session_start'),
+          engagements: countEvent('user_engagement'),
+          scrolls: countEvent('scroll'),
           activePages: realtimePages,
           devices: realtimeDevices,
           locations: realtimeLocations,
+          events: realtimeEvents,
           timeline: realtimeTimeline,
         },
         totals: {
