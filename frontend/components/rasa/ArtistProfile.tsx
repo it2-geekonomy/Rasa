@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import { ARTISTS, EV, DAYS, dayOf, byArtistId } from "@/lib/rasa/catalog";
 import { fetchPublicArtistBySlug, resolveArtistImageUrl, type PublicArtist } from "@/lib/rasa/artists-api";
 import { fmtMinutes } from "@/lib/rasa/time";
+import { bookingPathForEvent, isAuditoriumTicketEvent } from "@/lib/rasa/booking-events";
+import {
+  programmeLinkForEvent,
+  programmeLinkForLive,
+  stashProgrammeFocus,
+} from "@/lib/rasa/programme-link";
 import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
 import { ContactRow } from "./ContactRow";
@@ -95,6 +101,7 @@ export function ArtistProfile({ id }: Props) {
       (link.event.sessions ?? []).map((s) => ({
         id: s.id,
         title: link.event.title,
+        slug: link.event.slug,
         startAt: s.startAt,
         venue: s.venue?.name,
         bookingMode: link.event.bookingMode,
@@ -154,10 +161,27 @@ export function ArtistProfile({ id }: Props) {
                 <h3 className="mt-6 font-display text-lg font-semibold text-plum md:mt-7 md:text-xl">At RASA</h3>
                 <div className="my-4 grid gap-2">
                   {liveSessions.length > 0
-                    ? liveSessions.map((s) => (
+                    ? liveSessions.map((s) => {
+                        const prog =
+                          s.bookingMode === "SEAT_BASED"
+                            ? null
+                            : programmeLinkForLive(s.slug, s.startAt);
+                        return (
                         <Link
                           key={s.id}
-                          href={s.bookingMode === "SEAT_BASED" ? `/booking?session=${s.id}` : "/events"}
+                          href={
+                            s.bookingMode === "SEAT_BASED"
+                              ? `/booking?session=${s.id}`
+                              : prog!.href
+                          }
+                          onPointerDown={
+                            prog
+                              ? (e) => {
+                                  if (e.button !== 0) return;
+                                  stashProgrammeFocus(prog.focusId, prog.day);
+                                }
+                              : undefined
+                          }
                           className="flex min-h-12 items-center gap-3.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 no-underline max-md:flex-col max-md:items-start max-md:gap-1 md:bg-tint md:border-0"
                         >
                           <b className="min-w-[160px] font-lab tracking-wide text-burg max-md:min-w-0">
@@ -168,11 +192,28 @@ export function ArtistProfile({ id }: Props) {
                             {s.venue ? `, ${s.venue}` : ""}
                           </span>
                         </Link>
-                      ))
-                    : evs.map((e) => (
+                        );
+                      })
+                    : evs.map((e) => {
+                        const prog = isAuditoriumTicketEvent(e!)
+                          ? null
+                          : programmeLinkForEvent(e!);
+                        return (
                         <Link
                           key={e!.id}
-                          href={`/events/${e!.d}?focus=${e!.id}`}
+                          href={
+                            isAuditoriumTicketEvent(e!)
+                              ? bookingPathForEvent(e!.id)
+                              : prog!.href
+                          }
+                          onPointerDown={
+                            prog
+                              ? (e) => {
+                                  if (e.button !== 0) return;
+                                  stashProgrammeFocus(prog.focusId, prog.day);
+                                }
+                              : undefined
+                          }
                           className="flex min-h-12 items-center gap-3.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 no-underline max-md:flex-col max-md:items-start max-md:gap-1 md:bg-tint md:border-0"
                         >
                           <b className="min-w-[130px] font-lab tracking-wide text-burg max-md:min-w-0">
@@ -183,7 +224,8 @@ export function ArtistProfile({ id }: Props) {
                             {e!.v ? `, ${e!.v}` : ""}
                           </span>
                         </Link>
-                      ))}
+                        );
+                      })}
                 </div>
               </>
             ) : null}

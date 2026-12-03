@@ -1,14 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DAYS, EV, TYPES, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
+  isAuditoriumTicketEvent,
   PROGRAMME_REGISTRATION_SLUG,
   PROGRAMME_TICKET_SLUG,
   PROGRAMME_WORKSHOP_SLUG,
 } from "@/lib/rasa/booking-events";
+import {
+  catalogueFocusIdFromSlug,
+  clearProgrammeFocus,
+  peekProgrammeFocus,
+  programmeBrowseHref,
+  programmeFilterType,
+  programmeTypeForFocusId,
+} from "@/lib/rasa/programme-link";
 import type { DayId, FestivalEvent } from "@/lib/rasa/types";
 import { wrapTight } from "@/lib/rasa/ui";
 import { publicApi } from "@/lib/public-api";
@@ -146,7 +155,11 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
   return items;
 }
 
-type Props = { day: DayId; focusId?: string };
+type Props = { day: DayId };
+
+function isValidTypeId(id: string) {
+  return TYPES.some(([t]) => t === id);
+}
 
 const MOBILE_TYPE_LABEL: Record<string, string> = {
   all: "All",
@@ -156,9 +169,22 @@ const MOBILE_TYPE_LABEL: Record<string, string> = {
   art: "Art & food",
 };
 
-export function EventsProgram({ day: initialDay, focusId }: Props) {
+function initialSpotlightForDay(day: DayId, legacyFocus: string | null): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const stashed = peekProgrammeFocus(day);
+  if (stashed) return stashed;
+  if (legacyFocus) return catalogueFocusIdFromSlug(legacyFocus);
+  return undefined;
+}
+
+export function EventsProgram({ day: initialDay }: Props) {
   const { day, setDay, mobilePlanOpen, closeMobilePlan } = usePlan();
-  const [type, setType] = useState("all");
+  const searchParams = useSearchParams();
+  const legacyFocusRef = useRef<string | null>(searchParams.get("focus"));
+  const bootFocus = initialSpotlightForDay(initialDay, legacyFocusRef.current);
+  if (legacyFocusRef.current) legacyFocusRef.current = null;
+
+  const [type, setType] = useState(() => (bootFocus ? programmeTypeForFocusId(bootFocus) : "all"));
   const [venues, setVenues] = useState<string[]>([]);
   const planAsideRef = useRef<HTMLElement>(null);
   const router = useRouter();
@@ -167,10 +193,39 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
   const [ticketEventId, setTicketEventId] = useState<string | null>(null);
   const [workshopEventId, setWorkshopEventId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const focusHandled = useRef(false);
+  const [spotlightId, setSpotlightId] = useState<string | undefined>(() => bootFocus);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setDay(initialDay);
   }, [initialDay, setDay]);
+
+  useEffect(() => {
+    const id = peekProgrammeFocus(initialDay);
+    if (id) {
+      setSpotlightId(id);
+      setType(programmeTypeForFocusId(id));
+      focusHandled.current = false;
+      return;
+    }
+    setSpotlightId(undefined);
+  }, [initialDay]);
+
+  useLayoutEffect(() => {
+    if (!spotlightId) return;
+    const match = EV.find((e) => e.id === spotlightId);
+    if (!match) return;
+    const ft = programmeFilterType(match.ty, match.ws);
+    if (ft && isValidTypeId(ft)) setType(ft);
+  }, [spotlightId]);
+
+  useEffect(() => {
+    if (!spotlightId || !liveItems) return;
+    const item = liveItems.find((i) => i.event.id === spotlightId);
+    if (!item) return;
+    const ft = programmeFilterType(item.event.ty, item.event.ws);
+    if (ft && isValidTypeId(ft)) setType(ft);
+  }, [spotlightId, liveItems]);
 
   useEffect(() => {
     let cancel = false;
@@ -192,14 +247,6 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
   }, []);
 
   useEffect(() => {
-    if (focusId) {
-      setType("all");
-      const el = document.getElementById(`ev-${focusId}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [focusId]);
-
-  useEffect(() => {
     if (mobilePlanOpen) {
       planAsideRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -218,6 +265,17 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
       (venues.length === 0 || venues.includes(venueBucket(e.v, e.t))),
   );
 
+  useEffect(() => {
+    const id = spotlightId;
+    if (!id || focusHandled.current) return;
+    if (!list.some((e) => e.id === id)) return;
+    const el = document.getElementById(`ev-${id}`);
+    if (!el) return;
+    focusHandled.current = true;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    clearProgrammeFocus();
+  }, [spotlightId, list]);
+
   const selectedTicketSessionId = ticketEventId
     ? liveByEventId.get(ticketEventId)?.sessionId ?? sessionIdFor(ticketEventId, sessionsBySlug) ?? null
     : null;
@@ -230,9 +288,10 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
 
   const handleEditItem = (id: string) => {
     const live = liveByEventId.get(id);
+    const ev = sourceEvents.find((x) => x.id === id);
     const isSeat = live
       ? live.bookingMode === "SEAT_BASED"
-      : Boolean(sessionIdFor(id, sessionsBySlug));
+      : Boolean(ev && (isAuditoriumTicketEvent(ev) || sessionIdFor(id, sessionsBySlug)));
     if (isSeat) {
       setTicketEventId(id);
     } else {
@@ -260,7 +319,14 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
                     : "flex min-h-[58px] flex-1 flex-col items-start rounded-xl border-2 border-line bg-white px-3 py-2 text-left max-md:min-h-0"
                 }
                 aria-pressed={day === x.id}
-                onClick={() => router.push(`/events/${x.id}`)}
+                onClick={() => {
+                  setType("all");
+                  setVenues([]);
+                  setSpotlightId(undefined);
+                  focusHandled.current = true;
+                  clearProgrammeFocus();
+                  router.push(programmeBrowseHref(x.id));
+                }}
               >
                 <small
                   className={`font-lab text-[0.8rem] font-semibold uppercase tracking-widest ${
@@ -311,7 +377,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
                 const live = liveByEventId.get(e.id);
                 const isSeatBased = live
                   ? live.bookingMode === "SEAT_BASED"
-                  : Boolean(sessionIdFor(e.id, sessionsBySlug));
+                  : isAuditoriumTicketEvent(e) || Boolean(sessionIdFor(e.id, sessionsBySlug));
                 const liveSession = live
                   ? { id: live.sessionId, price: live.price }
                   : isSeatBased
@@ -320,7 +386,9 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
                 const sessionId = liveSession?.id ?? null;
                 const unitPrice = liveSession?.price ?? 0;
                 const onPickTickets = isSeatBased
-                  ? () => setTicketEventId(e.id)
+                  ? sessionId
+                    ? () => setTicketEventId(e.id)
+                    : undefined
                   : sessionId
                     ? () => setWorkshopEventId(e.id)
                     : undefined;
@@ -330,7 +398,7 @@ export function EventsProgram({ day: initialDay, focusId }: Props) {
                     event={e}
                     bannerImage={live?.bannerImage ?? null}
                     liveArtists={live?.artists}
-                    defaultOpen={focusId === e.id}
+                    defaultOpen={spotlightId === e.id}
                     onPickTickets={onPickTickets}
                     sessionId={sessionId}
                     unitPrice={unitPrice}
