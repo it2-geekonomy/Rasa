@@ -18,9 +18,14 @@ type Ga4Payload = {
   realtime?: {
     activeUsers: number;
     screenPageViews: number;
+    newUsers?: number;
+    sessions?: number;
+    engagements?: number;
+    scrolls?: number;
     activePages: Array<{ page: string; activeUsers: number; screenPageViews: number }>;
     devices: Array<{ device: string; activeUsers: number; screenPageViews: number }>;
     locations: Array<{ city: string; country: string; activeUsers: number }>;
+    events?: Array<{ eventName: string; count: number }>;
     timeline: Array<{ minute: string; activeUsers: number; screenPageViews: number }>;
   };
   totals?: {
@@ -347,14 +352,16 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
               )}
             />
             <MetricCard
-              label="New users"
-              value={hasHistorical ? fmtNum(data.totals.newUsers) : "Processing…"}
-              muted={!hasHistorical}
+              label={hasHistorical ? "New users" : "New visits (30m)"}
+              value={fmtNum(
+                hasHistorical ? data.totals.newUsers : (data.realtime?.newUsers ?? 0),
+              )}
             />
             <MetricCard
-              label="Sessions"
-              value={hasHistorical ? fmtNum(data.totals.sessions) : "Processing…"}
-              muted={!hasHistorical}
+              label={hasHistorical ? "Sessions" : "Sessions (30m)"}
+              value={fmtNum(
+                hasHistorical ? data.totals.sessions : (data.realtime?.sessions ?? 0),
+              )}
             />
             <MetricCard
               label={hasHistorical ? "Page views" : "Page views (30m)"}
@@ -365,14 +372,20 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
               )}
             />
             <MetricCard
-              label="Avg. session"
-              value={hasHistorical ? fmtDuration(data.totals.averageSessionDuration) : "Processing…"}
-              muted={!hasHistorical}
+              label={hasHistorical ? "Avg. session" : "Engagements (30m)"}
+              value={
+                hasHistorical
+                  ? fmtDuration(data.totals.averageSessionDuration)
+                  : fmtNum(data.realtime?.engagements ?? 0)
+              }
             />
             <MetricCard
-              label="Bounce rate"
-              value={hasHistorical ? fmtPercent(data.totals.bounceRate) : "Processing…"}
-              muted={!hasHistorical}
+              label={hasHistorical ? "Bounce rate" : "Scrolls (30m)"}
+              value={
+                hasHistorical
+                  ? fmtPercent(data.totals.bounceRate)
+                  : fmtNum(data.realtime?.scrolls ?? 0)
+              }
             />
           </div>
 
@@ -439,14 +452,8 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
 
           {/* Channels + Devices + Locations */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Traffic Channels">
-              {!(data.channels ?? []).length ? (
-                <p className="text-sm text-muted">
-                  {(data.realtime?.activeUsers ?? 0) > 0
-                    ? "Channel attribution (Direct, Organic Search, Social) populates once Google completes its first historical processing batch."
-                    : "No channel attribution data yet."}
-                </p>
-              ) : (
+            <Panel title={hasHistorical ? "Traffic Channels" : "Live Events (Last 30 Minutes)"}>
+              {hasHistorical && (data.channels ?? []).length > 0 ? (
                 <ul className="grid gap-2.5 text-sm">
                   {(data.channels ?? []).map((ch) => {
                     const pct =
@@ -468,6 +475,31 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                     );
                   })}
                 </ul>
+              ) : (data.realtime?.events ?? []).length > 0 ? (
+                <ul className="grid gap-2.5 text-sm">
+                  {(data.realtime?.events ?? []).map((ev) => {
+                    const maxEv = Math.max(
+                      1,
+                      ...(data.realtime?.events ?? []).map((x) => x.count),
+                    );
+                    const pct = Math.round((ev.count / maxEv) * 100);
+                    return (
+                      <li key={ev.eventName} className="grid gap-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-plum">
+                            {ev.eventName.replace(/_/g, " ")}
+                          </span>
+                          <span className="text-muted tabular-nums">{fmtNum(ev.count)} events</span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-tint">
+                          <div className="h-full rounded-full bg-plum" style={{ width: `${pct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted">No channel attribution or event data yet.</p>
               )}
             </Panel>
 
