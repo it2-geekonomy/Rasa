@@ -14,11 +14,44 @@ import {
   CancelPendingBookingsDto,
   CreateBookingDto,
   CreateCartBookingDto,
+  TicketPdfDto,
 } from './dto/booking.dto';
 import { ListBookingsQueryDto } from '../payments/dto/payment.dto';
 import { bookingInclude, PaymentsService } from '../payments/payments.service';
 import { qrDataUrl, TicketMailer } from '../tickets/ticket-mailer.service';
+import { buildTicketPdfBuffer } from '../tickets/ticket-pdf.builder';
 import { TicketWhatsappService } from '../tickets/ticket-whatsapp.service';
+
+const ticketPdfInclude = {
+  tickets: {
+    orderBy: { ticketNumber: 'asc' as const },
+    include: {
+      session: {
+        select: {
+          startAt: true,
+          endAt: true,
+          event: { select: { title: true } },
+          venue: { select: { name: true } },
+        },
+      },
+      bookingSeat: {
+        include: {
+          eventSeat: {
+            include: { seat: { select: { seatLabel: true } } },
+          },
+        },
+      },
+    },
+  },
+  session: {
+    select: {
+      startAt: true,
+      endAt: true,
+      event: { select: { title: true } },
+      venue: { select: { name: true } },
+    },
+  },
+} satisfies Prisma.BookingInclude;
 
 type AttendeeRecord = {
   name: string;
@@ -316,6 +349,7 @@ export class BookingsService {
     if (booking.customerEmail !== email.toLowerCase()) {
       throw new NotFoundException('Booking not found');
     }
+    const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
     const tickets = await Promise.all(
       booking.tickets.map(async (ticket) => {
         const { qrToken, ...rest } = ticket;
@@ -323,11 +357,30 @@ export class BookingsService {
           ...rest,
           seatLabel: ticket.bookingSeat?.eventSeat.seat.seatLabel ?? null,
           showTitle: ticket.session?.event.title ?? null,
-          qrDataUrl: qrToken ? await qrDataUrl(qrToken) : null,
+          qrDataUrl: qrToken ? await qrDataUrl(qrToken, siteUrl) : null,
         };
       }),
     );
     return { ...booking, tickets };
+  }
+
+  /** Same PDF WhatsApp sends — used by website Download PDF. */
+  async buildCustomerTicketPdf(dto: TicketPdfDto) {
+    const email = dto.email.toLowerCase();
+    const uniqueIds = [...new Set(dto.bookingIds.filter(Boolean))];
+    const bookings = await this.prisma.booking.findMany({
+      where: { id: { in: uniqueIds }, bookingStatus: 'CONFIRMED' },
+      include: ticketPdfInclude,
+      orderBy: { createdAt: 'asc' },
+    });
+    const ready = bookings.filter((b) => b.tickets.length > 0 && b.customerEmail === email);
+    if (ready.length === 0) {
+      throw new NotFoundException('No confirmed tickets found for that email');
+    }
+    const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
+    const buffer = await buildTicketPdfBuffer(ready, siteUrl);
+    const filename = `RASA-Tickets-${ready[0].bookingReference}.pdf`;
+    return { buffer, filename };
   }
 
   /**

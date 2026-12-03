@@ -37,8 +37,13 @@ export const FUSION_INCLUDED_EVENT_IDS = new Set<string>(
   FUSION_INCLUDED_EVENTS.map((e) => e.id),
 );
 
-export const AE_FUSION_DISCLAIMER =
+/** Shown on the Three Forces seat map (before selection context is in cart). */
+export const AE_FUSION_SEAT_DISCLAIMER =
   "Each A–E seat needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
+
+/** Shown in cart / checkout after seats are selected. */
+export const AE_FUSION_DISCLAIMER =
+  "The seats that you have selected for Agam band needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
 
 export function isAePremiumRow(row: string) {
   return AE_PREMIUM_ROWS.has(row);

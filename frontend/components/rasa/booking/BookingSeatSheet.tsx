@@ -8,7 +8,7 @@ import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import { publicApi } from "@/lib/public-api";
 import {
-  AE_FUSION_DISCLAIMER,
+  AE_FUSION_SEAT_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENT_IDS,
@@ -471,7 +471,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
               ) : null}
               {isThreeForcesShow ? (
                 <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950">
-                  <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+                  <strong>Disclaimer:</strong> {AE_FUSION_SEAT_DISCLAIMER}
                 </p>
               ) : null}
               {needsFusionForAe ? (
