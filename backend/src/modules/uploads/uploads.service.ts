@@ -82,4 +82,53 @@ export class UploadsService {
       size: file.size,
     };
   }
+
+  /** Public object upload (e.g. WhatsApp ticket PDFs via link header). */
+  async uploadPublicBuffer(options: {
+    buffer: Buffer;
+    contentType: string;
+    folder: string;
+    filename: string;
+  }): Promise<{ key: string; url: string }> {
+    const accessKeyId = this.config.get<string>('r2.accessKeyId') ?? '';
+    const secretAccessKey = this.config.get<string>('r2.secretAccessKey') ?? '';
+    const bucketName = this.config.get<string>('r2.bucketName') ?? '';
+    const endpoint = this.config.get<string>('r2.endpoint') ?? '';
+    const publicUrl = this.config.get<string>('r2.publicUrl') ?? '';
+    const region = this.config.get<string>('r2.region') ?? 'auto';
+
+    if (!accessKeyId || !secretAccessKey || !bucketName || !endpoint || !publicUrl) {
+      throw new ServiceUnavailableException('Cloudflare R2 storage is not configured');
+    }
+
+    const safeFolder = options.folder
+      .toLowerCase()
+      .replace(/[^a-z0-9/_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'general';
+    const safeName = options.filename
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'file.bin';
+    const key = `rasa/${safeFolder}/${randomUUID()}-${safeName}`;
+
+    const client = new S3Client({
+      region,
+      endpoint,
+      credentials: { accessKeyId, secretAccessKey },
+    });
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Body: options.buffer,
+        ContentType: options.contentType,
+        CacheControl: 'public, max-age=86400',
+      }),
+    );
+
+    return { key, url: `${publicUrl}/${key}` };
+  }
 }

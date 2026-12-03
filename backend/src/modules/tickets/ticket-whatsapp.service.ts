@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import * as dns from 'node:dns';
 import * as https from 'node:https';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { buildTicketPdfBuffer } from './ticket-pdf.builder';
 
 // Prefer IPv4 — Meta AAAA routes often ETIMEDOUT / ENETUNREACH from VPS hosts.
 try {
@@ -110,7 +111,7 @@ export class TicketWhatsappService {
     return this.deliverBatch([bookingId]);
   }
 
-  /** One WhatsApp confirmation for all booking IDs. Emails stay event-separate (with PDF). */
+  /** One WhatsApp + same website download PDF for all booking IDs. */
   async deliverBatch(bookingIds: string[], wave = 0) {
     const uniqueIds = [...new Set(bookingIds.filter(Boolean))];
     if (uniqueIds.length === 0) return;
@@ -127,9 +128,10 @@ export class TicketWhatsappService {
       const phoneNumberId = (this.config.get<string>('whatsapp.phoneNumberId') ?? '').trim();
       const accessToken = (this.config.get<string>('whatsapp.accessToken') ?? '').trim();
       const templateName = (
-        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_confirmation'
+        this.config.get<string>('whatsapp.templateName') ?? 'rasa_ticket_pass_pdf'
       ).trim();
       const languageCode = (this.config.get<string>('whatsapp.languageCode') ?? 'en').trim();
+      const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
 
       if (!phoneNumberId || !accessToken) {
         this.logger.warn(
@@ -147,18 +149,26 @@ export class TicketWhatsappService {
         return;
       }
 
+      // Same PDF as website TicketPasses download
+      const pdfBuffer = await buildTicketPdfBuffer(ready, siteUrl);
+      const refs = ready.map((b) => b.bookingReference).join('-');
+      const filename = `RASA-tickets-${refs.slice(0, 80)}.pdf`;
+      const mediaId = await this.uploadDocument(phoneNumberId, accessToken, pdfBuffer, filename);
+
       const data = await this.sendMetaTemplate(ready, {
         phoneNumberId,
         accessToken,
         templateName,
         languageCode,
         recipient,
+        mediaId,
+        filename,
       });
 
       const msgId = data?.messages?.[0]?.id ?? 'unknown';
       const msgStatus = data?.messages?.[0]?.message_status ?? 'accepted';
       this.logger.log(
-        `Ticket WhatsApp accepted for ${ready.map((b) => b.bookingReference).join(', ')} to ${recipient} (wamid=${msgId}, status=${msgStatus}, template=${templateName}${wave > 0 ? `, wave=${wave}` : ''})`,
+        `Ticket WhatsApp accepted for ${ready.map((b) => b.bookingReference).join(', ')} to ${recipient} (wamid=${msgId}, status=${msgStatus}, template=${templateName}, media=${mediaId}${wave > 0 ? `, wave=${wave}` : ''})`,
       );
     } catch (error) {
       const detail = formatFetchError(error);
@@ -190,6 +200,49 @@ export class TicketWhatsappService {
     }, delay);
   }
 
+  private async uploadDocument(
+    phoneNumberId: string,
+    accessToken: string,
+    pdfBuffer: Buffer,
+    filename: string,
+  ): Promise<string> {
+    const url = `https://graph.facebook.com/v21.0/${phoneNumberId}/media`;
+    const bytes = new Uint8Array(pdfBuffer);
+
+    let lastError: unknown;
+    for (let i = 1; i <= 5; i++) {
+      try {
+        const form = new FormData();
+        form.append('messaging_product', 'whatsapp');
+        form.append('type', 'application/pdf');
+        form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form,
+        });
+        const data = (await response.json()) as { id?: string; error?: { message?: string } };
+        if (!response.ok || !data.id) {
+          throw new Error(
+            `Meta media upload failed (${response.status}): ${data?.error?.message || JSON.stringify(data)}`,
+          );
+        }
+        return data.id;
+      } catch (err) {
+        lastError = err;
+        // API validation errors should not be retried
+        if (err instanceof Error && /media upload failed/.test(err.message) && !isTransientNetworkError(err)) {
+          throw err;
+        }
+        if (i < 5) {
+          await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** (i - 1), 8_000)));
+        }
+      }
+    }
+    throw lastError;
+  }
+
   private async sendMetaTemplate(
     bookings: PassBooking[],
     options: {
@@ -198,34 +251,35 @@ export class TicketWhatsappService {
       templateName: string;
       languageCode: string;
       recipient: string;
+      mediaId: string;
+      filename: string;
     },
   ) {
     const url = `https://graph.facebook.com/v21.0/${options.phoneNumberId}/messages`;
     const primary = bookings[0];
 
-    // rasa_ticket_confirmation (UTILITY, text only):
+    // rasa_ticket_pass_pdf (UTILITY + DOCUMENT header):
     // {{1}} name, {{2}} event, {{3}} venue, {{4}} booking ref, {{5}} seats/passes
     const customerName = cleanParam(primary.customerName, 'Guest');
+    const eventTitles = [...new Set(bookings.map((b) => b.session.event.title))];
     const eventTitle = cleanParam(
-      [...new Set(bookings.map((b) => b.session.event.title))].join(' + '),
-      'RASA Festival Event',
+      eventTitles.length === 1 ? eventTitles[0] : 'RASA Festival',
+      'RASA Festival',
     );
-    const venueName = cleanParam(
-      [...new Set(bookings.map((b) => b.session.venue.name))].join(' + '),
-      'PCPA, Bengaluru',
-    );
-    const bookingRef = cleanParam(bookings.map((b) => b.bookingReference).join(', '));
-
+    const venueName = cleanParam('PCPA, Bengaluru');
+    const isMultiShow = bookings.length > 1;
     const seatLabels = bookings.flatMap((b) =>
       b.tickets
         .map((t) => t.bookingSeat?.eventSeat?.seat?.seatLabel)
         .filter((label): label is string => Boolean(label)),
     );
-    const ticketCount = bookings.reduce((sum, b) => sum + b.tickets.length, 0);
+    const bookingRef = cleanParam(isMultiShow ? 'and' : bookings[0].bookingReference);
     const seatsOrPasses = cleanParam(
-      seatLabels.length > 0
-        ? seatLabels.join(', ')
-        : `${ticketCount} General Admission ${ticketCount === 1 ? 'Ticket' : 'Tickets'}`,
+      isMultiShow
+        ? 'Details in PDF'
+        : seatLabels.length > 0
+          ? seatLabels.join(', ')
+          : `${bookings[0].tickets.length} ticket${bookings[0].tickets.length === 1 ? '' : 's'}`,
     );
 
     const payload = {
@@ -239,6 +293,18 @@ export class TicketWhatsappService {
           code: options.languageCode,
         },
         components: [
+          {
+            type: 'header',
+            parameters: [
+              {
+                type: 'document',
+                document: {
+                  id: options.mediaId,
+                  filename: options.filename,
+                },
+              },
+            ],
+          },
           {
             type: 'body',
             parameters: [

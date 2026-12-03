@@ -428,6 +428,7 @@ export function EventsProgram({ day: initialDay }: Props) {
         sessionId={selectedTicketSessionId}
         onClose={() => setTicketEventId(null)}
         onOpenCart={() => setCartOpen(true)}
+        onEditShow={handleEditItem}
       />
       <CartCheckoutModal
         open={cartOpen}
