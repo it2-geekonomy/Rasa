@@ -1,0 +1,634 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, clearAdminApiCache } from "@/lib/admin/api";
+import { useAdmin } from "./admin-gate";
+import { Notice, Panel, primaryButtonClass, quietButtonClass } from "./ui";
+
+type RangeKey = "today" | "7d" | "28d" | "90d";
+
+type Ga4Payload = {
+  configured: boolean;
+  gtmContainerId: string;
+  propertyId: string | null;
+  range: RangeKey;
+  fetchedAt: string;
+  missing?: string[];
+  error?: string;
+  realtime?: {
+    activeUsers: number;
+    screenPageViews: number;
+    activePages: Array<{ page: string; activeUsers: number; screenPageViews: number }>;
+    devices: Array<{ device: string; activeUsers: number; screenPageViews: number }>;
+    locations: Array<{ city: string; country: string; activeUsers: number }>;
+    timeline: Array<{ minute: string; activeUsers: number; screenPageViews: number }>;
+  };
+  totals?: {
+    activeUsers: number;
+    totalUsers: number;
+    newUsers: number;
+    sessions: number;
+    screenPageViews: number;
+    averageSessionDuration: number;
+    bounceRate: number;
+  };
+  daily?: Array<{
+    date: string;
+    activeUsers: number;
+    sessions: number;
+    screenPageViews: number;
+  }>;
+  topPages?: Array<{
+    path: string;
+    title: string;
+    screenPageViews: number;
+    activeUsers: number;
+    averageSessionDuration: number;
+    bounceRate: number;
+  }>;
+  channels?: Array<{
+    channel: string;
+    sessions: number;
+    activeUsers: number;
+    newUsers: number;
+  }>;
+  devices?: Array<{
+    device: string;
+    sessions: number;
+    activeUsers: number;
+  }>;
+  locations?: Array<{
+    city: string;
+    country: string;
+    activeUsers: number;
+    sessions: number;
+  }>;
+};
+
+const RANGES: Array<{ id: RangeKey; label: string }> = [
+  { id: "today", label: "Today" },
+  { id: "7d", label: "7 days" },
+  { id: "28d", label: "28 days" },
+  { id: "90d", label: "90 days" },
+];
+
+function fmtDuration(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
+}
+
+function fmtPercent(rate: number) {
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
+function fmtNum(n: number) {
+  return new Intl.NumberFormat("en-IN").format(Math.round(n));
+}
+
+function fmtShortDate(iso: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+export function AnalyticsScreen() {
+  const { token } = useAdmin();
+  const [range, setRange] = useState<RangeKey>("28d");
+  const [data, setData] = useState<Ga4Payload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (selectedRange: RangeKey, forceRefresh = false) => {
+      setLoading(true);
+      setError("");
+      try {
+        if (forceRefresh) clearAdminApiCache();
+        const qs = `range=${selectedRange}${forceRefresh ? "&refresh=1" : ""}`;
+        const res = await api<{ data: Ga4Payload }>(`/admin/analytics/ga4?${qs}`, {
+          token,
+          fresh: forceRefresh,
+        });
+        setData(res.data);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Could not load analytics data");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token],
+  );
+
+  useEffect(() => {
+    void load(range, false);
+  }, [range, load]);
+
+  const daily = data?.daily ?? [];
+  const hasHistorical = daily.length > 0 || (data?.totals?.screenPageViews ?? 0) > 0;
+  const realtimeTimeline = data?.realtime?.timeline ?? [];
+  const chartPoints = hasHistorical
+    ? daily.map((d) => ({
+        key: d.date,
+        label: fmtShortDate(d.date),
+        views: d.screenPageViews,
+        secondary: d.sessions,
+        secondaryLabel: "sessions",
+        users: d.activeUsers,
+      }))
+    : realtimeTimeline.map((t) => ({
+        key: t.minute,
+        label: t.minute,
+        views: t.screenPageViews,
+        secondary: t.activeUsers,
+        secondaryLabel: "users",
+        users: t.activeUsers,
+      }));
+  const maxViews = useMemo(
+    () => Math.max(1, ...chartPoints.map((d) => d.views)),
+    [chartPoints],
+  );
+  const activePoint =
+    chartPoints.find((d) => d.key === hoveredDay) ?? chartPoints[chartPoints.length - 1] ?? null;
+
+  const effectiveDevices = useMemo(() => {
+    if ((data?.devices ?? []).length > 0) {
+      return (data?.devices ?? []).map((d) => ({
+        device: d.device,
+        count: d.sessions,
+        unit: "sessions",
+      }));
+    }
+    return (data?.realtime?.devices ?? []).map((d) => ({
+      device: d.device,
+      count: d.activeUsers,
+      unit: "active users",
+    }));
+  }, [data?.devices, data?.realtime?.devices]);
+
+  const effectiveLocations = useMemo(() => {
+    if ((data?.locations ?? []).length > 0) {
+      return data?.locations ?? [];
+    }
+    return (data?.realtime?.locations ?? []).map((l) => ({
+      city: l.city,
+      country: l.country,
+      activeUsers: l.activeUsers,
+      sessions: l.activeUsers,
+    }));
+  }, [data?.locations, data?.realtime?.locations]);
+
+  const totalDeviceCount = useMemo(
+    () => effectiveDevices.reduce((sum, d) => sum + d.count, 0),
+    [effectiveDevices],
+  );
+  const totalChannelSessions = useMemo(
+    () => (data?.channels ?? []).reduce((sum, c) => sum + c.sessions, 0),
+    [data?.channels],
+  );
+
+  return (
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-lab text-xs tracking-[0.16em] text-muted uppercase">
+            Google Analytics 4 · {data?.gtmContainerId ?? "GTM-M8KKSX3F"}
+          </p>
+          <h1 className="font-display text-3xl text-plum">Traffic &amp; GA4 Analytics</h1>
+          {data?.propertyId ? (
+            <p className="mt-0.5 text-xs text-muted">
+              GA4 Property {data.propertyId} · Updated{" "}
+              {new Date(data.fetchedAt).toLocaleTimeString("en-IN", {
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-rasa border border-line bg-white p-0.5 text-xs">
+            {RANGES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRange(r.id)}
+                className={`rounded-[9px] px-3 py-1.5 font-medium transition ${
+                  range === r.id ? "bg-plum text-white" : "text-muted hover:text-plum"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void load(range, true)}
+            disabled={loading}
+            className={quietButtonClass}
+          >
+            {loading ? "Loading…" : "Refresh"}
+          </button>
+        </div>
+      </div>
+
+      {error ? <Notice>{error}</Notice> : null}
+
+      {loading && !data ? (
+        <Panel title="Loading GA4 report">
+          <p className="text-sm text-muted">Fetching Google Analytics 4 traffic data…</p>
+        </Panel>
+      ) : null}
+
+      {data && !data.configured ? (
+        <Panel title="Connect Google Analytics 4 Data API">
+          <div className="grid gap-4 text-sm text-ink">
+            <div className="flex flex-wrap items-center gap-2 rounded-rasa border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+              <span className="inline-block size-2 rounded-full bg-emerald-600" />
+              <span>
+                Tag container <strong>{data.gtmContainerId}</strong> is active across all site pages. To
+                display live GA4 traffic reports inside this dashboard, add your GA4 Data API credentials
+                on the backend server.
+              </span>
+            </div>
+
+            {data.missing?.length ? (
+              <p className="text-xs text-burg">
+                Missing environment variables in <code>backend/.env</code>:{" "}
+                <strong>{data.missing.join(", ")}</strong>
+              </p>
+            ) : null}
+
+            <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted">
+              <li>
+                In <strong>Google Cloud Console</strong>, enable the{" "}
+                <strong>Google Analytics Data API</strong> and create a <strong>Service Account</strong>{" "}
+                with a JSON key.
+              </li>
+              <li>
+                In <strong>Google Analytics → Admin → Property Access Management</strong>, add that
+                service account email (<code>...iam.gserviceaccount.com</code>) with{" "}
+                <strong>Viewer</strong> role.
+              </li>
+              <li>
+                Add these variables to <code>backend/.env</code> (and restart <code>rasa-backend</code>):
+              </li>
+            </ol>
+
+            <pre className="overflow-x-auto rounded-rasa border border-line bg-tint p-3.5 font-mono text-xs text-plum">
+{`GA4_PROPERTY_ID=123456789
+GA4_CLIENT_EMAIL=ga4-reader@your-project.iam.gserviceaccount.com
+GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n"`}
+            </pre>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => void load(range, true)}
+                disabled={loading}
+                className={primaryButtonClass}
+              >
+                {loading ? "Checking…" : "Test GA4 connection"}
+              </button>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
+
+      {data?.configured && data.error ? (
+        <Panel title="Could not query GA4 property">
+          <Notice>{data.error}</Notice>
+          <p className="mt-3 text-xs text-muted">
+            Verify that <strong>Google Analytics Data API</strong> is enabled in Google Cloud and the
+            service account has at least <strong>Viewer</strong> permission on GA4 Property{" "}
+            <code>{data.propertyId}</code>.
+          </p>
+        </Panel>
+      ) : null}
+
+      {data?.configured && data.totals ? (
+        <>
+          {/* Realtime bar */}
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-emerald-200 bg-white px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex size-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-emerald-600" />
+              </span>
+              <span className="text-sm font-medium text-plum">
+                <strong className="font-display text-lg text-emerald-700 tabular-nums">
+                  {fmtNum(data.realtime?.activeUsers ?? 0)}
+                </strong>{" "}
+                active visitors right now
+              </span>
+            </div>
+            {data.realtime?.activePages.length ? (
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {data.realtime.activePages.slice(0, 4).map((p) => (
+                  <span
+                    key={p.page}
+                    className="rounded-full border border-line bg-tint px-2.5 py-0.5 text-plum"
+                  >
+                    {p.page} · <strong>{p.activeUsers}</strong>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          {/* KPI cards */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+            <MetricCard
+              label={hasHistorical ? "Active users" : "Active users (30m)"}
+              value={fmtNum(
+                hasHistorical ? data.totals.activeUsers : (data.realtime?.activeUsers ?? 0),
+              )}
+            />
+            <MetricCard
+              label="New users"
+              value={hasHistorical ? fmtNum(data.totals.newUsers) : "Processing…"}
+              muted={!hasHistorical}
+            />
+            <MetricCard
+              label="Sessions"
+              value={hasHistorical ? fmtNum(data.totals.sessions) : "Processing…"}
+              muted={!hasHistorical}
+            />
+            <MetricCard
+              label={hasHistorical ? "Page views" : "Page views (30m)"}
+              value={fmtNum(
+                hasHistorical
+                  ? data.totals.screenPageViews
+                  : (data.realtime?.screenPageViews ?? 0),
+              )}
+            />
+            <MetricCard
+              label="Avg. session"
+              value={hasHistorical ? fmtDuration(data.totals.averageSessionDuration) : "Processing…"}
+              muted={!hasHistorical}
+            />
+            <MetricCard
+              label="Bounce rate"
+              value={hasHistorical ? fmtPercent(data.totals.bounceRate) : "Processing…"}
+              muted={!hasHistorical}
+            />
+          </div>
+
+          {/* Traffic Chart (Daily History or Live 30m Timeline) */}
+          <Panel title={hasHistorical ? "Daily Traffic" : "Live Activity (Last 30 Minutes)"}>
+            {chartPoints.length === 0 ? (
+              <p className="text-sm text-muted">No traffic recorded yet.</p>
+            ) : (
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                  <span>
+                    {hasHistorical
+                      ? "Page views & sessions per day"
+                      : "Realtime page views per minute (historical daily batch populates within a few hours)"}
+                  </span>
+                  {activePoint ? (
+                    <span className="rounded-rasa bg-tint px-2.5 py-1 text-plum">
+                      <strong>{activePoint.label}</strong>: {fmtNum(activePoint.views)} views ·{" "}
+                      {fmtNum(activePoint.users)} users
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex h-44 items-end gap-1.5 overflow-x-auto border-b border-line pb-1 pt-4">
+                  {chartPoints.map((d) => {
+                    const heightPct = d.views > 0 ? Math.max(8, Math.round((d.views / maxViews) * 100)) : 3;
+                    const isSelected = activePoint?.key === d.key;
+                    return (
+                      <button
+                        key={d.key}
+                        type="button"
+                        onMouseEnter={() => setHoveredDay(d.key)}
+                        onFocus={() => setHoveredDay(d.key)}
+                        className="group flex h-full min-w-[10px] flex-1 flex-col items-center justify-end gap-1 focus:outline-none"
+                        title={`${d.label}: ${d.views} views, ${d.users} users`}
+                      >
+                        <div
+                          className={`w-full max-w-[24px] rounded-t-md transition-colors ${
+                            d.views === 0
+                              ? "bg-line/70"
+                              : isSelected
+                                ? "bg-burg"
+                                : "bg-plum/75 group-hover:bg-burg"
+                          }`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex justify-between text-[11px] text-muted">
+                  <span>{chartPoints[0]?.label ?? ""}</span>
+                  <span>
+                    {chartPoints.length > 2
+                      ? chartPoints[Math.floor(chartPoints.length / 2)]?.label ?? ""
+                      : ""}
+                  </span>
+                  <span>{chartPoints[chartPoints.length - 1]?.label ?? ""}</span>
+                </div>
+              </div>
+            )}
+          </Panel>
+
+          {/* Channels + Devices + Locations */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Traffic Channels">
+              {!(data.channels ?? []).length ? (
+                <p className="text-sm text-muted">
+                  {(data.realtime?.activeUsers ?? 0) > 0
+                    ? "Channel attribution (Direct, Organic Search, Social) populates once Google completes its first historical processing batch."
+                    : "No channel attribution data yet."}
+                </p>
+              ) : (
+                <ul className="grid gap-2.5 text-sm">
+                  {(data.channels ?? []).map((ch) => {
+                    const pct =
+                      totalChannelSessions > 0
+                        ? Math.round((ch.sessions / totalChannelSessions) * 100)
+                        : 0;
+                    return (
+                      <li key={ch.channel} className="grid gap-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-plum">{ch.channel}</span>
+                          <span className="text-muted tabular-nums">
+                            {fmtNum(ch.sessions)} sessions ({pct}%) · {fmtNum(ch.activeUsers)} users
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-tint">
+                          <div className="h-full rounded-full bg-plum" style={{ width: `${pct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel
+              title={
+                hasHistorical
+                  ? "Devices & Top Locations"
+                  : "Devices & Top Locations (Live · 30m)"
+              }
+            >
+              <div className="grid gap-5">
+                <div>
+                  <h3 className="font-lab text-xs font-semibold tracking-wider text-muted uppercase">
+                    Devices
+                  </h3>
+                  {!effectiveDevices.length ? (
+                    <p className="mt-1 text-sm text-muted">No device data yet.</p>
+                  ) : (
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {effectiveDevices.map((dev) => {
+                        const pct =
+                          totalDeviceCount > 0
+                            ? Math.round((dev.count / totalDeviceCount) * 100)
+                            : 0;
+                        return (
+                          <div
+                            key={dev.device}
+                            className="rounded-rasa border border-line bg-tint/40 p-2.5"
+                          >
+                            <p className="text-xs capitalize text-muted">{dev.device}</p>
+                            <p className="font-display text-xl text-plum tabular-nums">{pct}%</p>
+                            <p className="text-[11px] text-muted tabular-nums">
+                              {fmtNum(dev.count)} {dev.unit}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="font-lab text-xs font-semibold tracking-wider text-muted uppercase">
+                    Top Cities
+                  </h3>
+                  {!effectiveLocations.length ? (
+                    <p className="mt-1 text-sm text-muted">No location data yet.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-line text-xs">
+                      {effectiveLocations.slice(0, 6).map((loc) => (
+                        <li
+                          key={`${loc.city}-${loc.country}`}
+                          className="flex items-center justify-between py-1.5"
+                        >
+                          <span className="font-medium text-plum">
+                            {loc.city}, <span className="font-normal text-muted">{loc.country}</span>
+                          </span>
+                          <span className="text-muted tabular-nums">
+                            {fmtNum(loc.activeUsers)} users
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </Panel>
+          </div>
+
+          {/* Top Pages */}
+          <Panel title={hasHistorical ? "Top Pages" : "Top Pages (Live · Last 30 Minutes)"}>
+            {(data.topPages ?? []).length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-xs text-muted">
+                      <th className="py-2 pr-3 font-medium">Page</th>
+                      <th className="py-2 px-3 text-right font-medium">Views</th>
+                      <th className="py-2 px-3 text-right font-medium">Users</th>
+                      <th className="py-2 px-3 text-right font-medium">Avg. time</th>
+                      <th className="py-2 pl-3 text-right font-medium">Bounce</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {(data.topPages ?? []).map((p) => (
+                      <tr key={`${p.path}-${p.title}`}>
+                        <td className="py-2.5 pr-3">
+                          <p className="font-medium text-plum">{p.path}</p>
+                          <p className="line-clamp-1 text-xs text-muted">{p.title}</p>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-plum tabular-nums">
+                          {fmtNum(p.screenPageViews)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-muted tabular-nums">
+                          {fmtNum(p.activeUsers)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-muted tabular-nums">
+                          {fmtDuration(p.averageSessionDuration)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right text-muted tabular-nums">
+                          {fmtPercent(p.bounceRate)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (data.realtime?.activePages ?? []).length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[460px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-xs text-muted">
+                      <th className="py-2 pr-3 font-medium">Page title</th>
+                      <th className="py-2 px-3 text-right font-medium">Views (30m)</th>
+                      <th className="py-2 pl-3 text-right font-medium">Active users</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {(data.realtime?.activePages ?? []).map((p) => (
+                      <tr key={p.page}>
+                        <td className="py-2.5 pr-3 font-medium text-plum">{p.page}</td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-plum tabular-nums">
+                          {fmtNum(p.screenPageViews)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right text-muted tabular-nums">
+                          {fmtNum(p.activeUsers)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">No page view data recorded yet.</p>
+            )}
+          </Panel>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  muted,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+}) {
+  return (
+    <div className="rounded-rasa border border-line bg-white p-3.5">
+      <p className="text-xs text-muted">{label}</p>
+      <p
+        className={`mt-1 font-display tabular-nums ${
+          muted ? "text-base text-muted" : "text-2xl text-plum"
+        }`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
