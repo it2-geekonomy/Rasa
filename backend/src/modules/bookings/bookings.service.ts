@@ -42,10 +42,22 @@ export class BookingsService {
   async create(dto: CreateBookingDto) {
     const session = await this.prisma.eventSession.findUnique({
       where: { id: dto.eventSessionId },
-      include: { event: { select: { bookingMode: true, title: true } } },
+      include: { event: { select: { bookingMode: true, title: true, slug: true } } },
     });
     if (!session) {
       throw new NotFoundException('Session not found');
+    }
+
+    if (
+      session.event.slug === 'three-forces-agam-band' &&
+      session.event.bookingMode === BookingMode.SEAT_BASED &&
+      dto.holdToken
+    ) {
+      await this.assertThreeForcesAeHasFusion(
+        this.prisma,
+        [{ holdToken: dto.holdToken, eventSessionId: dto.eventSessionId, slug: session.event.slug }],
+        false,
+      );
     }
 
     const booking = await this.prisma.$transaction(async (tx) => {
@@ -105,6 +117,16 @@ export class BookingsService {
           }
           return { item, session };
         }),
+      );
+
+      await this.assertThreeForcesAeHasFusion(
+        tx,
+        entries.map(({ item, session }) => ({
+          holdToken: item.holdToken,
+          eventSessionId: item.eventSessionId,
+          slug: session.event.slug,
+        })),
+        true,
       );
 
       for (const { session } of entries) {
@@ -306,6 +328,56 @@ export class BookingsService {
       }),
     );
     return { ...booking, tickets };
+  }
+
+  /**
+   * Rows A–E on Three Forces / Agam Band require Fusion Express seats in the same cart.
+   * Single-show checkout cannot satisfy this — reject A–E holds without Fusion.
+   */
+  private async assertThreeForcesAeHasFusion(
+    db: Prisma.TransactionClient | PrismaService,
+    entries: Array<{ holdToken?: string; eventSessionId: string; slug: string }>,
+    allowWithFusionInCart: boolean,
+  ) {
+    const AE_ROWS = new Set(['A', 'B', 'C', 'D', 'E']);
+    const friday = entries.find((e) => e.slug === 'three-forces-agam-band' && e.holdToken);
+    if (!friday?.holdToken) return;
+
+    const held = await db.eventSeat.findMany({
+      where: {
+        holdToken: friday.holdToken,
+        eventSessionId: friday.eventSessionId,
+        status: 'HELD',
+      },
+      include: { seat: { select: { rowLabel: true } } },
+    });
+    const hasAe = held.some((seat) => AE_ROWS.has(seat.seat.rowLabel));
+    if (!hasAe) return;
+
+    if (!allowWithFusionInCart) {
+      throw new BadRequestException(
+        'Rows A–E for Three Forces, One Stage and Agam Band require Fusion Express seats in the same booking. Add both shows to your cart and checkout together.',
+      );
+    }
+
+    const fusion = entries.find((e) => e.slug === 'fusion-express' && e.holdToken);
+    if (!fusion?.holdToken) {
+      throw new BadRequestException(
+        'Rows A–E for Three Forces, One Stage and Agam Band require Fusion Express seats in the same booking.',
+      );
+    }
+    const fusionHeld = await db.eventSeat.count({
+      where: {
+        holdToken: fusion.holdToken,
+        eventSessionId: fusion.eventSessionId,
+        status: 'HELD',
+      },
+    });
+    if (fusionHeld < 1) {
+      throw new BadRequestException(
+        'Rows A–E for Three Forces, One Stage and Agam Band require at least one Fusion Express seat in the same booking.',
+      );
+    }
   }
 
   private async createSeatBooking(

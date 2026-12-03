@@ -6,8 +6,11 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, card } from "@/lib/rasa/ui";
 import { formatInr, TIER_LABEL } from "@/lib/rasa/booking-pricing";
 import {
+  AE_FUSION_DISCLAIMER,
+  FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  requiresFusionExpressForAe,
   useBookingCart,
   seatLabel,
 } from "@/contexts/booking-cart-context";
@@ -21,6 +24,7 @@ type Props = {
 export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
   const { lines, cartTotal, fusionSeatCount, removeLine, clearCart } = useBookingCart();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const needsFusionForAe = requiresFusionExpressForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
@@ -108,6 +112,26 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
         );
       })}
 
+      {needsFusionForAe ? (
+        <div className="rounded-rasa border border-amber-200 bg-amber-50/90 p-4">
+          <p className="text-sm font-semibold text-amber-950">
+            <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold text-burg">
+              Select Fusion Express seats to continue.
+            </p>
+            <button
+              type="button"
+              className="rounded-full border border-burg/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-burg hover:bg-burg/5 transition"
+              onClick={() => onEditSeats(FUSION_EXPRESS_EVENT_ID)}
+            >
+              + Pick Fusion Express seats
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {missingFusionShows.length > 0 ? (
         <div className="rounded-rasa border border-emerald-200 bg-emerald-50/80 p-4">
           <p className="text-sm font-semibold text-emerald-900">
@@ -145,8 +169,13 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             <button type="button" className={btnLine} onClick={onAddAnother}>
               Add another show
             </button>
-            <button type="button" className={btn} onClick={() => setCheckoutOpen(true)}>
-              Proceed to pay
+            <button
+              type="button"
+              className={btn}
+              disabled={needsFusionForAe}
+              onClick={() => setCheckoutOpen(true)}
+            >
+              {needsFusionForAe ? "Add Fusion Express to pay" : "Proceed to pay"}
             </button>
           </div>
         </div>

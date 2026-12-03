@@ -7,8 +7,11 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { btn, btnLine, lab } from "@/lib/rasa/ui";
 import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion";
 import {
+  AE_FUSION_DISCLAIMER,
+  FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  requiresFusionExpressForAe,
   seatLabel,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
@@ -31,6 +34,7 @@ type Props = {
 export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const reduced = useReducedMotion();
   const { lines, cartTotal, seatCount, fusionSeatCount, removeLine, clearCart } = useBookingCart();
+  const needsFusionForAe = requiresFusionExpressForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
@@ -81,6 +85,12 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   async function handleCheckout(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (requiresFusionExpressForAe(lines)) {
+      setError(
+        "Rows A–E for Three Forces, One Stage and Agam Band require Fusion Express seats in the same booking.",
+      );
+      return;
+    }
     const items = lines
       .map((line) => {
         const isCapacity = line.lineType === "capacity" || line.lineType === "free";
@@ -311,6 +321,25 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         </article>
                       );
                     })}
+                    {needsFusionForAe ? (
+                      <div className="rounded-rasa border border-amber-200 bg-amber-50/90 p-3.5 text-xs">
+                        <p className="font-semibold text-amber-950">
+                          <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+                        </p>
+                        {onEditShow ? (
+                          <button
+                            type="button"
+                            className="mt-2.5 rounded-full border border-burg/30 bg-white px-3 py-1.5 font-semibold text-burg hover:bg-burg/5 transition"
+                            onClick={() => {
+                              handleClose();
+                              onEditShow(FUSION_EXPRESS_EVENT_ID);
+                            }}
+                          >
+                            + Pick Fusion Express seats
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {missingFusionShows.length > 0 && onEditShow ? (
                       <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
                         <p className="font-semibold text-emerald-900">
@@ -402,8 +431,19 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                   <button type="button" className={btnLine} onClick={handleClose}>
                     Add more shows
                   </button>
-                  <button type="submit" form="cart-checkout-form" className={btn} disabled={busy}>
-                    {busy ? "Starting payment…" : cartTotal === 0 ? "Confirm free booking" : `Pay ${formatInr(cartTotal)}`}
+                  <button
+                    type="submit"
+                    form="cart-checkout-form"
+                    className={btn}
+                    disabled={busy || needsFusionForAe}
+                  >
+                    {busy
+                      ? "Starting payment…"
+                      : needsFusionForAe
+                        ? "Add Fusion Express to pay"
+                        : cartTotal === 0
+                          ? "Confirm free booking"
+                          : `Pay ${formatInr(cartTotal)}`}
                   </button>
                 </div>
               </div>
