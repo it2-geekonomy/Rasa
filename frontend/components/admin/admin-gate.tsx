@@ -33,6 +33,7 @@ export function useAdmin() {
 
 const LINKS = [
   { href: "/admin", label: "Overview", icon: GridIcon },
+  { href: "/admin/analytics", label: "Analytics", icon: ChartIcon },
   { href: "/admin/events", label: "Events", icon: TicketIcon },
   { href: "/admin/sessions", label: "Sessions", icon: ClockIcon },
   { href: "/admin/artists", label: "Artists", icon: UsersIcon },
@@ -45,6 +46,7 @@ const LINKS = [
 
 const BOOKINGS_VIEWER_PATHS = [
   "/admin",
+  "/admin/analytics",
   "/admin/bookings",
   "/admin/workshop-bookings",
   "/admin/open-registrations",
@@ -161,6 +163,7 @@ function Sidebar({
         {LINKS.filter((item) =>
           session.user.role === "BOOKINGS_VIEWER"
             ? item.href === "/admin" ||
+              item.href === "/admin/analytics" ||
               item.href === "/admin/bookings" ||
               item.href === "/admin/workshop-bookings" ||
               item.href === "/admin/open-registrations"
@@ -261,6 +264,17 @@ function UsersIcon() {
       <path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5" />
       <circle cx="17" cy="9" r="2.5" />
       <path d="M21 20c0-2.6-1.4-4.2-3.8-4.8" />
+    </svg>
+  );
+}
+
+function ChartIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <path d="M4 20h16" />
+      <rect x="6" y="12" width="3" height="5" rx="0.5" />
+      <rect x="11" y="8" width="3" height="9" rx="0.5" />
+      <rect x="16" y="5" width="3" height="12" rx="0.5" />
     </svg>
   );
 }

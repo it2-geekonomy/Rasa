@@ -34,4 +34,11 @@ export default () => ({
   holds: {
     ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '10', 10),
   },
+  ga4: {
+    propertyId: (process.env.GA4_PROPERTY_ID ?? '').trim(),
+    clientEmail: (process.env.GA4_CLIENT_EMAIL ?? '').trim(),
+    privateKey: (process.env.GA4_PRIVATE_KEY ?? '').replace(/\\n/g, '\n').trim(),
+    credentialsJson: (process.env.GA4_CREDENTIALS_JSON ?? '').trim(),
+    gtmContainerId: (process.env.GTM_CONTAINER_ID ?? 'GTM-M8KKSX3F').trim(),
+  },
 });
