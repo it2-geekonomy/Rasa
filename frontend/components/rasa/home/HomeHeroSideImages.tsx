@@ -95,7 +95,6 @@ export function HomeHeroSideImages() {
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (artists.length === 0) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (e.pointerType === "mouse") e.preventDefault();
     draggingRef.current = true;
     dragStartXRef.current = e.clientX;
     lastXRef.current = e.clientX;
@@ -103,14 +102,17 @@ export function HomeHeroSideImages() {
     velocityRef.current = 0;
     didDragRef.current = false;
     pausedRef.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     const totalDx = e.clientX - dragStartXRef.current;
-    if (Math.abs(totalDx) > 5) {
+    if (!didDragRef.current) {
+      if (Math.abs(totalDx) <= 6) return;
       didDragRef.current = true;
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
     }
     const now = performance.now();
     const dt = Math.max((now - lastMoveTsRef.current) / 1000, 0.008);
@@ -184,7 +186,10 @@ export function HomeHeroSideImages() {
               href={`/artists/${artist.id}`}
               draggable={false}
               onClick={(e) => {
-                if (didDragRef.current) e.preventDefault();
+                if (didDragRef.current) {
+                  e.preventDefault();
+                  didDragRef.current = false;
+                }
               }}
               className="group block transition-transform duration-300 ease-out hover:-translate-y-2 hover:scale-[1.2]"
             >
