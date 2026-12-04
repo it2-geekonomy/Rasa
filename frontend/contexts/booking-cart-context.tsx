@@ -38,7 +38,7 @@ export const FUSION_INCLUDED_EVENT_IDS = new Set<string>(
 
 /** Shown on the Three Forces seat map. */
 export const AE_FUSION_SEAT_DISCLAIMER =
-  "Each seat needs a matching Fusion Express seat in the same booking. Fusion seats also unlock the same number of complimentary seats for Saturday’s earlier shows.";
+  "For this show, please also add the same number of Fusion Express seats to your booking. Your Fusion seats unlock free seats for Saturday’s earlier auditorium shows.";
 
 /** Shown in cart / checkout after seats are selected. */
 export const AE_FUSION_DISCLAIMER =
