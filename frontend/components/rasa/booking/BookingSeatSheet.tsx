@@ -566,6 +566,9 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                             onChange={(item) => setPhone(item.target.value)}
                             className={inputClass}
                           />
+                          <span className="mt-1.5 block text-xs font-normal text-muted">
+                            Use your WhatsApp number so we can share your tickets on WhatsApp.
+                          </span>
                         </label>
                       </div>
                     </form>

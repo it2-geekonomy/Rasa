@@ -425,6 +425,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                           onChange={(e) => setPhone(e.target.value)}
                           className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal text-ink"
                         />
+                        <span className="mt-1.5 block text-xs font-normal text-muted">
+                          Use your WhatsApp number so we can share your tickets on WhatsApp.
+                        </span>
                       </label>
                     </div>
                     <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">
