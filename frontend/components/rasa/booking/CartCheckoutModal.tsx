@@ -105,7 +105,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       const needed = missingFusionSeatsForAe(lines);
       const ae = aeSeatCountOnThreeForces(lines);
       setError(
-        `Rows A–E require at least ${ae} Fusion Express seat${ae === 1 ? "" : "s"} (add ${needed} more).`,
+        `Agam Band seats require at least ${ae} Fusion Express seat${ae === 1 ? "" : "s"} (add ${needed} more).`,
       );
       return;
     }
