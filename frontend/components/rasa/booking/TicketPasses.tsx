@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { btn, btnLine } from "@/lib/rasa/ui";
 import { RasaImage } from "@/components/rasa/RasaImage";
+import { API_BASE } from "@/lib/admin/api";
 
 export type PassTicket = {
   ticketNumber: string;
@@ -68,6 +70,8 @@ type Props = {
 
 export function TicketPasses({ pass, passes, onBookAnother }: Props) {
   const list = passes?.length ? passes : pass ? [pass] : [];
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   if (!list.length) return null;
 
   const primary = list[0];
@@ -85,6 +89,18 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
     return p.tickets.map((ticket) => ({ pass: p, ticket, slot }));
   });
 
+  async function handleDownloadPdf() {
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      await downloadTicketsPdf(list);
+    } catch (caught) {
+      setPdfError(caught instanceof Error ? caught.message : "Could not download PDF");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
@@ -101,14 +117,16 @@ export function TicketPasses({ pass, passes, onBookAnother }: Props) {
             {allEntries.length} QR ticket{allEntries.length === 1 ? "" : "s"} sent to{" "}
             <span className="font-semibold text-plum">{primary.customerEmail}</span>
           </p>
+          {pdfError ? <p className="mt-1 text-xs font-semibold text-burg">{pdfError}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button
             type="button"
             className={`${btn} !min-h-9 !px-4 !py-1.5 !text-xs`}
-            onClick={() => downloadTicketsPdf(list, allEntries, hasFusionExpress)}
+            disabled={pdfBusy}
+            onClick={() => void handleDownloadPdf()}
           >
-            Download PDF
+            {pdfBusy ? "Preparing…" : "Download PDF"}
           </button>
         </div>
       </div>
@@ -358,264 +376,34 @@ const FESTIVAL_ITINERARY: Array<{
   },
 ];
 
-async function loadLogoPng(
-  src: string,
-): Promise<{ dataUrl: string; ratio: number } | null> {
-  try {
-    const res = await fetch(src);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-    const ratio = await new Promise<number>((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img.naturalHeight ? img.naturalWidth / img.naturalHeight : 2);
-      img.onerror = () => resolve(2);
-      img.src = dataUrl;
-    });
-    return { dataUrl, ratio };
-  } catch {
-    return null;
+/** Same PDF generator as WhatsApp — fetched from backend. */
+async function downloadTicketsPdf(list: PassBooking[]) {
+  const primary = list[0];
+  if (!primary?.customerEmail) {
+    throw new Error("Missing booking email for PDF download");
   }
-}
-
-async function downloadTicketsPdf(
-  list: PassBooking[],
-  entries: Array<{ pass: PassBooking; ticket: PassTicket; slot: string }>,
-  hasFusionExpress: boolean,
-) {
-  const [{ jsPDF }, logo] = await Promise.all([
-    import("jspdf"),
-    loadLogoPng("/images/logo-white.png"),
-  ]);
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-  const margin = 14;
-  const contentW = pageW - margin * 2;
-  let y = margin;
-
-  const ensureSpace = (needed: number) => {
-    if (y + needed > pageH - margin) {
-      doc.addPage();
-      y = margin;
-    }
-  };
-
-  const total = entries.length;
-  for (let i = 0; i < entries.length; i += 1) {
-    const { pass, ticket, slot } = entries[i];
-    const cardH = 62;
-    ensureSpace(cardH + 6);
-
-    // Outer card border
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(217, 199, 220);
-    doc.setLineWidth(0.4);
-    doc.roundedRect(margin, y, contentW, cardH, 3, 3, "FD");
-
-    // Plum header bar
-    doc.setFillColor(63, 20, 65);
-    doc.roundedRect(margin, y, contentW, 13, 3, 3, "F");
-    doc.rect(margin, y + 9, contentW, 4, "F");
-
-    // Gold accent line
-    doc.setFillColor(217, 164, 65);
-    doc.rect(margin, y + 13, contentW, 1.4, "F");
-
-    const pdfBadge = passLabel(pass, ticket, hasFusionExpress).toUpperCase();
-
-    // Header logo + text
-    if (logo) {
-      const logoH = 8.5;
-      const logoW = logoH * logo.ratio;
-      doc.addImage(logo.dataUrl, "PNG", margin + 4.5, y + 2.2, logoW, logoH);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.setTextColor(255, 215, 122);
-      doc.text(pdfBadge, margin + 4.5 + logoW + 3.5, y + 8.3);
-    } else {
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("times", "bold");
-      doc.setFontSize(13);
-      doc.text("RASA", margin + 5, y + 8.5);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.setTextColor(255, 215, 122);
-      doc.text(pdfBadge, margin + 22, y + 8.3);
-    }
-
-    doc.setTextColor(235, 225, 240);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.text(`TICKET ${i + 1} OF ${total}`, margin + contentW - 5, y + 5.5, { align: "right" });
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(ticket.ticketNumber, margin + contentW - 5, y + 10.2, { align: "right" });
-
-    // QR area on right
-    const qrColW = 46;
-    const qrColX = margin + contentW - qrColW;
-    doc.setFillColor(251, 247, 252);
-    doc.rect(qrColX, y + 14.4, qrColW - 0.3, cardH - 14.8, "F");
-    doc.setDrawColor(228, 213, 230);
-    doc.setLineDashPattern([1.5, 1.5], 0);
-    doc.line(qrColX, y + 15, qrColX, y + cardH - 1);
-    doc.setLineDashPattern([], 0);
-
-    if (ticket.qrDataUrl) {
-      doc.addImage(ticket.qrDataUrl, "PNG", qrColX + 6, y + 17.5, 34, 34);
-    }
-    doc.setTextColor(91, 31, 93);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
-    doc.text("SCAN AT ENTRY", qrColX + qrColW / 2, y + 57, { align: "center" });
-
-    // Left details
-    const infoW = contentW - qrColW - 10;
-    const showTitle = ticket.showTitle || pass.session.event.title;
-    doc.setTextColor(63, 20, 65);
-    doc.setFont("times", "bold");
-    doc.setFontSize(12);
-    const titleLines = doc.splitTextToSize(showTitle, infoW) as string[];
-    doc.text(titleLines.slice(0, 2), margin + 5, y + 21.5);
-
-    const afterTitleY = y + 21.5 + Math.min(titleLines.length, 2) * 4.8;
-    doc.setTextColor(91, 31, 93);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(slot.replace(/–/g, "-"), margin + 5, afterTitleY + 1.5);
-
-    doc.setTextColor(108, 89, 112);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text(`${pass.session.venue.name} - PCPA, Bengaluru`, margin + 5, afterTitleY + 6);
-
-    const metaY = y + 46;
-    doc.setTextColor(143, 37, 54);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
-    doc.text(ticket.seatLabel ? "SEAT" : "PASS", margin + 5, metaY);
-    doc.text("ATTENDEE", margin + 44, metaY);
-
-    doc.setTextColor(63, 20, 65);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text(ticket.seatLabel ? `Seat ${ticket.seatLabel}` : "Open entry", margin + 5, metaY + 4.8);
-    doc.setTextColor(36, 20, 38);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(ticket.attendeeName.slice(0, 32), margin + 44, metaY + 4.8);
-
-    doc.setTextColor(122, 104, 128);
-    doc.setFontSize(7.5);
-    doc.text(`Ref: ${pass.bookingReference}`, margin + 5, y + cardH - 3.5);
-
-    y += cardH + 6;
+  const response = await fetch(`${API_BASE}/bookings/ticket-pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      bookingIds: list.map((p) => p.id),
+      email: primary.customerEmail,
+    }),
+  });
+  if (!response.ok) {
+    const json = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
+    const message = json?.message;
+    throw new Error(
+      Array.isArray(message) ? message.join(", ") : message || "Could not download ticket PDF",
+    );
   }
-
-  // My Itinerary section
-  ensureSpace(95);
-  y += 2;
-
-  const bookedTitles = list.flatMap((p) => [
-    p.session.event.title,
-    ...p.tickets.map((t) => t.showTitle ?? ""),
-  ]);
-
-  // Itinerary header
-  const itinHeaderH = 19;
-  doc.setFillColor(63, 20, 65);
-  doc.roundedRect(margin, y, contentW, itinHeaderH, 3, 3, "F");
-  if (logo) {
-    const logoH = 10;
-    const logoW = logoH * logo.ratio;
-    doc.addImage(logo.dataUrl, "PNG", margin + 4.5, y + 4.5, logoW, logoH);
-    doc.setTextColor(255, 215, 122);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.text("ITINERARY", margin + 4.5 + logoW + 3.5, y + 10.7);
-  } else {
-    doc.setTextColor(255, 215, 122);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.text("ITINERARY", margin + 5, y + 10.7);
-  }
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("times", "bold");
-  doc.setFontSize(9.5);
-  doc.text("RASA 2027", margin + contentW - 5, y + 6.2, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.2);
-  doc.text("8-10 January", margin + contentW - 5, y + 11.2, { align: "right" });
-  doc.text("PCPA, Bengaluru", margin + contentW - 5, y + 16, { align: "right" });
-  y += itinHeaderH + 4;
-
-  for (const day of FESTIVAL_ITINERARY) {
-    // Pre-measure block height so we can draw the day's tinted background box
-    const preparedRows = day.items.map(([time, desc, keywords]) => {
-      const highlighted = isItineraryItemBooked(keywords, bookedTitles);
-      const text = highlighted ? `${desc.replace(/·/g, "-")}  [BOOKED]` : desc.replace(/·/g, "-");
-      const descLines = doc.splitTextToSize(text, contentW - 44) as string[];
-      const rowH = Math.max(descLines.length * 4.1, 4.5);
-      return { time: time.replace(/–/g, "-"), descLines, rowH, highlighted };
-    });
-    const blockH = 9 + preparedRows.reduce((sum, r) => sum + r.rowH + (r.highlighted ? 2.4 : 1.2), 0) + 2;
-    ensureSpace(blockH + 2);
-
-    const [bgR, bgG, bgB] = day.pdfBg;
-    const [acR, acG, acB] = day.pdfAccent;
-    doc.setFillColor(bgR, bgG, bgB);
-    doc.setDrawColor(228, 213, 230);
-    doc.setLineWidth(0.25);
-    doc.roundedRect(margin, y, contentW, blockH, 2, 2, "FD");
-
-    let rowY = y + 6;
-    doc.setTextColor(acR, acG, acB);
-    doc.setFont("times", "bold");
-    doc.setFontSize(10.5);
-    doc.text(`${day.day}  (${day.tag})`, margin + 4, rowY);
-    rowY += 5;
-
-    for (const row of preparedRows) {
-      if (row.highlighted) {
-        doc.setFillColor(254, 249, 195);
-        doc.roundedRect(margin + 2.5, rowY - 3.3, contentW - 5, row.rowH + 1.4, 1, 1, "F");
-        doc.setFillColor(143, 37, 54);
-        doc.rect(margin + 2.5, rowY - 3.3, 1.2, row.rowH + 1.4, "F");
-      }
-
-      doc.setTextColor(row.highlighted ? 143 : acR, row.highlighted ? 37 : acG, row.highlighted ? 54 : acB);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.text(row.time, margin + 5, rowY);
-
-      doc.setTextColor(row.highlighted ? 63 : 46, row.highlighted ? 20 : 28, row.highlighted ? 65 : 48);
-      doc.setFont("helvetica", row.highlighted ? "bold" : "normal");
-      doc.setFontSize(8);
-      doc.text(row.descLines, margin + 41, rowY);
-      rowY += row.rowH + (row.highlighted ? 2.4 : 1.2);
-    }
-    y += blockH + 2.5;
-  }
-
-  // Footer
-  ensureSpace(10);
-  doc.setTextColor(122, 104, 128);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.text(
-    "RASA Festival - 8-10 January 2027 - Prestige Centre for Performing Arts, Bengaluru",
-    pageW / 2,
-    pageH - 8,
-    { align: "center" },
-  );
-
-  const primaryRef = list[0]?.bookingReference ?? "tickets";
-  doc.save(`RASA-Tickets-${primaryRef}.pdf`);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `RASA-Tickets-${primary.bookingReference}.pdf`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }

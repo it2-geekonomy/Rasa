@@ -28,6 +28,7 @@ COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/backend/prisma ./prisma
 COPY --from=builder /app/backend/package.json ./package.json
 COPY --from=builder /app/backend/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/backend/assets ./assets
 COPY --from=builder /app/frontend/public/data/artists.json /app/frontend/public/data/artists.json
 COPY --from=builder /app/frontend/lib/rasa/img-map.ts /app/frontend/lib/rasa/img-map.ts
 

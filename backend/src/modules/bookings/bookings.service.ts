@@ -14,11 +14,44 @@ import {
   CancelPendingBookingsDto,
   CreateBookingDto,
   CreateCartBookingDto,
+  TicketPdfDto,
 } from './dto/booking.dto';
 import { ListBookingsQueryDto } from '../payments/dto/payment.dto';
 import { bookingInclude, PaymentsService } from '../payments/payments.service';
 import { qrDataUrl, TicketMailer } from '../tickets/ticket-mailer.service';
+import { buildTicketPdfBuffer } from '../tickets/ticket-pdf.builder';
 import { TicketWhatsappService } from '../tickets/ticket-whatsapp.service';
+
+const ticketPdfInclude = {
+  tickets: {
+    orderBy: { ticketNumber: 'asc' as const },
+    include: {
+      session: {
+        select: {
+          startAt: true,
+          endAt: true,
+          event: { select: { title: true } },
+          venue: { select: { name: true } },
+        },
+      },
+      bookingSeat: {
+        include: {
+          eventSeat: {
+            include: { seat: { select: { seatLabel: true } } },
+          },
+        },
+      },
+    },
+  },
+  session: {
+    select: {
+      startAt: true,
+      endAt: true,
+      event: { select: { title: true } },
+      venue: { select: { name: true } },
+    },
+  },
+} satisfies Prisma.BookingInclude;
 
 type AttendeeRecord = {
   name: string;
@@ -42,10 +75,22 @@ export class BookingsService {
   async create(dto: CreateBookingDto) {
     const session = await this.prisma.eventSession.findUnique({
       where: { id: dto.eventSessionId },
-      include: { event: { select: { bookingMode: true, title: true } } },
+      include: { event: { select: { bookingMode: true, title: true, slug: true } } },
     });
     if (!session) {
       throw new NotFoundException('Session not found');
+    }
+
+    if (
+      session.event.slug === 'three-forces-agam-band' &&
+      session.event.bookingMode === BookingMode.SEAT_BASED &&
+      dto.holdToken
+    ) {
+      await this.assertThreeForcesAeHasFusion(
+        this.prisma,
+        [{ holdToken: dto.holdToken, eventSessionId: dto.eventSessionId, slug: session.event.slug }],
+        false,
+      );
     }
 
     const booking = await this.prisma.$transaction(async (tx) => {
@@ -105,6 +150,16 @@ export class BookingsService {
           }
           return { item, session };
         }),
+      );
+
+      await this.assertThreeForcesAeHasFusion(
+        tx,
+        entries.map(({ item, session }) => ({
+          holdToken: item.holdToken,
+          eventSessionId: item.eventSessionId,
+          slug: session.event.slug,
+        })),
+        true,
       );
 
       for (const { session } of entries) {
@@ -294,6 +349,7 @@ export class BookingsService {
     if (booking.customerEmail !== email.toLowerCase()) {
       throw new NotFoundException('Booking not found');
     }
+    const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
     const tickets = await Promise.all(
       booking.tickets.map(async (ticket) => {
         const { qrToken, ...rest } = ticket;
@@ -301,11 +357,77 @@ export class BookingsService {
           ...rest,
           seatLabel: ticket.bookingSeat?.eventSeat.seat.seatLabel ?? null,
           showTitle: ticket.session?.event.title ?? null,
-          qrDataUrl: qrToken ? await qrDataUrl(qrToken) : null,
+          qrDataUrl: qrToken ? await qrDataUrl(qrToken, siteUrl) : null,
         };
       }),
     );
     return { ...booking, tickets };
+  }
+
+  /** Same PDF WhatsApp sends — used by website Download PDF. */
+  async buildCustomerTicketPdf(dto: TicketPdfDto) {
+    const email = dto.email.toLowerCase();
+    const uniqueIds = [...new Set(dto.bookingIds.filter(Boolean))];
+    const bookings = await this.prisma.booking.findMany({
+      where: { id: { in: uniqueIds }, bookingStatus: 'CONFIRMED' },
+      include: ticketPdfInclude,
+      orderBy: { createdAt: 'asc' },
+    });
+    const ready = bookings.filter((b) => b.tickets.length > 0 && b.customerEmail === email);
+    if (ready.length === 0) {
+      throw new NotFoundException('No confirmed tickets found for that email');
+    }
+    const siteUrl = (this.config.get<string>('siteUrl') ?? 'https://rasafestival.com').trim();
+    const buffer = await buildTicketPdfBuffer(ready, siteUrl);
+    const filename = `RASA-Tickets-${ready[0].bookingReference}.pdf`;
+    return { buffer, filename };
+  }
+
+  /**
+   * Every seat on Three Forces / Agam Band requires a matching Fusion Express seat.
+   * Single-show checkout cannot satisfy this — reject Agam Band holds without Fusion.
+   */
+  private async assertThreeForcesAeHasFusion(
+    db: Prisma.TransactionClient | PrismaService,
+    entries: Array<{ holdToken?: string; eventSessionId: string; slug: string }>,
+    allowWithFusionInCart: boolean,
+  ) {
+    const friday = entries.find((e) => e.slug === 'three-forces-agam-band' && e.holdToken);
+    if (!friday?.holdToken) return;
+
+    const heldCount = await db.eventSeat.count({
+      where: {
+        holdToken: friday.holdToken,
+        eventSessionId: friday.eventSessionId,
+        status: 'HELD',
+      },
+    });
+    if (heldCount <= 0) return;
+
+    if (!allowWithFusionInCart) {
+      throw new BadRequestException(
+        `Three Forces, One Stage and Agam Band require ${heldCount} matching Fusion Express seat${heldCount === 1 ? '' : 's'} in the same booking. Add both shows to your cart and checkout together.`,
+      );
+    }
+
+    const fusion = entries.find((e) => e.slug === 'fusion-express' && e.holdToken);
+    if (!fusion?.holdToken) {
+      throw new BadRequestException(
+        `Agam Band seats require ${heldCount} Fusion Express seat${heldCount === 1 ? '' : 's'} in the same booking.`,
+      );
+    }
+    const fusionHeld = await db.eventSeat.count({
+      where: {
+        holdToken: fusion.holdToken,
+        eventSessionId: fusion.eventSessionId,
+        status: 'HELD',
+      },
+    });
+    if (fusionHeld < heldCount) {
+      throw new BadRequestException(
+        `Agam Band seats require at least ${heldCount} Fusion Express seat${heldCount === 1 ? '' : 's'} (you have ${fusionHeld}).`,
+      );
+    }
   }
 
   private async createSeatBooking(

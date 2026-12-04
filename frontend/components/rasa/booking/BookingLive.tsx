@@ -266,6 +266,7 @@ export function BookingLive() {
           }
         }}
         onOpenCart={() => setCartOpen(true)}
+        onEditShow={(id) => setActiveCatalogId(id)}
       />
 
       <CartCheckoutModal

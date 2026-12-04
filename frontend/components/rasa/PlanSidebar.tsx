@@ -4,8 +4,13 @@ import { forwardRef, useEffect, useState } from "react";
 import { DAYS, EV } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
+  AE_FUSION_DISCLAIMER,
+  aeSeatCountOnThreeForces,
+  FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENTS,
   getLinePricing,
+  missingFusionSeatsForAe,
+  requiresFusionExpressForAe,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
@@ -30,6 +35,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
   ref,
 ) {
   const { lines, cartTotal, seatCount, fusionSeatCount, earliestExpiryMs, removeLine, clearCart } = useBookingCart();
+  const needsFusionForAe = requiresFusionExpressForAe(lines);
+  const aeSeatCount = aeSeatCountOnThreeForces(lines);
+  const missingFusionSeatCount = missingFusionSeatsForAe(lines);
   const missingFusionShows =
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
@@ -136,6 +144,25 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 );
               })}
             </ul>
+            {needsFusionForAe ? (
+              <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
+                <p className="font-semibold text-amber-950">
+                  <strong>Disclaimer:</strong> {AE_FUSION_DISCLAIMER}
+                </p>
+                <p className="mt-1.5 font-semibold text-burg">
+                  Need {aeSeatCount} Fusion seat{aeSeatCount === 1 ? "" : "s"} — add {missingFusionSeatCount} more.
+                </p>
+                {onEditShow ? (
+                  <button
+                    type="button"
+                    className="mt-2 rounded-lg border border-burg/30 bg-white px-2.5 py-1.5 text-left font-semibold text-burg hover:bg-burg/5 transition"
+                    onClick={() => onEditShow(FUSION_EXPRESS_EVENT_ID)}
+                  >
+                    + Pick Fusion Express seats
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {missingFusionShows.length > 0 && onEditShow ? (
               <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                 <p className="font-semibold text-emerald-900">
@@ -160,7 +187,15 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
               </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {onOpenCart ? (
+              {needsFusionForAe && onEditShow ? (
+                <button
+                  type="button"
+                  className="min-h-11 flex-1 rounded-full bg-burg px-4 py-2 text-sm font-bold text-white shadow hover:bg-burg-d"
+                  onClick={() => onEditShow(FUSION_EXPRESS_EVENT_ID)}
+                >
+                  Add Fusion Express
+                </button>
+              ) : onOpenCart ? (
                 <button
                   type="button"
                   className="min-h-11 flex-1 rounded-full bg-burg px-4 py-2 text-sm font-bold text-white shadow hover:bg-burg-d"

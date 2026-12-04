@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 
@@ -13,6 +14,11 @@ export class ResponseTransformInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       map((data) => {
+        // Binary downloads must not be JSON-wrapped
+        if (data instanceof StreamableFile || Buffer.isBuffer(data)) {
+          return data;
+        }
+
         if (
           data &&
           typeof data === 'object' &&

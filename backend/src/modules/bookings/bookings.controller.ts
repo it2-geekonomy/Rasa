@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { ListBookingsQueryDto } from '../payments/dto/payment.dto';
@@ -9,6 +19,7 @@ import {
   CancelPendingBookingsDto,
   CreateBookingDto,
   CreateCartBookingDto,
+  TicketPdfDto,
 } from './dto/booking.dto';
 
 @ApiTags('Bookings')
@@ -49,6 +60,18 @@ export class BookingsController {
   @ApiOperation({ summary: 'Customer tickets by booking reference and email' })
   lookup(@Query() query: BookingLookupQueryDto) {
     return this.bookings.lookup(query.reference, query.email);
+  }
+
+  @Public()
+  @Post('ticket-pdf')
+  @Header('Content-Type', 'application/pdf')
+  @ApiOperation({ summary: 'Download the same ticket PDF sent on WhatsApp / website' })
+  async ticketPdf(@Body() dto: TicketPdfDto) {
+    const { buffer, filename } = await this.bookings.buildCustomerTicketPdf(dto);
+    return new StreamableFile(buffer, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${filename}"`,
+    });
   }
 
   @Public()

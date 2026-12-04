@@ -155,18 +155,27 @@ function passLabel(
   return 'Official Pass';
 }
 
+function pngPixelRatio(buf: Buffer): number {
+  // PNG IHDR width/height at bytes 16 and 20
+  if (buf.length < 24 || buf.toString('ascii', 1, 4) !== 'PNG') return 2;
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  return height > 0 ? width / height : 2;
+}
+
 function loadLogoDataUrl(): { dataUrl: string; ratio: number } | null {
   const candidates = [
     join(process.cwd(), 'assets', 'logo-white.png'),
     join(process.cwd(), 'backend', 'assets', 'logo-white.png'),
     join(__dirname, '..', '..', '..', 'assets', 'logo-white.png'),
+    join(__dirname, '..', '..', '..', '..', 'assets', 'logo-white.png'),
   ];
   for (const file of candidates) {
     if (!existsSync(file)) continue;
     const buf = readFileSync(file);
     return {
       dataUrl: `data:image/png;base64,${buf.toString('base64')}`,
-      ratio: 2,
+      ratio: pngPixelRatio(buf),
     };
   }
   return null;
@@ -209,19 +218,18 @@ export async function buildTicketPdfBuffer(
       ),
   );
 
-  const entries = list.flatMap((booking) =>
-    booking.tickets.map((ticket) => ({ booking, ticket })),
-  );
+  // Match website TicketPasses: one slot string per booking session for all its tickets
+  const entries = list.flatMap((booking) => {
+    const slot = `${when.format(booking.session.startAt)} – ${when.format(booking.session.endAt)}`;
+    return booking.tickets.map((ticket) => ({ booking, ticket, slot }));
+  });
   const total = entries.length;
 
   for (let i = 0; i < entries.length; i += 1) {
-    const { booking, ticket } = entries[i];
+    const { booking, ticket, slot } = entries[i];
     const showTitle = ticket.session?.event?.title ?? booking.session.event.title;
     const venue = ticket.session?.venue?.name ?? booking.session.venue.name;
-    const startAt = ticket.session?.startAt ?? booking.session.startAt;
-    const endAt = ticket.session?.endAt ?? booking.session.endAt;
     const seat = ticket.bookingSeat?.eventSeat?.seat?.seatLabel ?? null;
-    const slot = `${when.format(startAt)} – ${when.format(endAt)}`;
     const qrDataUrl = await QRCode.toDataURL(qrPayload(ticket.qrToken, siteUrl), {
       width: 360,
       margin: 1,
