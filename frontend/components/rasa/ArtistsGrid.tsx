@@ -13,6 +13,7 @@ const PRI = [
   "mallika",
   "vyjayanthi",
   "bickram",
+  "mysoremanjunath",
   "ghatam",
   "anuradha",
   "nimishambha",
