@@ -13,7 +13,6 @@ import {
   FUSION_EXPRESS_EVENT_ID,
   FUSION_INCLUDED_EVENT_IDS,
   fusionSeatCountInCart,
-  isAePremiumRow,
   seatIdsFromLine,
   THREE_FORCES_AGAM_EVENT_ID,
   useBookingCart,
@@ -89,25 +88,18 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   const [step, setStep] = useState<"seats" | "details" | "done">("seats");
   const [seats, setSeats] = useState<Map<string, SeatOffer>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const selectedAeCount = useMemo(() => {
-    let count = 0;
-    for (const key of selected) {
-      const row = key.split("-")[0];
-      if (row && isAePremiumRow(row)) count += 1;
-    }
-    return count;
-  }, [selected]);
+  const selectedAgamCount = isThreeForcesShow ? selected.size : 0;
   const fusionInCart = fusionSeatCountInCart(lines);
   const aeRequiredFusion =
-    isThreeForcesShow && selectedAeCount > 0
-      ? selectedAeCount
+    isThreeForcesShow && selectedAgamCount > 0
+      ? selectedAgamCount
       : eventId === FUSION_EXPRESS_EVENT_ID
         ? aeSeatCountOnThreeForces(lines)
         : 0;
   const needsFusionForAe =
     aeRequiredFusion > 0 &&
     (isThreeForcesShow
-      ? fusionInCart < selectedAeCount
+      ? fusionInCart < selectedAgamCount
       : eventId === FUSION_EXPRESS_EVENT_ID && selected.size < aeRequiredFusion);
   const [holdToken, setHoldToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -307,9 +299,9 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
 
   async function holdAndContinue() {
     if (!sessionId || picked.length === 0) return;
-    if (isThreeForcesShow && selectedAeCount > 0) {
+    if (isThreeForcesShow && selectedAgamCount > 0) {
       setError(
-        `Rows A–E require ${selectedAeCount} matching Fusion Express seat${selectedAeCount === 1 ? "" : "s"} in the same booking. Add both shows to cart before checkout.`,
+        `Agam Band seats require ${selectedAgamCount} matching Fusion Express seat${selectedAgamCount === 1 ? "" : "s"} in the same booking. Add both shows to cart before checkout.`,
       );
       return;
     }
@@ -319,7 +311,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
       selected.size < aeRequiredFusion
     ) {
       setError(
-        `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} to match your A–E seats.`,
+        `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} - (selected ${selected.size})`,
       );
       return;
     }
@@ -477,8 +469,8 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
               {needsFusionForAe ? (
                 <p className="mt-2 rounded-lg border border-burg/25 bg-burg/5 px-3 py-1.5 text-xs font-semibold text-burg">
                   {isThreeForcesShow
-                    ? `You selected ${selectedAeCount} A–E seat${selectedAeCount === 1 ? "" : "s"}. Add at least ${selectedAeCount} Fusion Express seat${selectedAeCount === 1 ? "" : "s"} before checkout${fusionInCart > 0 ? ` (you have ${fusionInCart}).` : "."}`
-                    : `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} to match your A–E seats (selected ${selected.size}).`}
+                    ? `You selected ${selectedAgamCount} seat${selectedAgamCount === 1 ? "" : "s"}. Add at least ${selectedAgamCount} Fusion Express seat${selectedAgamCount === 1 ? "" : "s"} before checkout${fusionInCart > 0 ? ` (you have ${fusionInCart}).` : "."}`
+                    : `Select at least ${aeRequiredFusion} Fusion Express seat${aeRequiredFusion === 1 ? "" : "s"} - (selected ${selected.size})`}
                 </p>
               ) : null}
               {error ? (

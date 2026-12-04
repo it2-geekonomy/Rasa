@@ -384,39 +384,36 @@ export class BookingsService {
   }
 
   /**
-   * Each A–E seat on Three Forces / Agam Band requires a matching Fusion Express seat.
-   * Single-show checkout cannot satisfy this — reject A–E holds without Fusion.
+   * Every seat on Three Forces / Agam Band requires a matching Fusion Express seat.
+   * Single-show checkout cannot satisfy this — reject Agam Band holds without Fusion.
    */
   private async assertThreeForcesAeHasFusion(
     db: Prisma.TransactionClient | PrismaService,
     entries: Array<{ holdToken?: string; eventSessionId: string; slug: string }>,
     allowWithFusionInCart: boolean,
   ) {
-    const AE_ROWS = new Set(['A', 'B', 'C', 'D', 'E']);
     const friday = entries.find((e) => e.slug === 'three-forces-agam-band' && e.holdToken);
     if (!friday?.holdToken) return;
 
-    const held = await db.eventSeat.findMany({
+    const heldCount = await db.eventSeat.count({
       where: {
         holdToken: friday.holdToken,
         eventSessionId: friday.eventSessionId,
         status: 'HELD',
       },
-      include: { seat: { select: { rowLabel: true } } },
     });
-    const aeCount = held.filter((seat) => AE_ROWS.has(seat.seat.rowLabel)).length;
-    if (aeCount <= 0) return;
+    if (heldCount <= 0) return;
 
     if (!allowWithFusionInCart) {
       throw new BadRequestException(
-        `Rows A–E for Three Forces, One Stage and Agam Band require ${aeCount} matching Fusion Express seat${aeCount === 1 ? '' : 's'} in the same booking. Add both shows to your cart and checkout together.`,
+        `Three Forces, One Stage and Agam Band require ${heldCount} matching Fusion Express seat${heldCount === 1 ? '' : 's'} in the same booking. Add both shows to your cart and checkout together.`,
       );
     }
 
     const fusion = entries.find((e) => e.slug === 'fusion-express' && e.holdToken);
     if (!fusion?.holdToken) {
       throw new BadRequestException(
-        `Rows A–E require ${aeCount} Fusion Express seat${aeCount === 1 ? '' : 's'} in the same booking.`,
+        `Agam Band seats require ${heldCount} Fusion Express seat${heldCount === 1 ? '' : 's'} in the same booking.`,
       );
     }
     const fusionHeld = await db.eventSeat.count({
@@ -426,9 +423,9 @@ export class BookingsService {
         status: 'HELD',
       },
     });
-    if (fusionHeld < aeCount) {
+    if (fusionHeld < heldCount) {
       throw new BadRequestException(
-        `Rows A–E require at least ${aeCount} Fusion Express seat${aeCount === 1 ? '' : 's'} (you have ${fusionHeld}).`,
+        `Agam Band seats require at least ${heldCount} Fusion Express seat${heldCount === 1 ? '' : 's'} (you have ${fusionHeld}).`,
       );
     }
   }
