@@ -35,6 +35,8 @@ export const PROGRAMME_WORKSHOP_SLUG: Record<string, string> = {
   u5: "bharatanatyam-dikshitar-kriti",
   u6: "carving-rhythm-linocut",
   u7: "fusion-culinary-exploration",
+  /** Clubbed Amphitheatre ticket: Discussion + Nritya Naada @ ₹499 (book from u8; u9 is included) */
+  u8: "interactive-discussion-mahabharata",
 };
 
 /** Free-entry programme items that still take registration. */
@@ -44,8 +46,6 @@ export const PROGRAMME_REGISTRATION_SLUG: Record<string, string> = {
   s13: "swasti-gallery-art-exhibition",
   u2: "organic-food-breakfast",
   u3: "talk-active-health-longevity",
-  u8: "interactive-discussion-mahabharata",
-  u9: "nritya-naada",
   u12: "meet-the-rasa-artists",
 };
 
