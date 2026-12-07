@@ -87,7 +87,7 @@ export async function api<T>(
 export async function uploadImage(
   file: File,
   token: string,
-  folder: "events" | "artists" | "general" = "general",
+  folder: "events" | "artists" | "sponsors" | "general" = "general",
 ): Promise<{ key: string; url: string; contentType: string; size: number }> {
   const formData = new FormData();
   formData.append("file", file);

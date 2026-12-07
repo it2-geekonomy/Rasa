@@ -12,12 +12,14 @@ export function ImageUploadField({
   onChange,
   token,
   folder,
+  contain = false,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
   token: string;
-  folder: "events" | "artists" | "general";
+  folder: "events" | "artists" | "sponsors" | "general";
+  contain?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -65,9 +67,13 @@ export function ImageUploadField({
 
       {value ? (
         <div className="grid gap-3 rounded-rasa border border-line bg-tint/40 p-3">
-          <div className="overflow-hidden rounded-lg bg-white">
+          <div className={contain ? "flex items-center justify-center overflow-hidden rounded-lg bg-white p-4" : "overflow-hidden rounded-lg bg-white"}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt={label} className="max-h-56 w-auto rounded-lg object-cover" />
+            <img
+              src={value}
+              alt={label}
+              className={contain ? "max-h-36 w-auto object-contain" : "max-h-56 w-auto rounded-lg object-cover"}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
