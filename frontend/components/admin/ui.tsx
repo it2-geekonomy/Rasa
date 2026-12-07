@@ -29,6 +29,12 @@ const ENUM_LABELS: Record<string, string> = {
   SCHEDULED: "Scheduled",
   OPEN: "Open",
   SOLD_OUT: "Sold out",
+  TITLE_SPONSOR: "Title Sponsor",
+  RASA_PARTNER: "RASA Partner",
+  ROOTS_PARTNER: "Roots Partner",
+  RHYTHM_PARTNER: "Rhythm Partner",
+  RAAGA_PARTNER: "Raaga Partner",
+  INDIVIDUALS: "Individuals",
 };
 
 export function formatEnum(value?: string | null) {

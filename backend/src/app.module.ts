@@ -16,6 +16,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { ArtistsModule } from './modules/artists/artists.module';
+import { SponsorsModule } from './modules/sponsors/sponsors.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 
@@ -34,6 +35,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
     EventsModule,
     SessionsModule,
     ArtistsModule,
+    SponsorsModule,
     UploadsModule,
     AnalyticsModule,
     TicketsModule,
