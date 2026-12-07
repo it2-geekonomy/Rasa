@@ -295,7 +295,7 @@
   "t": "Organic Food Breakfast",
   "w": "Arogya (HCG)",
   "v": "Amphitheatre",
-  "x": "An organic food breakfast by Arogya, HCG. Price to be announced."
+  "x": "An organic food breakfast by Arogya, HCG. Food and beverages will be charged separately based on individual orders."
  },
  {
   "id": "u4",
@@ -381,9 +381,10 @@
   "e": 1080,
   "ty": "perf",
   "t": "Interactive Discussion on Mahabharata",
-  "w": "By Dr B S Ajaikumar",
+  "w": "One ticket includes Nritya Naada · By Dr B S Ajaikumar",
   "v": "Amphitheatre",
-  "x": "An interactive discussion on the Mahabharata led by Dr B S Ajaikumar. Open for all."
+  "x": "An interactive discussion on the Mahabharata led by Dr B S Ajaikumar. One ticket includes Nritya Naada at 6:00 PM.",
+  "price": "₹499 per person (includes Nritya Naada)"
  },
  {
   "id": "u9",
@@ -395,14 +396,15 @@
   "dl": "6:00 PM onwards",
   "ty": "perf",
   "t": "Nritya Naada",
-  "w": "Sumanth, Labonee and Aagnika",
+  "w": "Included with Discussion ticket · Sumanth, Labonee and Aagnika",
   "v": "Amphitheatre",
   "a": [
    "sumanth",
    "labonee",
    "aagnika"
   ],
-  "x": "Nritya Naada brings dance and music together in a captivating interplay of rhythm and movement, featuring Kathak by Labonee and Bharatanatyam by Aagnika, complemented by the soulful melodies of Carnatic violin. A unique collaboration celebrating the harmony of two classical dance forms and music."
+  "x": "Nritya Naada brings dance and music together in a captivating interplay of rhythm and movement, featuring Kathak by Labonee and Bharatanatyam by Aagnika, complemented by the soulful melodies of Carnatic violin. One ticket with the Interactive Discussion (₹499) covers both shows.",
+  "price": "₹499 per person (clubbed with Discussion)"
  },
  {
   "id": "u10",

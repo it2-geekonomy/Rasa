@@ -107,11 +107,10 @@ const FESTIVAL_ITINERARY: Array<{
         ['meipadam', 'dikshitar', 'bharatanatyam workshop', 'carving rhythm', 'linocut', 'culinary'],
       ],
       [
-        '4:30 PM – 6:00 PM',
-        'Interactive Discussion on Mahabharata · Amphitheatre (Open for All)',
-        ['interactive discussion'],
+        '4:30 PM – 7:00 PM',
+        'Interactive Discussion on Mahabharata and Nritya Naada · Amphitheatre (One ticket includes both)',
+        ['interactive discussion', 'nritya naada'],
       ],
-      ['6:00 PM onwards', 'Nritya Naada · Amphitheatre (Open for All)', ['nritya naada']],
       [
         '7:00 PM onwards',
         "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium",
