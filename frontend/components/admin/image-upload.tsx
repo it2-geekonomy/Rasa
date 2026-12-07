@@ -5,6 +5,90 @@ import { ApiError, uploadImage } from "@/lib/admin/api";
 import { quietButtonClass } from "./ui";
 
 const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp,image/gif,image/avif";
+const TRIM_SUPPORTED_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+
+async function trimLogoWhitespace(file: File): Promise<File> {
+  if (!TRIM_SUPPORTED_TYPES.has(file.type.toLowerCase())) return file;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = objectUrl;
+    });
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    if (!w || !h) return file;
+
+    const scanCanvas = document.createElement("canvas");
+    scanCanvas.width = w;
+    scanCanvas.height = h;
+    const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+    if (!scanCtx) return file;
+    scanCtx.drawImage(img, 0, 0);
+
+    const { data } = scanCtx.getImageData(0, 0, w, h);
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const a = data[idx + 3];
+        if (a > 15 && (r < 246 || g < 246 || b < 246)) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < minX || maxY < minY) return file;
+    const contentW = maxX - minX + 1;
+    const contentH = maxY - minY + 1;
+    if (contentW / w >= 0.9 && contentH / h >= 0.9) return file;
+
+    const pad = Math.max(8, Math.round(Math.max(contentW, contentH) * 0.03));
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const sw = Math.min(w - sx, contentW + pad * 2);
+    const sh = Math.min(h - sy, contentH + pad * 2);
+
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = sw;
+    outCanvas.height = sh;
+    const outCtx = outCanvas.getContext("2d");
+    if (!outCtx) return file;
+
+    const isJpeg = file.type.toLowerCase() === "image/jpeg" || file.type.toLowerCase() === "image/jpg";
+    if (isJpeg) {
+      outCtx.fillStyle = "#ffffff";
+      outCtx.fillRect(0, 0, sw, sh);
+    }
+    outCtx.drawImage(scanCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    const outType = isJpeg ? "image/jpeg" : "image/png";
+    const blob = await new Promise<Blob | null>((resolve) =>
+      outCanvas.toBlob(resolve, outType, isJpeg ? 0.95 : undefined),
+    );
+    if (!blob) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "logo";
+    const ext = isJpeg ? ".jpg" : ".png";
+    return new File([blob], `${baseName}${ext}`, { type: outType });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 export function ImageUploadField({
   label,
@@ -13,6 +97,7 @@ export function ImageUploadField({
   token,
   folder,
   contain = false,
+  trimWhitespace = false,
 }: {
   label: string;
   value: string;
@@ -20,6 +105,7 @@ export function ImageUploadField({
   token: string;
   folder: "events" | "artists" | "sponsors" | "general";
   contain?: boolean;
+  trimWhitespace?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -31,7 +117,8 @@ export function ImageUploadField({
     setUploading(true);
     setError("");
     try {
-      const uploaded = await uploadImage(file, token, folder);
+      const prepared = trimWhitespace ? await trimLogoWhitespace(file) : file;
+      const uploaded = await uploadImage(prepared, token, folder);
       onChange(uploaded.url);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not upload image");

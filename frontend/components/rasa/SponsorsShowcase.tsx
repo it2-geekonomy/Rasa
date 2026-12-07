@@ -18,29 +18,29 @@ const TIER_SCALE: Record<
   }
 > = {
   TITLE_SPONSOR: {
-    boxClass: "h-36 sm:h-44",
-    logoClass: "max-h-[124px] max-w-[320px] max-sm:max-h-[96px] max-sm:max-w-[250px]",
+    boxClass: "h-40 sm:h-48",
+    logoClass: "max-h-[140px] max-w-[340px] max-sm:max-h-[110px] max-sm:max-w-[260px]",
     gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   RASA_PARTNER: {
-    boxClass: "h-32 sm:h-40",
-    logoClass: "max-h-[112px] max-w-[280px] max-sm:max-h-[90px] max-sm:max-w-[225px]",
+    boxClass: "h-36 sm:h-44",
+    logoClass: "max-h-[124px] max-w-[300px] max-sm:max-h-[96px] max-sm:max-w-[240px]",
     gridClass: () => "grid-cols-1 sm:grid-cols-2",
   },
   ROOTS_PARTNER: {
     boxClass: "h-32 sm:h-40",
-    logoClass: "max-h-[108px] max-w-[250px] max-sm:max-h-[88px] max-sm:max-w-[210px]",
+    logoClass: "max-h-[112px] max-w-[260px] max-sm:max-h-[92px] max-sm:max-w-[215px]",
     gridClass: () => "grid-cols-1 sm:grid-cols-2",
   },
   RHYTHM_PARTNER: {
-    boxClass: "h-28 sm:h-32",
-    logoClass: "max-h-[68px] max-w-[185px] max-sm:max-h-[56px] max-sm:max-w-[155px]",
+    boxClass: "h-28 sm:h-36",
+    logoClass: "max-h-[88px] max-w-[195px] max-sm:max-h-[72px] max-sm:max-w-[165px]",
     gridClass: (count) =>
       count >= 3 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3" : "grid-cols-1 sm:grid-cols-2",
   },
   RAAGA_PARTNER: {
     boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[56px] max-w-[148px] max-sm:max-h-[48px] max-sm:max-w-[130px]",
+    logoClass: "max-h-[68px] max-w-[155px] max-sm:max-h-[56px] max-sm:max-w-[135px]",
     gridClass: (count) =>
       count >= 3
         ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
@@ -48,7 +48,7 @@ const TIER_SCALE: Record<
   },
   INDIVIDUALS: {
     boxClass: "h-20 sm:h-24",
-    logoClass: "max-h-[46px] max-w-[125px] max-sm:max-h-[40px] max-sm:max-w-[110px]",
+    logoClass: "max-h-[56px] max-w-[130px] max-sm:max-h-[48px] max-sm:max-w-[115px]",
     gridClass: () => "grid-cols-2 sm:grid-cols-3 md:grid-cols-4",
   },
 };

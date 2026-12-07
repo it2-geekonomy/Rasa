@@ -191,6 +191,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
               token={token}
               folder="sponsors"
               contain
+              trimWhitespace
             />
           </div>
 
