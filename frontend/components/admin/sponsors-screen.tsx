@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type PageMeta } from "@/lib/admin/api";
 import {
+  ALL_SPONSOR_TIERS,
   resolveSponsorLogoUrl,
   SPONSOR_TIER_MAP,
-  SPONSOR_TIERS,
   type PublicSponsor,
   type SponsorTier,
 } from "@/lib/rasa/sponsors-api";
@@ -139,7 +139,7 @@ export function SponsorsScreen() {
             aria-label="Filter by tier"
           >
             <option value="">All tiers</option>
-            {SPONSOR_TIERS.map((tier) => (
+            {ALL_SPONSOR_TIERS.map((tier) => (
               <option key={tier.key} value={tier.key}>
                 {tier.label}
               </option>
@@ -211,7 +211,9 @@ export function SponsorsScreen() {
                         style={{ backgroundColor: tierInfo?.accent ?? "#5b1f5d" }}
                         aria-hidden="true"
                       />
-                      {tierInfo?.label ?? row.tier}
+                      {row.tier === "CUSTOM_PARTNER" && row.partnerLabel
+                        ? row.partnerLabel
+                        : tierInfo?.label ?? row.tier}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 tabular-nums text-muted">{row.displayOrder}</td>

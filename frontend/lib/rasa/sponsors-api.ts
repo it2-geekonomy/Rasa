@@ -7,12 +7,17 @@ export type SponsorTier =
   | "ROOTS_PARTNER"
   | "RHYTHM_PARTNER"
   | "RAAGA_PARTNER"
-  | "INDIVIDUALS";
+  | "INDIVIDUALS"
+  | "WEBSITE_PARTNER"
+  | "EVENT_PARTNER"
+  | "HOSPITALITY_PARTNER"
+  | "CUSTOM_PARTNER";
 
 export type PublicSponsor = {
   id: string;
   name: string;
   tier: SponsorTier;
+  partnerLabel: string | null;
   logoUrl: string;
   displayOrder: number;
   isActive: boolean;
@@ -31,10 +36,30 @@ export const SPONSOR_TIERS: readonly {
   { key: "INDIVIDUALS", label: "Individuals", accent: "#2f781d" },
 ];
 
+export const PARTNER_TIERS: readonly {
+  key: SponsorTier;
+  label: string;
+  accent: string;
+}[] = [
+  { key: "WEBSITE_PARTNER", label: "Website Partner", accent: "#5b1f5d" },
+  { key: "EVENT_PARTNER", label: "Event Partner", accent: "#931929" },
+  { key: "HOSPITALITY_PARTNER", label: "Hospitality Partner", accent: "#0d7377" },
+];
+
+export const ALL_SPONSOR_TIERS: readonly {
+  key: SponsorTier;
+  label: string;
+  accent: string;
+}[] = [
+  ...SPONSOR_TIERS,
+  ...PARTNER_TIERS,
+  { key: "CUSTOM_PARTNER", label: "Custom Partner", accent: "#665869" },
+];
+
 export const SPONSOR_TIER_MAP: Record<
   SponsorTier,
   { key: SponsorTier; label: string; accent: string }
-> = Object.fromEntries(SPONSOR_TIERS.map((t) => [t.key, t])) as Record<
+> = Object.fromEntries(ALL_SPONSOR_TIERS.map((t) => [t.key, t])) as Record<
   SponsorTier,
   { key: SponsorTier; label: string; accent: string }
 >;
