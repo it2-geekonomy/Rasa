@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/admin/api";
 import {
-  SPONSOR_TIERS,
+  ALL_SPONSOR_TIERS,
   type PublicSponsor,
   type SponsorTier,
 } from "@/lib/rasa/sponsors-api";
@@ -21,6 +21,22 @@ import {
   quietButtonClass,
 } from "./ui";
 
+const INITIAL_FORM: {
+  name: string;
+  tier: SponsorTier;
+  partnerLabel: string;
+  logoUrl: string;
+  displayOrder: number;
+  isActive: boolean;
+} = {
+  name: "",
+  tier: "ROOTS_PARTNER",
+  partnerLabel: "",
+  logoUrl: "",
+  displayOrder: 0,
+  isActive: true,
+};
+
 export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
   const { token } = useAdmin();
   const router = useRouter();
@@ -29,19 +45,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
   const [pending, setPending] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState<{
-    name: string;
-    tier: SponsorTier;
-    logoUrl: string;
-    displayOrder: number;
-    isActive: boolean;
-  }>({
-    name: "",
-    tier: "ROOTS_PARTNER",
-    logoUrl: "",
-    displayOrder: 0,
-    isActive: true,
-  });
+  const [form, setForm] = useState(INITIAL_FORM);
 
   useEffect(() => {
     if (!sponsorId) return;
@@ -51,6 +55,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
         setForm({
           name: s.name,
           tier: s.tier,
+          partnerLabel: s.partnerLabel ?? "",
           logoUrl: s.logoUrl,
           displayOrder: s.displayOrder,
           isActive: s.isActive,
@@ -64,6 +69,10 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (form.tier === "CUSTOM_PARTNER" && !form.partnerLabel.trim()) {
+      setError("Please enter a custom partner title (e.g. Travel Partner, Media Partner).");
+      return;
+    }
     if (!form.logoUrl.trim()) {
       setError("Please upload a sponsor logo.");
       return;
@@ -74,6 +83,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
     const body = {
       name: form.name.trim(),
       tier: form.tier,
+      partnerLabel: form.tier === "CUSTOM_PARTNER" ? form.partnerLabel.trim() : "",
       logoUrl: form.logoUrl.trim(),
       displayOrder: Number.isFinite(form.displayOrder) ? form.displayOrder : 0,
       isActive: form.isActive,
@@ -84,6 +94,9 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
         await api(`/sponsors/${sponsorId}`, { method: "PATCH", token, body });
       } else {
         await api("/sponsors", { method: "POST", token, body });
+        setForm(INITIAL_FORM);
+        setPending(false);
+        setError("");
       }
       router.replace("/admin/sponsors");
     } catch (caught) {
@@ -114,6 +127,12 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
         <div>
           <Link
             href="/admin/sponsors"
+            onClick={() => {
+              if (!isEdit) {
+                setForm(INITIAL_FORM);
+                setError("");
+              }
+            }}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-plum/80 no-underline hover:text-plum hover:underline"
           >
             <BackIcon />
@@ -159,13 +178,27 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
                 setForm({ ...form, tier: event.target.value as SponsorTier })
               }
             >
-              {SPONSOR_TIERS.map((tier) => (
+              {ALL_SPONSOR_TIERS.map((tier) => (
                 <option key={tier.key} value={tier.key}>
                   {tier.label}
                 </option>
               ))}
             </select>
           </label>
+
+          {form.tier === "CUSTOM_PARTNER" ? (
+            <label className={labelClass}>
+              Custom partner title
+              <input
+                className={fieldClass}
+                value={form.partnerLabel}
+                onChange={(event) => setForm({ ...form, partnerLabel: event.target.value })}
+                placeholder="e.g. Travel Partner, Media Partner"
+                maxLength={120}
+                required
+              />
+            </label>
+          ) : null}
 
           <label className={labelClass}>
             Display order within tier
@@ -209,7 +242,16 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
             <button type="submit" disabled={pending || deleting} className={primaryButtonClass}>
               {pending ? "Saving…" : isEdit ? "Save changes" : "Add sponsor"}
             </button>
-            <Link href="/admin/sponsors" className={`${quietButtonClass} no-underline`}>
+            <Link
+              href="/admin/sponsors"
+              onClick={() => {
+                if (!isEdit) {
+                  setForm(INITIAL_FORM);
+                  setError("");
+                }
+              }}
+              className={`${quietButtonClass} no-underline`}
+            >
               Cancel
             </Link>
           </div>

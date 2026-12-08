@@ -24,6 +24,16 @@ export class CreateSponsorDto {
   @IsEnum(SponsorTier)
   tier: SponsorTier;
 
+  @ApiPropertyOptional({
+    example: 'Travel Partner',
+    maxLength: 120,
+    description: 'Custom partner heading when tier is CUSTOM_PARTNER',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  partnerLabel?: string;
+
   @ApiProperty({ example: 'https://cdn.example.com/rasa/sponsors/inviga.png' })
   @IsString()
   @IsNotEmpty()

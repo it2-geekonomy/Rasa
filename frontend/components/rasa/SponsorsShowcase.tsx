@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   fetchPublicSponsors,
+  PARTNER_TIERS,
   resolveSponsorLogoUrl,
   SPONSOR_TIERS,
   type PublicSponsor,
@@ -25,18 +26,22 @@ const TIER_SCALE: Record<
   RASA_PARTNER: {
     boxClass: "h-36 sm:h-44",
     logoClass: "max-h-[124px] max-w-[300px] max-sm:max-h-[96px] max-sm:max-w-[240px]",
-    gridClass: () => "grid-cols-1 sm:grid-cols-2",
+    gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   ROOTS_PARTNER: {
     boxClass: "h-32 sm:h-40",
     logoClass: "max-h-[112px] max-w-[260px] max-sm:max-h-[92px] max-sm:max-w-[215px]",
-    gridClass: () => "grid-cols-1 sm:grid-cols-2",
+    gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   RHYTHM_PARTNER: {
     boxClass: "h-28 sm:h-36",
     logoClass: "max-h-[88px] max-w-[195px] max-sm:max-h-[72px] max-sm:max-w-[165px]",
     gridClass: (count) =>
-      count >= 3 ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3" : "grid-cols-1 sm:grid-cols-2",
+      count >= 3
+        ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
+        : count === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1",
   },
   RAAGA_PARTNER: {
     boxClass: "h-24 sm:h-28",
@@ -44,14 +49,85 @@ const TIER_SCALE: Record<
     gridClass: (count) =>
       count >= 3
         ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
-        : "grid-cols-1 sm:grid-cols-2",
+        : count === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1",
   },
   INDIVIDUALS: {
     boxClass: "h-20 sm:h-24",
     logoClass: "max-h-[56px] max-w-[130px] max-sm:max-h-[48px] max-sm:max-w-[115px]",
-    gridClass: () => "grid-cols-2 sm:grid-cols-3 md:grid-cols-4",
+    gridClass: (count) =>
+      count >= 3
+        ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
+        : count === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1",
+  },
+  WEBSITE_PARTNER: {
+    boxClass: "h-24 sm:h-28",
+    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
+  },
+  EVENT_PARTNER: {
+    boxClass: "h-24 sm:h-28",
+    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
+  },
+  HOSPITALITY_PARTNER: {
+    boxClass: "h-24 sm:h-28",
+    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
+  },
+  CUSTOM_PARTNER: {
+    boxClass: "h-24 sm:h-28",
+    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
   },
 };
+
+type PartnerColumn = {
+  id: string;
+  tierKey: SponsorTier;
+  label: string;
+  accent: string;
+  sponsors: PublicSponsor[];
+};
+
+const CUSTOM_PARTNER_ACCENTS = ["#665869", "#7d4e57", "#2b5c6b", "#4e6b3d"] as const;
+
+function partnerGridLayout(count: number): { wrapperClass: string; cellClass: string } {
+  if (count === 1) {
+    return {
+      wrapperClass: "grid grid-cols-1 overflow-hidden rounded-rasa border border-line bg-white",
+      cellClass: "p-6 sm:p-8",
+    };
+  }
+  if (count === 2) {
+    return {
+      wrapperClass:
+        "grid grid-cols-1 gap-px overflow-hidden rounded-rasa border border-line bg-line sm:grid-cols-2",
+      cellClass: "bg-white p-6 sm:p-8",
+    };
+  }
+  if (count === 3) {
+    return {
+      wrapperClass:
+        "grid grid-cols-1 gap-px overflow-hidden rounded-rasa border border-line bg-line md:grid-cols-3",
+      cellClass: "bg-white p-6 sm:p-8",
+    };
+  }
+  if (count === 4) {
+    return {
+      wrapperClass:
+        "grid grid-cols-1 gap-px overflow-hidden rounded-rasa border border-line bg-line sm:grid-cols-2 lg:grid-cols-4",
+      cellClass: "bg-white p-6 sm:p-8",
+    };
+  }
+  return {
+    wrapperClass: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3",
+    cellClass: "rounded-rasa border border-line bg-white p-6 sm:p-8",
+  };
+}
 
 export function SponsorsShowcase() {
   const [sponsors, setSponsors] = useState<PublicSponsor[] | null>(null);
@@ -78,6 +154,43 @@ export function SponsorsShowcase() {
     })).filter((group) => group.sponsors.length > 0);
   }, [sponsors]);
 
+  const partnerColumns = useMemo<PartnerColumn[]>(() => {
+    if (!sponsors) return [];
+
+    const presetCols: PartnerColumn[] = PARTNER_TIERS.map((tier) => ({
+      id: tier.key,
+      tierKey: tier.key,
+      label: tier.label,
+      accent: tier.accent,
+      sponsors: sponsors.filter((s) => s.tier === tier.key),
+    })).filter((col) => col.sponsors.length > 0);
+
+    const customBuckets = new Map<string, { label: string; sponsors: PublicSponsor[] }>();
+    for (const s of sponsors) {
+      if (s.tier !== "CUSTOM_PARTNER") continue;
+      const rawLabel = (s.partnerLabel || "Partner").trim();
+      const normKey = rawLabel.toLowerCase();
+      const existing = customBuckets.get(normKey);
+      if (existing) {
+        existing.sponsors.push(s);
+      } else {
+        customBuckets.set(normKey, { label: rawLabel, sponsors: [s] });
+      }
+    }
+
+    const customCols: PartnerColumn[] = Array.from(customBuckets.entries()).map(
+      ([normKey, bucket], index) => ({
+        id: `custom-${normKey}`,
+        tierKey: "CUSTOM_PARTNER",
+        label: bucket.label,
+        accent: CUSTOM_PARTNER_ACCENTS[index % CUSTOM_PARTNER_ACCENTS.length],
+        sponsors: bucket.sponsors,
+      }),
+    );
+
+    return [...presetCols, ...customCols];
+  }, [sponsors]);
+
   if (sponsors === null) {
     return (
       <div className="rounded-rasa border border-line bg-white p-6 text-sm text-muted">
@@ -86,7 +199,7 @@ export function SponsorsShowcase() {
     );
   }
 
-  if (grouped.length === 0) {
+  if (grouped.length === 0 && partnerColumns.length === 0) {
     return (
       <div className="rounded-rasa border border-line bg-white p-6 text-sm text-muted">
         Sponsors will be announced soon.
@@ -94,46 +207,95 @@ export function SponsorsShowcase() {
     );
   }
 
-  return (
-    <div className="divide-y divide-line overflow-hidden rounded-rasa border border-line bg-white">
-      {grouped.map((group) => {
-        const scale = TIER_SCALE[group.key];
-        return (
-          <div key={group.key} className="p-6 sm:p-8">
-            <div className="mb-5 flex items-center gap-2.5">
-              <span
-                className="inline-block size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: group.accent }}
-                aria-hidden="true"
-              />
-              <h3 className="font-lab text-[0.95rem] font-semibold uppercase tracking-[0.09em] text-plum">
-                {group.label}
-              </h3>
-            </div>
+  const partnerLayout = partnerGridLayout(partnerColumns.length);
 
-            <div className={`grid items-center gap-6 sm:gap-10 ${scale.gridClass(group.sponsors.length)}`}>
-              {group.sponsors.map((sponsor) => {
-                const src = resolveSponsorLogoUrl(sponsor.logoUrl);
-                if (!src) return null;
-                return (
-                  <div
-                    key={sponsor.id}
-                    className={`flex w-full items-center justify-center px-2 ${scale.boxClass}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt={`${sponsor.name} — ${group.label}`}
-                      loading="lazy"
-                      className={`block h-auto w-auto object-contain ${scale.logoClass}`}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+  return (
+    <div className="space-y-6">
+      {grouped.length > 0 ? (
+        <div className="divide-y divide-line overflow-hidden rounded-rasa border border-line bg-white">
+          {grouped.map((group) => {
+            const scale = TIER_SCALE[group.key];
+            return (
+              <div key={group.key} className="p-6 sm:p-8">
+                <div className="mb-5 flex items-center gap-2.5">
+                  <span
+                    className="inline-block size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: group.accent }}
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-lab text-[0.95rem] font-semibold uppercase tracking-[0.09em] text-plum">
+                    {group.label}
+                  </h3>
+                </div>
+
+                <div className={`grid items-center gap-6 sm:gap-10 ${scale.gridClass(group.sponsors.length)}`}>
+                  {group.sponsors.map((sponsor) => {
+                    const src = resolveSponsorLogoUrl(sponsor.logoUrl);
+                    if (!src) return null;
+                    return (
+                      <div
+                        key={sponsor.id}
+                        className={`flex w-full items-center justify-center px-2 ${scale.boxClass}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt={`${sponsor.name} — ${group.label}`}
+                          loading="lazy"
+                          className={`block h-auto w-auto object-contain ${scale.logoClass}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {partnerColumns.length > 0 ? (
+        <div className={partnerLayout.wrapperClass}>
+          {partnerColumns.map((col) => {
+            const scale = TIER_SCALE[col.tierKey];
+            return (
+              <div key={col.id} className={partnerLayout.cellClass}>
+                <div className="mb-5 flex items-center gap-2.5">
+                  <span
+                    className="inline-block size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: col.accent }}
+                    aria-hidden="true"
+                  />
+                  <h3 className="font-lab text-[0.95rem] font-semibold uppercase tracking-[0.09em] text-plum">
+                    {col.label}
+                  </h3>
+                </div>
+
+                <div className={`grid items-center gap-6 ${scale.gridClass(col.sponsors.length)}`}>
+                  {col.sponsors.map((sponsor) => {
+                    const src = resolveSponsorLogoUrl(sponsor.logoUrl);
+                    if (!src) return null;
+                    return (
+                      <div
+                        key={sponsor.id}
+                        className={`flex w-full items-center justify-center px-2 ${scale.boxClass}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt={`${sponsor.name} — ${col.label}`}
+                          loading="lazy"
+                          className={`block h-auto w-auto object-contain ${scale.logoClass}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
