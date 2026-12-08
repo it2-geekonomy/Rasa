@@ -19,23 +19,23 @@ const TIER_SCALE: Record<
   }
 > = {
   TITLE_SPONSOR: {
-    boxClass: "h-40 sm:h-48",
-    logoClass: "max-h-[140px] max-w-[340px] max-sm:max-h-[110px] max-sm:max-w-[260px]",
+    boxClass: "h-44 sm:h-52",
+    logoClass: "max-h-[175px] max-w-[440px] max-sm:max-h-[124px] max-sm:max-w-[300px]",
     gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   RASA_PARTNER: {
-    boxClass: "h-36 sm:h-44",
-    logoClass: "max-h-[124px] max-w-[300px] max-sm:max-h-[96px] max-sm:max-w-[240px]",
+    boxClass: "h-40 sm:h-48",
+    logoClass: "max-h-[150px] max-w-[380px] max-sm:max-h-[112px] max-sm:max-w-[270px]",
     gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   ROOTS_PARTNER: {
-    boxClass: "h-32 sm:h-40",
-    logoClass: "max-h-[112px] max-w-[260px] max-sm:max-h-[92px] max-sm:max-w-[215px]",
+    boxClass: "h-36 sm:h-44",
+    logoClass: "max-h-[135px] max-w-[330px] max-sm:max-h-[104px] max-sm:max-w-[250px]",
     gridClass: (count) => (count > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"),
   },
   RHYTHM_PARTNER: {
-    boxClass: "h-28 sm:h-36",
-    logoClass: "max-h-[88px] max-w-[195px] max-sm:max-h-[72px] max-sm:max-w-[165px]",
+    boxClass: "h-24 sm:h-32",
+    logoClass: "max-h-[80px] max-w-[195px] max-sm:max-h-[66px] max-sm:max-w-[160px]",
     gridClass: (count) =>
       count >= 3
         ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
@@ -44,8 +44,8 @@ const TIER_SCALE: Record<
           : "grid-cols-1",
   },
   RAAGA_PARTNER: {
-    boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[68px] max-w-[155px] max-sm:max-h-[56px] max-sm:max-w-[135px]",
+    boxClass: "h-20 sm:h-24",
+    logoClass: "max-h-[58px] max-w-[140px] max-sm:max-h-[50px] max-sm:max-w-[120px]",
     gridClass: (count) =>
       count >= 3
         ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
@@ -54,8 +54,8 @@ const TIER_SCALE: Record<
           : "grid-cols-1",
   },
   INDIVIDUALS: {
-    boxClass: "h-20 sm:h-24",
-    logoClass: "max-h-[56px] max-w-[130px] max-sm:max-h-[48px] max-sm:max-w-[115px]",
+    boxClass: "h-16 sm:h-20",
+    logoClass: "max-h-[46px] max-w-[115px] max-sm:max-h-[42px] max-sm:max-w-[100px]",
     gridClass: (count) =>
       count >= 3
         ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
@@ -64,23 +64,23 @@ const TIER_SCALE: Record<
           : "grid-cols-1",
   },
   WEBSITE_PARTNER: {
-    boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    boxClass: "h-20 sm:h-24",
+    logoClass: "max-h-[64px] max-w-[150px] max-sm:max-h-[54px] max-sm:max-w-[130px]",
     gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
   },
   EVENT_PARTNER: {
-    boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    boxClass: "h-20 sm:h-24",
+    logoClass: "max-h-[64px] max-w-[150px] max-sm:max-h-[54px] max-sm:max-w-[130px]",
     gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
   },
   HOSPITALITY_PARTNER: {
-    boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    boxClass: "h-20 sm:h-24",
+    logoClass: "max-h-[64px] max-w-[150px] max-sm:max-h-[54px] max-sm:max-w-[130px]",
     gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
   },
   CUSTOM_PARTNER: {
-    boxClass: "h-24 sm:h-28",
-    logoClass: "max-h-[84px] max-w-[190px] max-sm:max-h-[70px] max-sm:max-w-[160px]",
+    boxClass: "h-20 sm:h-24",
+    logoClass: "max-h-[64px] max-w-[150px] max-sm:max-h-[54px] max-sm:max-w-[130px]",
     gridClass: (count) => (count > 1 ? "grid-cols-2" : "grid-cols-1"),
   },
 };
