@@ -326,7 +326,7 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                 <strong className="font-display text-lg text-emerald-700 tabular-nums">
                   {fmtNum(data.realtime?.activeUsers ?? 0)}
                 </strong>{" "}
-                active visitors right now
+                active visitors right now.
               </span>
             </div>
             {data.realtime?.activePages.length ? (
