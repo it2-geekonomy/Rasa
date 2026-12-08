@@ -5,14 +5,96 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      target:
+        description: Which services to build and deploy
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - frontend
+          - backend
 
 concurrency:
   group: rasa-ci-cd-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      nginx: ${{ steps.filter.outputs.nginx }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changes
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TARGET="${{ inputs.target || 'all' }}"
+            case "$TARGET" in
+              frontend)
+                echo "backend=false" >> "$GITHUB_OUTPUT"
+                echo "frontend=true" >> "$GITHUB_OUTPUT"
+                echo "nginx=false" >> "$GITHUB_OUTPUT"
+                ;;
+              backend)
+                echo "backend=true" >> "$GITHUB_OUTPUT"
+                echo "frontend=false" >> "$GITHUB_OUTPUT"
+                echo "nginx=false" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "backend=true" >> "$GITHUB_OUTPUT"
+                echo "frontend=true" >> "$GITHUB_OUTPUT"
+                echo "nginx=true" >> "$GITHUB_OUTPUT"
+                ;;
+            esac
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff-tree --no-commit-id --name-only -r "$AFTER")
+          else
+            CHANGED=$(git diff --name-only "$BEFORE" "$AFTER")
+          fi
+
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          BACKEND=false
+          FRONTEND=false
+          NGINX=false
+
+          # backend/Dockerfile also copies artists.json and img-map.ts
+          if echo "$CHANGED" | grep -qE '^(backend/|frontend/public/data/artists\.json$|frontend/lib/rasa/img-map\.ts$|docker-compose\.prod\.yml$|\.github/workflows/ci-cd\.yml$)'; then
+            BACKEND=true
+          fi
+
+          if echo "$CHANGED" | grep -qE '^(frontend/|docker-compose\.prod\.yml$|\.github/workflows/ci-cd\.yml$)'; then
+            FRONTEND=true
+          fi
+
+          if echo "$CHANGED" | grep -qE '^(nginx/|docker-compose\.prod\.yml$)'; then
+            NGINX=true
+          fi
+
+          echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
+          echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
+          echo "nginx=$NGINX" >> "$GITHUB_OUTPUT"
+
   build-backend:
     name: Build Backend
+    needs: detect-changes
+    if: needs.detect-changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -42,6 +124,8 @@ jobs:
 
   build-frontend:
     name: Build Frontend
+    needs: detect-changes
+    if: needs.detect-changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -69,11 +153,16 @@ jobs:
 
   deploy:
     name: Deploy to Production Server
-    needs: [build-backend, build-frontend]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [detect-changes, build-backend, build-frontend]
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      (needs.build-backend.result == 'success' || needs.build-backend.result == 'skipped') &&
+      (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped') &&
+      (needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.nginx == 'true')
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH & Prune Build Cache
+      - name: Deploy via SSH & Prune Old Cache
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -90,12 +179,28 @@ jobs:
             git fetch origin
             git pull --ff-only origin main
 
-            echo "=== Building and restarting backend & frontend ==="
-            docker compose -f docker-compose.prod.yml up -d --build --remove-orphans backend frontend
-            docker compose -f docker-compose.prod.yml up -d nginx
+            SERVICES=""
+            if [ "${{ needs.detect-changes.outputs.backend }}" = "true" ]; then
+              SERVICES="$SERVICES backend"
+            fi
+            if [ "${{ needs.detect-changes.outputs.frontend }}" = "true" ]; then
+              SERVICES="$SERVICES frontend"
+            fi
+            SERVICES="${SERVICES# }"
 
-            echo "=== Pruning Docker build cache ==="
-            docker builder prune -af
+            if [ -n "$SERVICES" ]; then
+              echo "=== Building and restarting: $SERVICES ==="
+              docker compose -f docker-compose.prod.yml up -d --build --remove-orphans $SERVICES
+            fi
+
+            if [ "${{ needs.detect-changes.outputs.nginx }}" = "true" ]; then
+              echo "=== Reloading nginx ==="
+              docker compose -f docker-compose.prod.yml up -d nginx
+            fi
+
+            echo "=== Pruning stale Docker cache (>72h) ==="
+            docker image prune -f || true
+            docker builder prune -f --filter "until=72h" || true
 
             echo "=== Running containers & disk usage ==="
             docker ps
