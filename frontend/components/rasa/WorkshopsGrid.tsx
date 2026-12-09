@@ -14,6 +14,7 @@ import { WhatsAppIconLink } from "@/components/rasa/WhatsAppIconLink";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
+import { ga4ItemFromEventId, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { programmeBrowseHref, stashProgrammeFocus } from "@/lib/rasa/programme-link";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
@@ -159,6 +160,13 @@ export function WorkshopsGrid() {
 
         setComboSession(combo);
         setWorkshops(items);
+        if (items.length) {
+          ga4ViewItemList(
+            "workshops_page",
+            "Festival workshops",
+            items.map((w) => ga4ItemFromEventId(w.id, { price: w.price, quantity: 1 })),
+          );
+        }
       })
       .catch(() => null)
       .finally(() => {

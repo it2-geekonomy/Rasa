@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { bookingPathForEvent, isAuditoriumTicketEvent } from "@/lib/rasa/booking-events";
@@ -13,6 +13,7 @@ import { AuditoriumSeatMap } from "./AuditoriumSeatMap";
 import { BookingCartReview } from "./BookingCartReview";
 import { formatInr, seatPriceInr } from "@/lib/rasa/booking-pricing";
 import { AUDITORIUM_SEATS, parseSeatId } from "@/lib/rasa/auditorium-seats";
+import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItem } from "@/lib/rasa/ga4-ecommerce";
 
 type Step = "event" | "seats" | "cart";
 
@@ -24,6 +25,7 @@ export function BookingExperience() {
   const [eventId, setEventId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Set<string>>(new Set());
   const { setEventSeats, lineForEvent, lines, cartTotal, seatCount } = useBookingCart();
+  const gaViewedEvent = useRef<string | null>(null);
 
   const goToEventList = useCallback(() => {
     setEventId(null);
@@ -50,6 +52,7 @@ export function BookingExperience() {
       const existing = lineForEvent(id);
       setDraft(new Set(seatIdsFromLine(existing)));
       setStep("seats");
+      ga4SelectItem(ga4ItemFromEventId(id), "auditorium_booking", "Auditorium tickets");
       router.replace(bookingPathForEvent(id), { scroll: false });
     },
     [lineForEvent, router],
@@ -70,6 +73,13 @@ export function BookingExperience() {
     setDraft(new Set(seatIdsFromLine(lineForEvent(id))));
     setStep("seats");
   }, [searchParams, lineForEvent, eventId, step]);
+
+  useEffect(() => {
+    if (step !== "seats" || !eventId || !active) return;
+    if (gaViewedEvent.current === eventId) return;
+    gaViewedEvent.current = eventId;
+    ga4ViewItem(ga4ItemFromEventId(eventId, { quantity: 1 }));
+  }, [step, eventId, active]);
 
   const toggleSeat = useCallback((id: string) => {
     setDraft((prev) => {

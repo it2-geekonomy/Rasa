@@ -8,6 +8,7 @@ import { BookingSeatSheet } from "@/components/rasa/booking/BookingSeatSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { PlanSidebar } from "@/components/rasa/PlanSidebar";
 import { PROGRAMME_TICKET_SLUG } from "@/lib/rasa/booking-events";
+import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { FUSION_INCLUDED_EVENT_IDS, useBookingCart } from "@/contexts/booking-cart-context";
 import { publicApi } from "@/lib/public-api";
 import { btn, card, lab, wrapTight } from "@/lib/rasa/ui";
@@ -112,6 +113,15 @@ export function BookingLive() {
         }
         next.sort((a, b) => a.session.startAt.localeCompare(b.session.startAt));
         setOffers(next);
+        if (next.length) {
+          ga4ViewItemList(
+            "auditorium_tickets",
+            "Auditorium seat-based shows",
+            next.map((o) =>
+              ga4ItemFromEventId(o.catalogId, { price: Number(o.session.price ?? 0), quantity: 1 }),
+            ),
+          );
+        }
       })
       .catch((caught) => {
         if (!cancel) setError(caught instanceof Error ? caught.message : "Could not load shows");
@@ -185,7 +195,17 @@ export function BookingLive() {
                 <button
                   key={item.session.id}
                   type="button"
-                  onClick={() => setActiveCatalogId(item.catalogId)}
+                  onClick={() => {
+                    ga4SelectItem(
+                      ga4ItemFromEventId(item.catalogId, {
+                        price: Number(item.session.price ?? 0),
+                        quantity: 1,
+                      }),
+                      "auditorium_tickets",
+                      "Auditorium seat-based shows",
+                    );
+                    setActiveCatalogId(item.catalogId);
+                  }}
                   className="group relative h-full w-full text-left [perspective:1200px] focus:outline-none"
                 >
                   <div
