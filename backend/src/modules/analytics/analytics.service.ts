@@ -208,7 +208,7 @@ export class AnalyticsService {
               inListFilter: { values: [...GA4_BOOKING_FUNNEL_EVENTS] },
             },
           },
-        }),
+        }).catch(() => ({ rows: [] as Ga4Row[] })),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
           dimensions: [{ name: 'date' }],

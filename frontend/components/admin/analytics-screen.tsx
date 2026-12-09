@@ -75,16 +75,52 @@ type Ga4Payload = {
   }>;
 };
 
-const BOOKING_FUNNEL_LABELS: Record<string, string> = {
-  view_item_list: "View item list",
-  view_item: "View item",
-  select_item: "Select item",
-  add_to_cart: "Add to cart",
-  begin_checkout: "Begin checkout",
-  payment_initiated: "Payment initiated",
-  payment_failed: "Payment failed",
-  purchase: "Purchase",
-};
+const BOOKING_FUNNEL_STEPS: Array<{
+  eventName: string;
+  title: string;
+  description: string;
+}> = [
+  {
+    eventName: "view_item_list",
+    title: "View item list",
+    description: "Programme, workshops, or ticket list shown",
+  },
+  {
+    eventName: "view_item",
+    title: "View item",
+    description: "Single show or workshop opened for booking",
+  },
+  {
+    eventName: "select_item",
+    title: "Select item",
+    description: "Guest chose a specific show or session",
+  },
+  {
+    eventName: "add_to_cart",
+    title: "Add to cart",
+    description: "Seats or tickets added to cart",
+  },
+  {
+    eventName: "begin_checkout",
+    title: "Begin checkout",
+    description: "Checkout or seat details step started",
+  },
+  {
+    eventName: "payment_initiated",
+    title: "Payment initiated",
+    description: "Razorpay payment screen opened",
+  },
+  {
+    eventName: "payment_failed",
+    title: "Payment failed",
+    description: "Payment cancelled or could not be verified",
+  },
+  {
+    eventName: "purchase",
+    title: "Purchase",
+    description: "Payment confirmed",
+  },
+];
 
 const RANGES: Array<{ id: RangeKey; label: string }> = [
   { id: "today", label: "Today" },
@@ -405,64 +441,77 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             />
           </div>
 
-          <Panel title="Booking funnel (GA4 ecommerce)">
-            <p className="mb-4 text-xs text-muted">
-              Events sent from the public site via GTM. Map these event names in{" "}
-              <strong>{data.gtmContainerId}</strong> to GA4 ecommerce tags.
+          <Panel title="Booking funnel">
+            <p className="mb-4 text-sm text-muted">
+              Ecommerce steps reported by GA4 for the selected date range. Forward matching tags in{" "}
+              {data.gtmContainerId} if counts stay empty after guests book on the live site.
             </p>
-            {(data.bookingFunnel ?? []).length > 0 ? (
-              <ul className="grid gap-2.5 text-sm">
-                {(data.bookingFunnel ?? []).map((ev) => {
-                  const maxEv = Math.max(
-                    1,
-                    ...(data.bookingFunnel ?? []).map((x) => x.count),
-                  );
-                  const pct = Math.round((ev.count / maxEv) * 100);
-                  const label =
-                    BOOKING_FUNNEL_LABELS[ev.eventName] ??
-                    ev.eventName.replace(/_/g, " ");
-                  return (
-                    <li key={ev.eventName} className="grid gap-1">
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
-                        <span className="font-medium text-plum">
-                          <code className="rounded bg-tint px-1.5 py-0.5 font-mono text-[11px] text-plum/90">
-                            {ev.eventName}
-                          </code>
-                          <span className="ml-2 font-sans">{label}</span>
-                        </span>
-                        <span className="text-muted tabular-nums">
-                          {fmtNum(ev.count)} in range
-                          {ev.realtimeCount > 0 ? (
-                            <span className="text-emerald-700">
-                              {" "}
-                              · {fmtNum(ev.realtimeCount)} last 30m
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-xs text-muted">
+                    <th className="py-2 pr-3 font-medium">Step</th>
+                    <th className="hidden py-2 pr-3 font-medium sm:table-cell">What it means</th>
+                    <th className="py-2 px-3 text-right font-medium">Events</th>
+                    <th className="py-2 pl-3 text-right font-medium">Last 30 min</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {BOOKING_FUNNEL_STEPS.map((step, index) => {
+                    const row = (data.bookingFunnel ?? []).find(
+                      (e) => e.eventName === step.eventName,
+                    );
+                    const count = row?.count ?? 0;
+                    const live = row?.realtimeCount ?? 0;
+                    const maxCount = Math.max(
+                      1,
+                      ...(data.bookingFunnel ?? []).map((x) => x.count),
+                    );
+                    const share = count > 0 ? Math.round((count / maxCount) * 100) : 0;
+                    return (
+                      <tr key={step.eventName}>
+                        <td className="py-3 pr-3">
+                          <div className="flex items-start gap-2.5">
+                            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-tint font-lab text-[11px] font-bold text-plum">
+                              {index + 1}
                             </span>
-                          ) : null}
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-tint">
-                        <div
-                          className={`h-full rounded-full ${
-                            ev.eventName === "purchase"
-                              ? "bg-emerald-600"
-                              : ev.eventName === "payment_failed"
-                                ? "bg-burg/80"
-                                : "bg-plum"
-                          }`}
-                          style={{ width: `${ev.count > 0 ? Math.max(pct, 6) : 0}%` }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">
-                No booking funnel events in this period yet. They appear after GTM forwards{" "}
-                <code className="text-xs">view_item_list</code>, <code className="text-xs">purchase</code>, and the
-                other ecommerce events from the site dataLayer.
-              </p>
-            )}
+                            <div>
+                              <p className="font-medium text-plum">{step.title}</p>
+                              <p className="mt-0.5 text-xs text-muted sm:hidden">{step.description}</p>
+                              <div className="mt-1.5 h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-tint">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    step.eventName === "purchase"
+                                      ? "bg-emerald-600"
+                                      : step.eventName === "payment_failed"
+                                        ? "bg-burg/70"
+                                        : "bg-plum/80"
+                                  }`}
+                                  style={{ width: `${share > 0 ? Math.max(share, 8) : 0}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="hidden py-3 pr-3 text-xs text-muted sm:table-cell">
+                          {step.description}
+                        </td>
+                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-plum">
+                          {fmtNum(count)}
+                        </td>
+                        <td className="py-3 pl-3 text-right tabular-nums text-muted">
+                          {live > 0 ? (
+                            <span className="font-medium text-emerald-700">{fmtNum(live)}</span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </Panel>
 
           {/* Traffic Chart (Daily History or Live 30m Timeline) */}

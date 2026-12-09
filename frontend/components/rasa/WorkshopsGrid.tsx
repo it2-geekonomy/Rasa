@@ -14,7 +14,7 @@ import { WhatsAppIconLink } from "@/components/rasa/WhatsAppIconLink";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
-import { ga4ItemFromEventId, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
+import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { programmeBrowseHref, stashProgrammeFocus } from "@/lib/rasa/programme-link";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
@@ -294,7 +294,14 @@ export function WorkshopsGrid() {
                       className={`min-h-9 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.82rem] font-bold text-white transition-colors ${
                         ticketCount > 0 ? "bg-plum hover:bg-plum/90" : "bg-burg hover:bg-burg-d"
                       }`}
-                      onClick={() => setBookingItem(e)}
+                      onClick={() => {
+                        ga4SelectItem(
+                          ga4ItemFromEventId(e.id, { price: e.price, quantity: 1 }),
+                          "workshops_page",
+                          "Festival workshops",
+                        );
+                        setBookingItem(e);
+                      }}
                     >
                       {ticketCount > 0
                         ? `In cart (${ticketCount})`
