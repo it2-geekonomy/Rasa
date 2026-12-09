@@ -26,6 +26,7 @@ import {
   payBookingsSequentially,
   type SingleBookingResult,
 } from "@/lib/rasa/cart-checkout";
+import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
 type Props = {
@@ -129,6 +130,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
 
     setBusy(true);
     setError(null);
+    ga4BeginCheckout(ga4ItemsFromCartLines(lines), cartTotal);
     let created: SingleBookingResult[] | null = null;
     try {
       created = await holdAndCreateCartBookings({
@@ -139,7 +141,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       });
       setResult(created);
 
-      await payBookingsSequentially(created);
+      await payBookingsSequentially(created, lines);
       const loaded = await loadCartPasses(created.map((c) => c.booking));
       setPasses(loaded);
       clearCart(false);
@@ -223,7 +225,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         setBusy(true);
                         setError(null);
                         try {
-                          await payBookingsSequentially(result);
+                          await payBookingsSequentially(result, lines);
                           const loaded = await loadCartPasses(result.map((c) => c.booking));
                           setPasses(loaded);
                           clearCart(false);

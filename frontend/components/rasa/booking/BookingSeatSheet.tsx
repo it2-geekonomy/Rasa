@@ -19,6 +19,13 @@ import {
 } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
 import { AuditoriumSeatMap, type LiveSeat } from "./AuditoriumSeatMap";
+import {
+  ga4BeginCheckout,
+  ga4ItemFromEventId,
+  ga4Purchase,
+  ga4ViewItem,
+} from "@/lib/rasa/ga4-ecommerce";
+import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
 const MAX_SEATS = 10;
@@ -110,10 +117,18 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   const [result, setResult] = useState<BookingResult | null>(null);
   const [pass, setPass] = useState<PassBooking | null>(null);
   const holdRef = useRef<string | null>(null);
+  const gaViewedEvent = useRef<string | null>(null);
 
   useEffect(() => {
     holdRef.current = holdToken;
   }, [holdToken]);
+
+  useEffect(() => {
+    if (!open || !eventId || !ev) return;
+    if (gaViewedEvent.current === eventId) return;
+    gaViewedEvent.current = eventId;
+    ga4ViewItem(ga4ItemFromEventId(eventId, { quantity: 1 }));
+  }, [open, eventId, ev]);
 
   const release = useCallback(async (token: string, id: string) => {
     await publicApi(`/sessions/${id}/holds/release`, {
@@ -327,6 +342,12 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
         body: { eventSeatIds: picked.map((seat) => seat.eventSeatId) },
       });
       setHoldToken(hold.holdToken);
+      if (ev) {
+        const items = picked.map((seat) =>
+          ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
+        );
+        ga4BeginCheckout(items, total);
+      }
       setStep("details");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not hold those seats");
@@ -349,6 +370,10 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     if (!sessionId || !holdToken) return;
     setBusy(true);
     setError(null);
+    const analyticsItems =
+      ev?.id
+        ? picked.map((seat) => ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }))
+        : [];
     try {
       const created = await publicApi<BookingResult>("/bookings", {
         method: "POST",
@@ -369,11 +394,18 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
       );
       setStep("done");
       if (created.checkout) {
-        openCheckout(created, {
-          onPaid: () => loadPasses(created.booking.id, created.booking.customerEmail),
-          onError: (message) => setError(message),
-        });
+        try {
+          await openRazorpayForBookings([created], { items: analyticsItems });
+          await loadPasses(created.booking.id, created.booking.customerEmail);
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
+        }
       } else {
+        ga4Purchase({
+          transactionId: created.booking.bookingReference,
+          value: Number(created.booking.totalAmount ?? 0),
+          items: analyticsItems,
+        });
         await loadPasses(created.booking.id, created.booking.customerEmail);
       }
     } catch (caught) {
@@ -593,12 +625,24 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                     <button
                       type="button"
                       className={`${btn} mt-5`}
-                      onClick={() =>
-                        openCheckout(result, {
-                          onPaid: () => loadPasses(result.booking.id, result.booking.customerEmail),
-                          onError: (message) => setError(message),
-                        })
-                      }
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            const items =
+                              ev?.id
+                                ? picked.map((seat) =>
+                                    ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
+                                  )
+                                : [];
+                            await openRazorpayForBookings([result], { items });
+                            await loadPasses(result.booking.id, result.booking.customerEmail);
+                          } catch (caught) {
+                            setError(
+                              caught instanceof Error ? caught.message : "Payment could not be confirmed",
+                            );
+                          }
+                        })();
+                      }}
                     >
                       Open payment
                     </button>
@@ -726,60 +770,3 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
 }
 
 const inputClass = "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal text-ink";
-
-type RazorpayHandler = {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-};
-
-function openCheckout(
-  result: BookingResult,
-  handlers: { onPaid: () => Promise<void>; onError: (message: string) => void },
-) {
-  const checkout = result.checkout;
-  if (!checkout || typeof window === "undefined") return;
-  const start = () => {
-    const Razorpay = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
-    if (!Razorpay) return;
-    const client = new Razorpay({
-      key: checkout.keyId,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      order_id: checkout.orderId,
-      name: "RASA Festival 2027",
-      description:
-        checkout.description ?? `RASA · ${result.booking.bookingReference}`,
-      notes: checkout.notes ?? {
-        source: "rasa",
-        project: "RASA Festival",
-        bookingId: result.booking.id,
-        bookingReference: result.booking.bookingReference,
-      },
-      handler: async (response: RazorpayHandler) => {
-        try {
-          await publicApi("/payments/verify", {
-            method: "POST",
-            body: {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            },
-          });
-          await handlers.onPaid();
-        } catch (caught) {
-          handlers.onError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
-        }
-      },
-    });
-    client.open();
-  };
-  if ((window as Window & { Razorpay?: unknown }).Razorpay) {
-    start();
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = "https://checkout.razorpay.com/v1/checkout.js";
-  script.onload = start;
-  document.body.appendChild(script);
-}

@@ -49,6 +49,17 @@ export const PROGRAMME_REGISTRATION_SLUG: Record<string, string> = {
   u12: "meet-the-rasa-artists",
 };
 
+const CATALOG_ID_TO_SLUG: Record<string, string> = {
+  ...PROGRAMME_TICKET_SLUG,
+  ...PROGRAMME_WORKSHOP_SLUG,
+  ...PROGRAMME_REGISTRATION_SLUG,
+};
+
+/** Public slug for GA4 `item_id` (programme catalogue ids). */
+export function eventSlugFromCatalogId(eventId: string): string | undefined {
+  return CATALOG_ID_TO_SLUG[eventId];
+}
+
 /** Workshop WhatsApp contact numbers keyed by workshop slug. */
 export const WORKSHOP_WHATSAPP_BY_SLUG: Record<string, string> = {
   "kolu-kalaripayattu": "918618512761",

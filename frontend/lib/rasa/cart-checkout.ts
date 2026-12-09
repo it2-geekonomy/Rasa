@@ -1,4 +1,6 @@
+import type { BookingLine } from "@/contexts/booking-cart-context";
 import { publicApi } from "@/lib/public-api";
+import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
 import type { PassBooking } from "@/components/rasa/booking/TicketPasses";
 
 export type CartCheckoutItem = {
@@ -140,80 +142,9 @@ export async function loadCartPasses(
   return results.filter((p) => p.bookingStatus === "CONFIRMED");
 }
 
-function loadRazorpayScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if ((window as Window & { Razorpay?: unknown }).Razorpay) return Promise.resolve();
-  return new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve();
-    document.body.appendChild(script);
-  });
-}
-
 export async function payBookingsSequentially(
   results: SingleBookingResult[],
+  cartLines?: BookingLine[],
 ): Promise<void> {
-  const payable = results.filter((r) => Boolean(r.checkout));
-  if (!payable.length) return;
-  await loadRazorpayScript();
-
-  const Razorpay = (
-    window as Window & {
-      Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-    }
-  ).Razorpay;
-  if (!Razorpay) {
-    throw new Error("Razorpay checkout is unavailable. Please refresh and try again.");
-  }
-
-  // With a cart order, all bookings are aggregated into checkout for results[0].
-  const first = payable[0];
-  const checkout = first.checkout;
-  if (!checkout) return;
-
-  await new Promise<void>((resolve, reject) => {
-    const options = {
-      key: checkout.keyId,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      name: "RASA Festival 2027",
-      description:
-        checkout.description ??
-        `RASA · ${results.map((r) => r.booking.bookingReference).join(" + ")}`,
-      order_id: checkout.orderId,
-      notes: checkout.notes ?? {
-        source: "rasa",
-        project: "RASA Festival",
-        bookingReferences: results.map((r) => r.booking.bookingReference).join(","),
-      },
-      handler: async (response: {
-        razorpay_payment_id: string;
-        razorpay_order_id: string;
-        razorpay_signature: string;
-      }) => {
-        try {
-          await publicApi("/payments/verify", {
-            method: "POST",
-            body: {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            },
-          });
-          resolve();
-        } catch (verifyError) {
-          reject(verifyError);
-        }
-      },
-      modal: {
-        ondismiss: () => {
-          reject(new Error("Payment was cancelled. Your tickets were not confirmed."));
-        },
-      },
-    };
-
-    const instance = new Razorpay(options);
-    instance.open();
-  });
+  await openRazorpayForBookings(results, cartLines ? { cartLines } : undefined);
 }

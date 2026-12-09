@@ -18,6 +18,12 @@ import {
   programmeFilterType,
   programmeTypeForFocusId,
 } from "@/lib/rasa/programme-link";
+import {
+  ga4ItemFromFestivalEvent,
+  ga4SelectItem,
+  ga4ViewItem,
+  ga4ViewItemList,
+} from "@/lib/rasa/ga4-ecommerce";
 import type { DayId, FestivalEvent } from "@/lib/rasa/types";
 import { wrapTight } from "@/lib/rasa/ui";
 import { publicApi } from "@/lib/public-api";
@@ -194,6 +200,8 @@ export function EventsProgram({ day: initialDay }: Props) {
   const [workshopEventId, setWorkshopEventId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const focusHandled = useRef(false);
+  const gaListKey = useRef("");
+  const gaViewedItem = useRef<string | null>(null);
   const [spotlightId, setSpotlightId] = useState<string | undefined>(() => bootFocus);
 
   useLayoutEffect(() => {
@@ -266,6 +274,18 @@ export function EventsProgram({ day: initialDay }: Props) {
   );
 
   useEffect(() => {
+    if (!list.length) return;
+    const key = `${day}:${type}:${list.map((e) => e.id).join("|")}`;
+    if (gaListKey.current === key) return;
+    gaListKey.current = key;
+    ga4ViewItemList(
+      `programme_${day}_${type}`,
+      `Programme ${dayOf(day as DayId).long} (${type})`,
+      list.map((e) => ga4ItemFromFestivalEvent(e)),
+    );
+  }, [day, type, list]);
+
+  useEffect(() => {
     const id = spotlightId;
     if (!id || focusHandled.current) return;
     if (!list.some((e) => e.id === id)) return;
@@ -275,6 +295,19 @@ export function EventsProgram({ day: initialDay }: Props) {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     clearProgrammeFocus();
   }, [spotlightId, list]);
+
+  useEffect(() => {
+    if (!spotlightId) return;
+    const match = list.find((e) => e.id === spotlightId);
+    if (!match) return;
+    if (gaViewedItem.current === spotlightId) return;
+    gaViewedItem.current = spotlightId;
+    const live = liveByEventId.get(match.id);
+    ga4ViewItem(
+      ga4ItemFromFestivalEvent(match, { price: live?.price }),
+      live?.price,
+    );
+  }, [spotlightId, list, liveItems]);
 
   const selectedTicketSessionId = ticketEventId
     ? liveByEventId.get(ticketEventId)?.sessionId ?? sessionIdFor(ticketEventId, sessionsBySlug) ?? null
@@ -387,10 +420,24 @@ export function EventsProgram({ day: initialDay }: Props) {
                 const unitPrice = liveSession?.price ?? 0;
                 const onPickTickets = isSeatBased
                   ? sessionId
-                    ? () => setTicketEventId(e.id)
+                    ? () => {
+                        ga4SelectItem(
+                          ga4ItemFromFestivalEvent(e),
+                          `programme_${day}_${type}`,
+                          `Programme ${d.long}`,
+                        );
+                        setTicketEventId(e.id);
+                      }
                     : undefined
                   : sessionId
-                    ? () => setWorkshopEventId(e.id)
+                    ? () => {
+                        ga4SelectItem(
+                          ga4ItemFromFestivalEvent(e),
+                          `programme_${day}_${type}`,
+                          `Programme ${d.long}`,
+                        );
+                        setWorkshopEventId(e.id);
+                      }
                     : undefined;
                 return (
                   <EventCard

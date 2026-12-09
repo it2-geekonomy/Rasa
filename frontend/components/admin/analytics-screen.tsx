@@ -68,6 +68,22 @@ type Ga4Payload = {
     activeUsers: number;
     sessions: number;
   }>;
+  bookingFunnel?: Array<{
+    eventName: string;
+    count: number;
+    realtimeCount: number;
+  }>;
+};
+
+const BOOKING_FUNNEL_LABELS: Record<string, string> = {
+  view_item_list: "View item list",
+  view_item: "View item",
+  select_item: "Select item",
+  add_to_cart: "Add to cart",
+  begin_checkout: "Begin checkout",
+  payment_initiated: "Payment initiated",
+  payment_failed: "Payment failed",
+  purchase: "Purchase",
 };
 
 const RANGES: Array<{ id: RangeKey; label: string }> = [
@@ -388,6 +404,66 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
               }
             />
           </div>
+
+          <Panel title="Booking funnel (GA4 ecommerce)">
+            <p className="mb-4 text-xs text-muted">
+              Events sent from the public site via GTM. Map these event names in{" "}
+              <strong>{data.gtmContainerId}</strong> to GA4 ecommerce tags.
+            </p>
+            {(data.bookingFunnel ?? []).length > 0 ? (
+              <ul className="grid gap-2.5 text-sm">
+                {(data.bookingFunnel ?? []).map((ev) => {
+                  const maxEv = Math.max(
+                    1,
+                    ...(data.bookingFunnel ?? []).map((x) => x.count),
+                  );
+                  const pct = Math.round((ev.count / maxEv) * 100);
+                  const label =
+                    BOOKING_FUNNEL_LABELS[ev.eventName] ??
+                    ev.eventName.replace(/_/g, " ");
+                  return (
+                    <li key={ev.eventName} className="grid gap-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+                        <span className="font-medium text-plum">
+                          <code className="rounded bg-tint px-1.5 py-0.5 font-mono text-[11px] text-plum/90">
+                            {ev.eventName}
+                          </code>
+                          <span className="ml-2 font-sans">{label}</span>
+                        </span>
+                        <span className="text-muted tabular-nums">
+                          {fmtNum(ev.count)} in range
+                          {ev.realtimeCount > 0 ? (
+                            <span className="text-emerald-700">
+                              {" "}
+                              · {fmtNum(ev.realtimeCount)} last 30m
+                            </span>
+                          ) : null}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-tint">
+                        <div
+                          className={`h-full rounded-full ${
+                            ev.eventName === "purchase"
+                              ? "bg-emerald-600"
+                              : ev.eventName === "payment_failed"
+                                ? "bg-burg/80"
+                                : "bg-plum"
+                          }`}
+                          style={{ width: `${ev.count > 0 ? Math.max(pct, 6) : 0}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">
+                No booking funnel events in this period yet. They appear after GTM forwards{" "}
+                <code className="text-xs">view_item_list</code>, <code className="text-xs">purchase</code>, and the
+                other ecommerce events from the site dataLayer.
+              </p>
+            )}
+          </Panel>
 
           {/* Traffic Chart (Daily History or Live 30m Timeline) */}
           <Panel title={hasHistorical ? "Daily Traffic" : "Live Activity (Last 30 Minutes)"}>

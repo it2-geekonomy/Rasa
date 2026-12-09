@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
@@ -9,6 +9,7 @@ import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion"
 import { publicApi } from "@/lib/public-api";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
+import { ga4ItemFromEventId, ga4ViewItem } from "@/lib/rasa/ga4-ecommerce";
 
 type CapacityAvailability = {
   bookingMode: string;
@@ -55,6 +56,14 @@ export function WorkshopBookingSheet({
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
   const open = Boolean(eventId && sessionId && ev);
+  const gaViewedEvent = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !eventId) return;
+    if (gaViewedEvent.current === eventId) return;
+    gaViewedEvent.current = eventId;
+    ga4ViewItem(ga4ItemFromEventId(eventId, { price: unitPrice, quantity: 1 }), unitPrice);
+  }, [open, eventId, unitPrice]);
 
   const existingSingleLine = eventId ? lineForEvent(eventId) : undefined;
   const existingComboLine = combo?.sessionId ? lineForEvent(`combo-${combo.sessionId}`) : undefined;
