@@ -43,19 +43,19 @@ const TIER_SCALE: Record<
   },
   WEBSITE_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-10 w-auto max-w-[min(100%,120px)] sm:h-11 sm:max-w-[min(100%,140px)]",
+    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
   },
   EVENT_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-10 w-auto max-w-[min(100%,120px)] sm:h-11 sm:max-w-[min(100%,140px)]",
+    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
   },
   HOSPITALITY_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-10 w-auto max-w-[min(100%,120px)] sm:h-11 sm:max-w-[min(100%,140px)]",
+    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
   },
   CUSTOM_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-10 w-auto max-w-[min(100%,120px)] sm:h-11 sm:max-w-[min(100%,140px)]",
+    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
   },
 };
 
