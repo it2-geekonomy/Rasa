@@ -77,7 +77,24 @@ export type Ga4DashboardPayload = {
     activeUsers: number;
     sessions: number;
   }>;
+  /** Ecommerce funnel events pushed from the Next.js site via GTM dataLayer. */
+  bookingFunnel?: Array<{
+    eventName: string;
+    count: number;
+    realtimeCount: number;
+  }>;
 };
+
+export const GA4_BOOKING_FUNNEL_EVENTS = [
+  'view_item_list',
+  'view_item',
+  'select_item',
+  'add_to_cart',
+  'begin_checkout',
+  'payment_initiated',
+  'payment_failed',
+  'purchase',
+] as const;
 
 const RANGE_TO_START: Record<Ga4RangeKey, string> = {
   today: 'today',
@@ -139,6 +156,8 @@ export class AnalyticsService {
         realtimeLocationsRes,
         realtimeTimelineRes,
         realtimeEventsRes,
+        realtimeBookingFunnelRes,
+        bookingFunnelRes,
         dailyRes,
         pagesRes,
         channelsRes,
@@ -168,6 +187,28 @@ export class AnalyticsService {
           metrics: [{ name: 'eventCount' }],
           limit: 12,
         }).catch(() => null),
+        this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          dimensionFilter: {
+            filter: {
+              fieldName: 'eventName',
+              inListFilter: { values: [...GA4_BOOKING_FUNNEL_EVENTS] },
+            },
+          },
+          limit: 20,
+        }).catch(() => null),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          dimensionFilter: {
+            filter: {
+              fieldName: 'eventName',
+              inListFilter: { values: [...GA4_BOOKING_FUNNEL_EVENTS] },
+            },
+          },
+        }),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
           dimensions: [{ name: 'date' }],
@@ -270,6 +311,22 @@ export class AnalyticsService {
       const countEvent = (name: string) =>
         realtimeEvents.find((e) => e.eventName === name)?.count ?? 0;
 
+      const historicalBookingCounts = new Map<string, number>();
+      for (const row of bookingFunnelRes.rows ?? []) {
+        const name = row.dimensionValues?.[0]?.value;
+        if (name) historicalBookingCounts.set(name, num(row.metricValues?.[0]?.value));
+      }
+      const realtimeBookingCounts = new Map<string, number>();
+      for (const row of realtimeBookingFunnelRes?.rows ?? []) {
+        const name = row.dimensionValues?.[0]?.value;
+        if (name) realtimeBookingCounts.set(name, num(row.metricValues?.[0]?.value));
+      }
+      const bookingFunnel = GA4_BOOKING_FUNNEL_EVENTS.map((eventName) => ({
+        eventName,
+        count: historicalBookingCounts.get(eventName) ?? 0,
+        realtimeCount: realtimeBookingCounts.get(eventName) ?? 0,
+      }));
+
       const payload: Ga4DashboardPayload = {
         configured: true,
         gtmContainerId,
@@ -324,6 +381,7 @@ export class AnalyticsService {
           activeUsers: num(row.metricValues?.[0]?.value),
           sessions: num(row.metricValues?.[1]?.value),
         })),
+        bookingFunnel,
       };
 
       this.reportCache.set(range, { data: payload, expiresAt: Date.now() + CACHE_TTL_MS });

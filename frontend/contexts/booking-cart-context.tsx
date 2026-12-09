@@ -22,6 +22,11 @@ import {
   tierForAllocation,
   type TicketTier,
 } from "@/lib/rasa/booking-pricing";
+import {
+  ga4AddToCart,
+  ga4CartValue,
+  ga4ItemsFromCartLines,
+} from "@/lib/rasa/ga4-ecommerce";
 
 const STORAGE = "rasa-booking-cart";
 
@@ -166,6 +171,14 @@ function idsToSeats(seatIds: string[]): BookedSeat[] {
   return out;
 }
 
+function trackAddToCart(nextLines: BookingLine[], eventId: string) {
+  const line = nextLines.find((l) => l.eventId === eventId);
+  if (!line) return;
+  const items = ga4ItemsFromCartLines([line]);
+  if (!items.length) return;
+  ga4AddToCart(items, ga4CartValue([line]));
+}
+
 function releaseLineHold(line: BookingLine | undefined) {
   if (!line?.sessionId || !line.holdToken) return;
   void publicApi(`/sessions/${line.sessionId}/holds/release`, {
@@ -231,6 +244,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
           ? [...rest, { eventId, seats, lineType: "seats" as const }]
           : rest;
         persist(next);
+        if (seats.length) trackAddToCart(next, eventId);
         return next;
       });
     },
@@ -279,6 +293,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
             ]
           : rest;
         persist(next);
+        if (mapped.length) trackAddToCart(next, eventId);
         return next;
       });
     },
@@ -312,6 +327,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
           },
         ];
         persist(next);
+        if (quantity > 0) trackAddToCart(next, eventId);
         return next;
       });
     },
