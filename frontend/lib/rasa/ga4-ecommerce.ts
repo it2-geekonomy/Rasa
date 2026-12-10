@@ -2,6 +2,7 @@ import { byEventId } from "@/lib/rasa/catalog";
 import { eventSlugFromCatalogId } from "@/lib/rasa/booking-events";
 import type { FestivalEvent } from "@/lib/rasa/types";
 import type { BookingLine } from "@/contexts/booking-cart-context";
+import { sendGa4Event, pushDataLayerEvent } from "@/lib/rasa/ga4-send";
 import { pushGa4VirtualPageView } from "@/lib/rasa/ga4-virtual-page";
 import { syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { funnelPathForSlugs, type BookingFunnelStep } from "@/lib/rasa/event-routes";
@@ -46,7 +47,6 @@ function funnelSlugsFromOpts(opts?: PushOpts): string[] {
 
 function pushDataLayer(payload: Record<string, unknown>, opts?: PushOpts) {
   if (typeof window === "undefined") return;
-  const w = window as Window & { dataLayer?: unknown[] };
   const step = (opts?.funnelStep ?? payload.event) as BookingFunnelStep & Ga4FunnelStep;
   const slugs = funnelSlugsFromOpts(opts);
   const funnelPath = slugs.length ? funnelPathForSlugs(slugs, step) : undefined;
@@ -54,16 +54,29 @@ function pushDataLayer(payload: Record<string, unknown>, opts?: PushOpts) {
     syncBookingFunnelUrl(funnelPath);
     pushGa4VirtualPageView(funnelPath);
   }
-  w.dataLayer = w.dataLayer || [];
-  w.dataLayer.push({ ecommerce: null });
-  w.dataLayer.push({
+  const eventName = String(payload.event ?? "");
+  const enriched = {
     ...payload,
     funnel_step: step,
     page_path: funnelPath ?? window.location.pathname,
     event_slug: slugs.length ? slugs.join(",") : opts?.eventSlug,
     event_slugs: slugs.length ? slugs : undefined,
     booking_funnel_path: funnelPath,
-  });
+  };
+
+  pushDataLayerEvent({ ecommerce: null });
+  pushDataLayerEvent(enriched);
+
+  if (eventName) {
+    sendGa4Event(eventName, {
+      ecommerce: (payload.ecommerce as Record<string, unknown>) ?? undefined,
+      funnel_step: step,
+      page_path: enriched.page_path,
+      event_slug: enriched.event_slug,
+      event_slugs: enriched.event_slugs,
+      booking_funnel_path: funnelPath,
+    });
+  }
 }
 
 function slugsFromEcommerceItems(items?: Ga4EcommerceItem[]): string[] {

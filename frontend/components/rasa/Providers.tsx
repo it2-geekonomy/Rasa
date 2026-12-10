@@ -10,6 +10,7 @@ import { BottomNav } from "./BottomNav";
 import { MoreSheet } from "./MoreSheet";
 import { PlanMobileChrome } from "./PlanMobileChrome";
 import { RasaDocumentTitle } from "./RasaDocumentTitle";
+import { GtmPageViewOnRoute } from "./GtmPageViewOnRoute";
 import { GsapRoot } from "./motion/GsapRoot";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <PlanProvider>
         <BookingCartProvider>
           <RasaDocumentTitle />
+          <GtmPageViewOnRoute />
           {children}
           {admin ? null : (
             <>
