@@ -30,7 +30,7 @@ export function BookingExperience() {
   const goToEventList = useCallback(() => {
     setEventId(null);
     setStep("event");
-    router.replace(pathname, { scroll: false });
+    router.replace(pathname.startsWith("/events/") ? "/booking" : pathname, { scroll: false });
   }, [pathname, router]);
 
   const active = eventId ? byEventId(eventId) : undefined;
