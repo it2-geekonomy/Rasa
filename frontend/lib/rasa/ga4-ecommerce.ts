@@ -2,6 +2,7 @@ import { byEventId } from "@/lib/rasa/catalog";
 import { eventSlugFromCatalogId } from "@/lib/rasa/booking-events";
 import type { FestivalEvent } from "@/lib/rasa/types";
 import type { BookingLine } from "@/contexts/booking-cart-context";
+import { pushGa4VirtualPageView } from "@/lib/rasa/ga4-virtual-page";
 import { syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { funnelPathForSlugs, type BookingFunnelStep } from "@/lib/rasa/event-routes";
 
@@ -49,7 +50,10 @@ function pushDataLayer(payload: Record<string, unknown>, opts?: PushOpts) {
   const step = (opts?.funnelStep ?? payload.event) as BookingFunnelStep & Ga4FunnelStep;
   const slugs = funnelSlugsFromOpts(opts);
   const funnelPath = slugs.length ? funnelPathForSlugs(slugs, step) : undefined;
-  if (funnelPath) syncBookingFunnelUrl(funnelPath);
+  if (funnelPath) {
+    syncBookingFunnelUrl(funnelPath);
+    pushGa4VirtualPageView(funnelPath);
+  }
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null });
   w.dataLayer.push({
