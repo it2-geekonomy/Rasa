@@ -139,6 +139,8 @@ export function BookingSeatSheet({
   const [pass, setPass] = useState<PassBooking | null>(null);
   const holdRef = useRef<string | null>(null);
   const gaViewedEvent = useRef<string | null>(null);
+  const openKeyRef = useRef<string | null>(null);
+  const [loadSessionId, setLoadSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     holdRef.current = holdToken;
@@ -159,20 +161,36 @@ export function BookingSeatSheet({
   }, []);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!open || !eventId || !sessionId) {
+      if (!open) {
+        openKeyRef.current = null;
+        setLoadSessionId(null);
+      }
+      return;
+    }
+
+    const openKey = `${eventId}:${sessionId}`;
+    setLoadSessionId(sessionId);
+    if (openKeyRef.current !== openKey) {
+      openKeyRef.current = openKey;
+      setStep("seats");
+      setSelected(new Set(seatIdsFromLine(lineForEvent(eventId))));
+      setHoldToken(null);
+      setResult(null);
+      setPass(null);
+      setError(null);
+    }
+  }, [open, eventId, sessionId, lineForEvent]);
+
+  useEffect(() => {
+    if (!loadSessionId || !eventId) return;
     let cancel = false;
-    setStep("seats");
-    setSelected(new Set(eventId ? seatIdsFromLine(lineForEvent(eventId)) : []));
-    setHoldToken(null);
-    setResult(null);
-    setPass(null);
-    setError(null);
     setBusy(true);
-    publicApi<Availability>(`/sessions/${sessionId}/availability`)
+    const ownSeatIds = new Set(seatIdsFromLine(lineForEvent(eventId)));
+    publicApi<Availability>(`/sessions/${loadSessionId}/availability`)
       .then((layout) => {
         if (cancel) return;
         const map = new Map<string, SeatOffer>();
-        const ownSeatIds = new Set(eventId ? seatIdsFromLine(lineForEvent(eventId)) : []);
         for (const section of layout.sections ?? []) {
           for (const seat of section.seats) {
             const key = `${seat.rowLabel}-${seat.seatNumber}`;
@@ -198,9 +216,10 @@ export function BookingSeatSheet({
     return () => {
       cancel = true;
       const token = holdRef.current;
-      if (token) void release(token, sessionId);
+      if (token) void release(token, loadSessionId);
     };
-  }, [sessionId, release]);
+    // lineForEvent read at fetch time only; omit from deps so cart updates do not re-fetch / release holds.
+  }, [loadSessionId, eventId, release]);
 
   useEffect(() => {
     if (!open) return;
@@ -223,23 +242,23 @@ export function BookingSeatSheet({
   const picked = [...selected].map((key) => seats.get(key)).filter((seat): seat is SeatOffer => Boolean(seat));
   const total = picked.reduce((sum, seat) => sum + seat.price, 0);
 
-  const toggleSeat = useCallback(
-    (id: string) => {
-      const seat = seats.get(id);
-      setSelected((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else if (seat?.bookable && next.size < MAX_SEATS) next.add(id);
-        return next;
-      });
-      if (seat?.bookable && !selected.has(id) && selected.size >= MAX_SEATS) {
-        setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
-      } else {
+  const toggleSeat = useCallback((id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
         setError(null);
+        return next;
       }
-    },
-    [seats, selected],
-  );
+      if (next.size >= MAX_SEATS) {
+        setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
+        return prev;
+      }
+      setError(null);
+      next.add(id);
+      return next;
+    });
+  }, []);
 
   async function saveToCart(andCheckout: boolean) {
     if (!ev || !sessionId) return false;

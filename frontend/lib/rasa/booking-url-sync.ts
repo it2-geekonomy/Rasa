@@ -4,7 +4,8 @@ import { resetGa4VirtualPageTracking } from "@/lib/rasa/ga4-virtual-page";
 
 let savedHref: string | null = null;
 
-const PROGRAMME_DAY_RE = /^\/events\/(fri|sat|sun)\/?$/;
+/** Day hub and filtered programme URLs — keep hash sync so App Router stays on the same page. */
+const PROGRAMME_DAY_RE = /^\/events\/(fri|sat|sun)(\/|$)/;
 
 function isPopupBookingSurface(pathname: string): boolean {
   return PROGRAMME_DAY_RE.test(pathname) || pathname === "/booking" || pathname.startsWith("/booking/");
