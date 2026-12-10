@@ -99,8 +99,8 @@ export function funnelPathForSlugs(slugs: string[], step: BookingFunnelStep): st
   if (slugs.length === 1) {
     const slug = slugs[0];
     const base = `/events/${encodeURIComponent(slug)}`;
-    if (step === "view_item") return `${base}/`;
-    if (step === "select_item" || step === "add_to_cart" || step === "begin_checkout") {
+    if (step === "view_item" || step === "select_item") return `${base}/`;
+    if (step === "add_to_cart" || step === "begin_checkout") {
       return `${eventCheckoutPath(slug)}/`;
     }
     if (step === "payment_initiated" || step === "payment_failed") {
@@ -111,7 +111,10 @@ export function funnelPathForSlugs(slugs: string[], step: BookingFunnelStep): st
   }
 
   const joined = joinFunnelSlugs(slugs);
-  if (step === "select_item" || step === "add_to_cart" || step === "begin_checkout") {
+  if (step === "view_item" || step === "select_item") {
+    return `/events/${joined}/`;
+  }
+  if (step === "add_to_cart" || step === "begin_checkout") {
     return `/events/checkout/${joined}/`;
   }
   if (step === "payment_initiated" || step === "payment_failed") {

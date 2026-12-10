@@ -1,39 +1,61 @@
 import { resetGa4VirtualPageTracking } from "@/lib/rasa/ga4-virtual-page";
 
-/** Keep programme/booking popups but show funnel URLs in the browser address bar. */
+/** Keep programme/booking popups open while updating the real path (no #) for GA4 & address bar. */
 
 let savedHref: string | null = null;
+let savedTemplateKey: string | null = null;
+let lastSyncedFunnelPath: string | null = null;
 
-/** Day hub and filtered programme URLs — keep hash sync so App Router stays on the same page. */
-const PROGRAMME_DAY_RE = /^\/events\/(fri|sat|sun)(\/|$)/;
+function isCurrentPathFunnelSynced(pathname: string): boolean {
+  return Boolean(
+    savedTemplateKey &&
+      lastSyncedFunnelPath &&
+      pathname.replace(/\/+$/, "") === lastSyncedFunnelPath.replace(/\/+$/, ""),
+  );
+}
 
-function isPopupBookingSurface(pathname: string): boolean {
-  return PROGRAMME_DAY_RE.test(pathname) || pathname === "/booking" || pathname.startsWith("/booking/");
+export function isBookingFunnelSyncActive(): boolean {
+  if (typeof window === "undefined") return false;
+  return isCurrentPathFunnelSynced(window.location.pathname);
+}
+
+/** Keeps app/template.tsx from remounting the page when replaceState updates the funnel URL. */
+export function getStableFunnelTemplateKey(pathname: string): string {
+  if (isCurrentPathFunnelSynced(pathname) && savedTemplateKey) {
+    return savedTemplateKey;
+  }
+  return pathname;
 }
 
 /**
- * Updates the visible URL without mounting a new Next.js route while popups are open.
- * On programme (/events/fri) we encode the funnel path in the hash so App Router stays on the day page.
+ * Updates the visible URL with a clean path (no `#`, which GA4 strips)
+ * without triggering a Next.js App Router navigation while popups are open.
  */
 export function syncBookingFunnelUrl(funnelPath: string) {
   if (typeof window === "undefined" || !funnelPath.startsWith("/")) return;
   if (savedHref === null) {
     savedHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    savedTemplateKey = window.location.pathname;
   }
+  lastSyncedFunnelPath = funnelPath;
 
-  const { pathname, search } = window.location;
-  if (isPopupBookingSurface(pathname)) {
-    const hashBody = funnelPath.replace(/^\//, "");
-    window.history.replaceState(window.history.state, "", `${pathname}${search}#${hashBody}`);
-    return;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current !== funnelPath) {
+    window.history.replaceState(window.history.state, "", funnelPath);
   }
-
-  window.history.replaceState(window.history.state, "", funnelPath);
 }
 
 export function restoreBookingFunnelUrl() {
-  if (typeof window === "undefined" || savedHref === null) return;
-  window.history.replaceState(window.history.state, "", savedHref);
+  if (typeof window === "undefined") return;
+  const target = savedHref;
   savedHref = null;
+  lastSyncedFunnelPath = null;
+  if (target) {
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (current !== target) {
+      window.history.replaceState(window.history.state, "", target);
+    }
+  }
+  savedTemplateKey = null;
   resetGa4VirtualPageTracking();
 }
