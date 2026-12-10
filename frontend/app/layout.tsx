@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { Ga4HeadScripts, GtmBodyNoScript } from "@/components/rasa/Ga4HeadScripts";
 import { Providers } from "@/components/rasa/Providers";
@@ -35,6 +36,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <Ga4HeadScripts />
+        <Script
+          id="ms-clarity"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "zquxwx24df");`,
+          }}
+        />
       </head>
       <body className="flex min-h-dvh flex-col font-body text-ink antialiased">
         <GtmBodyNoScript />
