@@ -25,6 +25,8 @@ import {
   ga4Purchase,
   ga4ViewItem,
 } from "@/lib/rasa/ga4-ecommerce";
+import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
+import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
 import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
@@ -71,6 +73,8 @@ type Props = {
   onClose: () => void;
   onOpenCart?: () => void;
   onEditShow?: (eventId: string) => void;
+  /** Public slug for GA4 funnel paths (popup flow stays on programme URL). */
+  eventSlug?: string;
 };
 
 function money(value: number) {
@@ -82,9 +86,26 @@ function money(value: number) {
   }).format(value);
 }
 
-export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEditShow }: Props) {
+export function BookingSeatSheet({
+  eventId,
+  sessionId,
+  onClose,
+  onOpenCart,
+  onEditShow,
+  eventSlug,
+}: Props) {
   const reduced = useReducedMotion();
   const { setSessionSeats, lineForEvent, seatCount, fusionSeatCount, lines } = useBookingCart();
+
+  const closeSheet = useCallback(() => {
+    const cartCheckoutPath = funnelPathForCartLines(lines, "add_to_cart");
+    if (cartCheckoutPath && lines.length > 0) {
+      syncBookingFunnelUrl(cartCheckoutPath);
+    } else {
+      restoreBookingFunnelUrl();
+    }
+    onClose();
+  }, [onClose, lines]);
   const isFusionIncludedShow = Boolean(
     eventId && fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(eventId),
   );
@@ -127,8 +148,8 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     if (!open || !eventId || !ev) return;
     if (gaViewedEvent.current === eventId) return;
     gaViewedEvent.current = eventId;
-    ga4ViewItem(ga4ItemFromEventId(eventId, { quantity: 1 }));
-  }, [open, eventId, ev]);
+    ga4ViewItem(ga4ItemFromEventId(eventId, { quantity: 1 }), undefined, { eventSlug });
+  }, [open, eventId, ev, eventSlug]);
 
   const release = useCallback(async (token: string, id: string) => {
     await publicApi(`/sessions/${id}/holds/release`, {
@@ -239,7 +260,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
 
     if (mapped.length === 0) {
       setSessionSeats(ev.id, sessionId, []);
-      onClose();
+      closeSheet();
       return true;
     }
 
@@ -268,7 +289,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
         false,
       );
       toast(`Reserved ${mapped.length} seat${mapped.length === 1 ? "" : "s"} in cart`);
-      onClose();
+      closeSheet();
       if (andCheckout) onOpenCart?.();
       return true;
     } catch (caught) {
@@ -309,7 +330,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     setHoldToken(null);
     holdRef.current = null;
     if (token && id) void release(token, id);
-    onClose();
+    closeSheet();
   }
 
   async function holdAndContinue() {
@@ -346,7 +367,10 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
         const items = picked.map((seat) =>
           ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
         );
-        ga4BeginCheckout(items, total);
+        ga4BeginCheckout(items, total, {
+          eventSlug,
+          eventSlugs: eventSlugsFromCartLines(lines),
+        });
       }
       setStep("details");
     } catch (caught) {
@@ -395,7 +419,11 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
       setStep("done");
       if (created.checkout) {
         try {
-          await openRazorpayForBookings([created], { items: analyticsItems });
+          await openRazorpayForBookings([created], {
+            items: analyticsItems,
+            eventSlug,
+            eventSlugs: eventSlugsFromCartLines(lines),
+          });
           await loadPasses(created.booking.id, created.booking.customerEmail);
         } catch (caught) {
           setError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
@@ -405,6 +433,8 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
           transactionId: created.booking.bookingReference,
           value: Number(created.booking.totalAmount ?? 0),
           items: analyticsItems,
+          eventSlug,
+          eventSlugs: eventSlugsFromCartLines(lines),
         });
         await loadPasses(created.booking.id, created.booking.customerEmail);
       }
@@ -634,7 +664,11 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                                     ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
                                   )
                                 : [];
-                            await openRazorpayForBookings([result], { items });
+                            await openRazorpayForBookings([result], {
+                              items,
+                              eventSlug,
+                              eventSlugs: eventSlugsFromCartLines(lines),
+                            });
                             await loadPasses(result.booking.id, result.booking.customerEmail);
                           } catch (caught) {
                             setError(
@@ -728,7 +762,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                             onClick={() => {
                               if (picked.length > 0) saveToCart(true);
                               else {
-                                onClose();
+                                closeSheet();
                                 onOpenCart();
                               }
                             }}
