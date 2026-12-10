@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
@@ -27,6 +27,8 @@ import {
   type SingleBookingResult,
 } from "@/lib/rasa/cart-checkout";
 import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
+import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
+import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
 type Props = {
@@ -63,6 +65,23 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SingleBookingResult[] | null>(null);
   const [passes, setPasses] = useState<PassBooking[] | null>(null);
+  const checkoutTracked = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      checkoutTracked.current = false;
+      return;
+    }
+    if (!lines.length) return;
+
+    const funnelPath = funnelPathForCartLines(lines, "begin_checkout");
+    if (funnelPath) syncBookingFunnelUrl(funnelPath);
+
+    if (checkoutTracked.current) return;
+    checkoutTracked.current = true;
+    const eventSlugs = eventSlugsFromCartLines(lines);
+    ga4BeginCheckout(ga4ItemsFromCartLines(lines), cartTotal, { eventSlugs });
+  }, [open, lines, cartTotal]);
 
   // If the cart changes (e.g. an item is removed or edited) before payment succeeds,
   // cancel the abandoned unpaid order and discard it so the next checkout uses the current cart.
@@ -96,6 +115,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
     if (passes?.length) {
       setPasses(null);
     }
+    restoreBookingFunnelUrl();
     onClose();
   }
 
@@ -130,7 +150,6 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
 
     setBusy(true);
     setError(null);
-    ga4BeginCheckout(ga4ItemsFromCartLines(lines), cartTotal);
     let created: SingleBookingResult[] | null = null;
     try {
       created = await holdAndCreateCartBookings({

@@ -1,5 +1,6 @@
 import type { BookingLine } from "@/contexts/booking-cart-context";
 import { publicApi } from "@/lib/public-api";
+import { eventSlugsFromCartLines } from "@/lib/rasa/event-routes";
 import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
 import type { PassBooking } from "@/components/rasa/booking/TicketPasses";
 
@@ -146,5 +147,13 @@ export async function payBookingsSequentially(
   results: SingleBookingResult[],
   cartLines?: BookingLine[],
 ): Promise<void> {
-  await openRazorpayForBookings(results, cartLines ? { cartLines } : undefined);
+  const eventSlugs = cartLines ? eventSlugsFromCartLines(cartLines) : undefined;
+  await openRazorpayForBookings(
+    results,
+    cartLines
+      ? { cartLines, eventSlugs }
+      : eventSlugs?.length
+        ? { eventSlugs }
+        : undefined,
+  );
 }

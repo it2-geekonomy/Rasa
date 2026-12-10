@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DAYS, EV, TYPES, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
+  eventSlugFromCatalogId,
   isAuditoriumTicketEvent,
   PROGRAMME_REGISTRATION_SLUG,
   PROGRAMME_TICKET_SLUG,
@@ -184,6 +185,7 @@ function initialSpotlightForDay(day: DayId, legacyFocus: string | null): string 
 }
 
 export function EventsProgram({ day: initialDay }: Props) {
+  const router = useRouter();
   const { day, setDay, mobilePlanOpen, closeMobilePlan } = usePlan();
   const searchParams = useSearchParams();
   const legacyFocusRef = useRef<string | null>(searchParams.get("focus"));
@@ -193,7 +195,6 @@ export function EventsProgram({ day: initialDay }: Props) {
   const [type, setType] = useState(() => (bootFocus ? programmeTypeForFocusId(bootFocus) : "all"));
   const [venues, setVenues] = useState<string[]>([]);
   const planAsideRef = useRef<HTMLElement>(null);
-  const router = useRouter();
   const [liveItems, setLiveItems] = useState<LiveProgrammeItem[] | null>(null);
   const [sessionsBySlug, setSessionsBySlug] = useState<Map<string, { id: string; price: number }>>(new Map());
   const [ticketEventId, setTicketEventId] = useState<string | null>(null);
@@ -319,6 +320,9 @@ export function EventsProgram({ day: initialDay }: Props) {
       : workshopSessionFor(workshopEventId, sessionsBySlug)
     : undefined;
 
+  const slugForCatalogId = (id: string) =>
+    liveByEventId.get(id)?.slug ?? eventSlugFromCatalogId(id) ?? undefined;
+
   const handleEditItem = (id: string) => {
     const live = liveByEventId.get(id);
     const ev = sourceEvents.find((x) => x.id === id);
@@ -418,27 +422,24 @@ export function EventsProgram({ day: initialDay }: Props) {
                     : workshopSessionFor(e.id, sessionsBySlug);
                 const sessionId = liveSession?.id ?? null;
                 const unitPrice = liveSession?.price ?? 0;
-                const onPickTickets = isSeatBased
-                  ? sessionId
-                    ? () => {
-                        ga4SelectItem(
-                          ga4ItemFromFestivalEvent(e),
-                          `programme_${day}_${type}`,
-                          `Programme ${d.long}`,
-                        );
-                        setTicketEventId(e.id);
-                      }
-                    : undefined
-                  : sessionId
-                    ? () => {
-                        ga4SelectItem(
-                          ga4ItemFromFestivalEvent(e),
-                          `programme_${day}_${type}`,
-                          `Programme ${d.long}`,
-                        );
-                        setWorkshopEventId(e.id);
-                      }
-                    : undefined;
+                const slug =
+                  live?.slug ??
+                  eventSlugFromCatalogId(e.id) ??
+                  PROGRAMME_TICKET_SLUG[e.id] ??
+                  PROGRAMME_WORKSHOP_SLUG[e.id] ??
+                  PROGRAMME_REGISTRATION_SLUG[e.id];
+                const onPickTickets = sessionId
+                  ? () => {
+                      ga4SelectItem(
+                        ga4ItemFromFestivalEvent(e),
+                        `programme_${day}_${type}`,
+                        `Programme ${d.long}`,
+                        { eventSlug: slug },
+                      );
+                      if (isSeatBased) setTicketEventId(e.id);
+                      else setWorkshopEventId(e.id);
+                    }
+                  : undefined;
                 return (
                   <EventCard
                     key={e.id}
@@ -473,6 +474,7 @@ export function EventsProgram({ day: initialDay }: Props) {
       <BookingSeatSheet
         eventId={ticketEventId}
         sessionId={selectedTicketSessionId}
+        eventSlug={ticketEventId ? slugForCatalogId(ticketEventId) : undefined}
         onClose={() => setTicketEventId(null)}
         onOpenCart={() => setCartOpen(true)}
         onEditShow={handleEditItem}
@@ -495,6 +497,7 @@ export function EventsProgram({ day: initialDay }: Props) {
               }
             : null
         }
+        eventSlug={workshopEventId ? slugForCatalogId(workshopEventId) : undefined}
         onClose={() => setWorkshopEventId(null)}
         onOpenCart={() => setCartOpen(true)}
       />

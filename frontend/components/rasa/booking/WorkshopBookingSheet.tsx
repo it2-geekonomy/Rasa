@@ -10,6 +10,8 @@ import { publicApi } from "@/lib/public-api";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
 import { ga4ItemFromEventId, ga4ViewItem } from "@/lib/rasa/ga4-ecommerce";
+import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
+import { funnelPathForCartLines } from "@/lib/rasa/event-routes";
 
 type CapacityAvailability = {
   bookingMode: string;
@@ -32,6 +34,7 @@ type Props = {
   combo?: ComboOption | null;
   onClose: () => void;
   onOpenCart?: () => void;
+  eventSlug?: string;
 };
 
 function money(value: number) {
@@ -50,6 +53,7 @@ export function WorkshopBookingSheet({
   combo,
   onClose,
   onOpenCart,
+  eventSlug,
 }: Props) {
   const reduced = useReducedMotion();
   const { lines, seatCount, setCapacitySession, lineForEvent } = useBookingCart();
@@ -62,8 +66,10 @@ export function WorkshopBookingSheet({
     if (!open || !eventId) return;
     if (gaViewedEvent.current === eventId) return;
     gaViewedEvent.current = eventId;
-    ga4ViewItem(ga4ItemFromEventId(eventId, { price: unitPrice, quantity: 1 }), unitPrice);
-  }, [open, eventId, unitPrice]);
+    ga4ViewItem(ga4ItemFromEventId(eventId, { price: unitPrice, quantity: 1 }), unitPrice, {
+      eventSlug,
+    });
+  }, [open, eventId, unitPrice, eventSlug]);
 
   const existingSingleLine = eventId ? lineForEvent(eventId) : undefined;
   const existingComboLine = combo?.sessionId ? lineForEvent(`combo-${combo.sessionId}`) : undefined;
@@ -124,8 +130,14 @@ export function WorkshopBookingSheet({
   }, [sessionId, combo?.sessionId]);
 
   const close = useCallback(() => {
+    const cartCheckoutPath = funnelPathForCartLines(lines, "add_to_cart");
+    if (cartCheckoutPath && lines.length > 0) {
+      syncBookingFunnelUrl(cartCheckoutPath);
+    } else {
+      restoreBookingFunnelUrl();
+    }
     onClose();
-  }, [onClose]);
+  }, [onClose, lines]);
 
   useEffect(() => {
     if (!open) return;

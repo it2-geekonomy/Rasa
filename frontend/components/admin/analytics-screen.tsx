@@ -453,6 +453,7 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                     <th className="py-2 pr-3 font-medium">Step</th>
                     <th className="hidden py-2 pr-3 font-medium sm:table-cell">What it means</th>
                     <th className="py-2 px-3 text-right font-medium">Events</th>
+                    <th className="hidden py-2 px-3 text-right font-medium md:table-cell">Drop-off</th>
                     <th className="py-2 pl-3 text-right font-medium">Last 30 min</th>
                   </tr>
                 </thead>
@@ -463,6 +464,20 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                     );
                     const count = row?.count ?? 0;
                     const live = row?.realtimeCount ?? 0;
+                    const prevStep = BOOKING_FUNNEL_STEPS[index - 1];
+                    const prevCount = prevStep
+                      ? (data.bookingFunnel ?? []).find((e) => e.eventName === prevStep.eventName)
+                          ?.count ?? 0
+                      : 0;
+                    const dropOff =
+                      prevCount > 0 ? Math.max(0, 100 - Math.round((count / prevCount) * 100)) : null;
+                    const topCount = (data.bookingFunnel ?? []).find(
+                      (e) => e.eventName === "view_item_list",
+                    )?.count ?? 0;
+                    const toPurchase =
+                      step.eventName === "purchase" && topCount > 0
+                        ? Math.round((count / topCount) * 100)
+                        : null;
                     const maxCount = Math.max(
                       1,
                       ...(data.bookingFunnel ?? []).map((x) => x.count),
@@ -498,6 +513,14 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                         </td>
                         <td className="px-3 py-3 text-right font-semibold tabular-nums text-plum">
                           {fmtNum(count)}
+                          {toPurchase != null ? (
+                            <span className="mt-0.5 block text-[11px] font-normal text-muted">
+                              {toPurchase}% of list views
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="hidden px-3 py-3 text-right tabular-nums text-muted md:table-cell">
+                          {dropOff != null ? `${dropOff}%` : "—"}
                         </td>
                         <td className="py-3 pl-3 text-right tabular-nums text-muted">
                           {live > 0 ? (

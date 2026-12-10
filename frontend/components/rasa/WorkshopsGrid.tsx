@@ -299,6 +299,7 @@ export function WorkshopsGrid() {
                           ga4ItemFromEventId(e.id, { price: e.price, quantity: 1 }),
                           "workshops_page",
                           "Festival workshops",
+                          { eventSlug: e.slug },
                         );
                         setBookingItem(e);
                       }}
