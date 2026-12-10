@@ -127,8 +127,12 @@ function watchForGtmMeasurementId() {
   }, 250);
 }
 
+function isAdminRoute(): boolean {
+  return typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+}
+
 export function pushDataLayerEvent(payload: Record<string, unknown>) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isAdminRoute()) return;
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push(payload);
 }
@@ -137,7 +141,7 @@ type SendOpts = { allowQueue?: boolean };
 
 /** Virtual funnel URL for GA4 Realtime (address-bar # is ignored by GA). */
 export function sendGa4PageView(pagePath: string, title?: string, opts?: SendOpts) {
-  if (typeof window === "undefined" || !pagePath.startsWith("/")) return;
+  if (typeof window === "undefined" || isAdminRoute() || !pagePath.startsWith("/")) return;
 
   const allowQueue = opts?.allowQueue !== false;
   const page_location = `${window.location.origin}${pagePath}`;
@@ -174,6 +178,7 @@ export function sendGa4Event(
   params: Record<string, unknown> & { ecommerce?: Record<string, unknown> },
   opts?: SendOpts,
 ) {
+  if (isAdminRoute()) return;
   const allowQueue = opts?.allowQueue !== false;
   const { ecommerce, funnel_step, page_path, event_slug, event_slugs, booking_funnel_path } = params;
 
