@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-M8KKSX3F";
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-W6PXRH6N";
 const GA4_ID =
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
   process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ||
