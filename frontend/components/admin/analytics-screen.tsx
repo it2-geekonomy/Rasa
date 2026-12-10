@@ -443,12 +443,13 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
 
           <Panel title="Booking funnel">
             <p className="mb-4 text-sm text-muted">
-              Ecommerce steps reported by GA4 for the selected date range. Forward matching tags in{" "}
-              {data.gtmContainerId} if counts stay empty after guests book on the live site. Booking
-              funnel URLs (including multi-show checkout paths) are sent as virtual{" "}
-              <code className="text-xs">page_view</code> events with{" "}
-              <code className="text-xs">page_path</code> — not from the address-bar{" "}
-              <code className="text-xs">#</code> hash.
+              Ecommerce steps reported by GA4 for the selected date range.               Site traffic uses {data.gtmContainerId}; booking steps push{" "}
+              <code className="text-xs">booking_funnel_page</code> and ecommerce events to the same{" "}
+              <code className="text-xs">dataLayer</code> with funnel{" "}
+              <code className="text-xs">page_path</code> (not the browser{" "}
+              <code className="text-xs">#</code> hash). Optional GTM trigger: Custom Event{" "}
+              <code className="text-xs">booking_funnel_page</code> → GA4 Event{" "}
+              <code className="text-xs">page_view</code>.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-left text-sm">
