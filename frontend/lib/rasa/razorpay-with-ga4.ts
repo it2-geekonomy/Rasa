@@ -8,6 +8,7 @@ import {
   type Ga4EcommerceItem,
 } from "@/lib/rasa/ga4-ecommerce";
 import type { BookingLine } from "@/contexts/booking-cart-context";
+import { clampRazorpayNotes, clampRazorpayText } from "@/lib/rasa/razorpay-text";
 
 function loadRazorpayScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
@@ -75,14 +76,18 @@ export async function openRazorpayForBookings(
       amount: checkout.amount,
       currency: checkout.currency,
       name: "RASA Festival 2027",
-      description:
-        checkout.description ?? `RASA · ${results.map((r) => r.booking.bookingReference).join(" + ")}`,
+      description: clampRazorpayText(
+        checkout.description ??
+          `RASA · ${results.map((r) => r.booking.bookingReference).join(" + ")}`,
+      ),
       order_id: checkout.orderId,
-      notes: checkout.notes ?? {
-        source: "rasa",
-        project: "RASA Festival",
-        bookingReferences: results.map((r) => r.booking.bookingReference).join(","),
-      },
+      notes: clampRazorpayNotes(
+        checkout.notes ?? {
+          source: "rasa",
+          project: "RASA Festival",
+          bookingReferences: results.map((r) => r.booking.bookingReference).join(","),
+        },
+      ),
       handler: async (response: {
         razorpay_payment_id: string;
         razorpay_order_id: string;

@@ -17,7 +17,14 @@ import { ListPaymentsQueryDto, VerifyPaymentDto } from './dto/payment.dto';
 import { TicketMailer } from '../tickets/ticket-mailer.service';
 import { TicketWhatsappService } from '../tickets/ticket-whatsapp.service';
 import { TicketsService } from '../tickets/tickets.service';
-import { checkoutSignature, signaturesMatch, webhookSignature } from './razorpay.util';
+import {
+  clampRazorpayNotes,
+  clampRazorpayText,
+  checkoutSignature,
+  razorpayCheckoutDescription,
+  signaturesMatch,
+  webhookSignature,
+} from './razorpay.util';
 
 type Tx = Prisma.TransactionClient;
 
@@ -77,29 +84,29 @@ export class PaymentsService {
     await this.assertReservation(booking);
     const { keyId, keySecret } = this.credentials(booking.bookingReference);
     const amount = this.toPaise(booking.totalAmount);
-    const notes: Record<string, string> = {
+    const notes = clampRazorpayNotes({
       source: 'rasa',
       project: 'RASA Festival',
       bookingId: booking.id,
       bookingReference: booking.bookingReference,
-      event: booking.session.event.title.slice(0, 120),
-      eventSlug: booking.session.event.slug.slice(0, 80),
+      event: booking.session.event.title,
+      eventSlug: booking.session.event.slug,
       bookingMode: booking.session.event.bookingMode,
-      sessionName: (booking.session.sessionName ?? '').slice(0, 80),
+      sessionName: booking.session.sessionName ?? '',
       quantity: String(booking.quantity),
       amountInr: String(booking.totalAmount),
-    };
-    const description = `RASA · ${booking.session.event.title} · ${booking.bookingReference}`.slice(
-      0,
-      255,
-    );
+    });
+    const description = razorpayCheckoutDescription({
+      eventTitle: booking.session.event.title,
+      bookingReference: booking.bookingReference,
+    });
     let orderId: string;
     try {
       const client = new Razorpay({ key_id: keyId, key_secret: keySecret });
       const order = await client.orders.create({
         amount,
         currency: 'INR',
-        receipt: booking.bookingReference.slice(0, 40),
+        receipt: clampRazorpayText(booking.bookingReference, 40),
         notes,
       });
       orderId = order.id;
@@ -172,31 +179,25 @@ export class PaymentsService {
       .map((id) => bookings.find((b) => b.id === id))
       .filter((b): b is (typeof bookings)[number] => Boolean(b));
     const eventTitles = ordered.map((b) => b.session.event.title);
+    const bookingReferences = ordered.map((b) => b.bookingReference);
     const eventBreakdown = ordered
       .map((b) => `${b.session.event.title}=${b.totalAmount}`)
-      .join(' | ')
-      .slice(0, 240);
-    const notes: Record<string, string> = {
+      .join(' | ');
+    const notes = clampRazorpayNotes({
       source: 'rasa',
       project: 'RASA Festival',
       cart: 'true',
-      cartBookingIds: bookingIds.join(',').slice(0, 240),
-      bookingReferences: ordered
-        .map((b) => b.bookingReference)
-        .join(',')
-        .slice(0, 240),
-      events: eventTitles.join(' | ').slice(0, 240),
-      eventSlugs: ordered
-        .map((b) => b.session.event.slug)
-        .join(',')
-        .slice(0, 240),
+      cartBookingIds: bookingIds.join(','),
+      bookingReferences: bookingReferences.join(','),
+      events: eventTitles.join(' | '),
+      eventSlugs: ordered.map((b) => b.session.event.slug).join(','),
       eventBreakdown,
       amountInr: String(total),
-    };
-    const description =
-      eventTitles.length === 1
-        ? `RASA · ${eventTitles[0]} · ${ordered[0].bookingReference}`.slice(0, 255)
-        : `RASA · ${eventTitles.join(' + ')}`.slice(0, 255);
+    });
+    const description = razorpayCheckoutDescription({
+      eventTitles,
+      bookingReferences,
+    });
 
     const { keyId, keySecret } = this.credentials();
     const client = new Razorpay({ key_id: keyId, key_secret: keySecret });
@@ -205,7 +206,7 @@ export class PaymentsService {
       const order = await client.orders.create({
         amount,
         currency: 'INR',
-        receipt: bookings[0].bookingReference.slice(0, 40),
+        receipt: clampRazorpayText(bookings[0].bookingReference, 40),
         notes,
       });
       orderId = order.id;
