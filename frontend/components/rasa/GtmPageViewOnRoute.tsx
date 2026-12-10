@@ -2,11 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { discoverGa4MeasurementId, pushDataLayerEvent } from "@/lib/rasa/ga4-send";
+import { pushDataLayerEvent } from "@/lib/rasa/ga4-send";
+import { isBookingFunnelSyncActive } from "@/lib/rasa/booking-url-sync";
 
 /**
- * Keeps default GA page reporting aligned with Next.js routes (programme days, booking, etc.).
- * Funnel checkout paths are handled separately via booking_funnel_page / virtual page_path.
+ * Keeps dataLayer aligned with Next.js routes (programme days, booking, etc.).
+ * Default GA page views come from GTM; virtual funnel URLs use sendGa4PageView.
  */
 export function GtmPageViewOnRoute() {
   const pathname = usePathname();
@@ -14,6 +15,7 @@ export function GtmPageViewOnRoute() {
 
   useEffect(() => {
     if (!pathname || pathname === last.current) return;
+    if (isBookingFunnelSyncActive()) return;
     last.current = pathname;
 
     const page_location = `${window.location.origin}${pathname}${window.location.search}`;
@@ -23,15 +25,6 @@ export function GtmPageViewOnRoute() {
       page_location,
       page_title: document.title,
     });
-
-    const mid = discoverGa4MeasurementId();
-    if (mid && typeof window.gtag === "function") {
-      window.gtag("config", mid, {
-        page_path: pathname,
-        page_location,
-        page_title: document.title,
-      });
-    }
   }, [pathname]);
 
   return null;

@@ -23,6 +23,8 @@ const pendingKeys = new Set<string>();
 let gtmWatchStarted = false;
 let flushInProgress = false;
 
+const DEFAULT_GA4_MEASUREMENT_ID = "G-J45QZQLTGL";
+
 function readEnvMeasurementId(): string | undefined {
   for (const raw of [
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
@@ -31,7 +33,7 @@ function readEnvMeasurementId(): string | undefined {
     const id = raw?.trim();
     if (id?.startsWith("G-")) return id;
   }
-  return undefined;
+  return DEFAULT_GA4_MEASUREMENT_ID;
 }
 
 /** G- id from env or GTM-injected gtag.js (optional — GTM-only sites may never have one). */
@@ -159,7 +161,8 @@ export function sendGa4PageView(pagePath: string, title?: string, opts?: SendOpt
     return;
   }
 
-  gtag("config", mid, {
+  gtag("event", "page_view", {
+    send_to: mid,
     page_path: pagePath,
     page_location,
     page_title,

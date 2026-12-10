@@ -73,6 +73,24 @@ type Ga4Payload = {
     count: number;
     realtimeCount: number;
   }>;
+  itemFunnel?: Array<{
+    itemId: string;
+    itemName: string;
+    clicked: number;
+    viewed: number;
+    addedToCart: number;
+    checkedOut: number;
+    purchased: number;
+    revenue: number;
+  }>;
+  eventUrlFunnel?: Array<{
+    slug: string;
+    opened: number;
+    checkout: number;
+    payment: number;
+    completed: number;
+    users: number;
+  }>;
 };
 
 const BOOKING_FUNNEL_STEPS: Array<{
@@ -86,14 +104,14 @@ const BOOKING_FUNNEL_STEPS: Array<{
     description: "Programme, workshops, or ticket list shown",
   },
   {
-    eventName: "view_item",
-    title: "View item",
-    description: "Single show or workshop opened for booking",
-  },
-  {
     eventName: "select_item",
     title: "Select item",
     description: "Guest chose a specific show or session",
+  },
+  {
+    eventName: "view_item",
+    title: "View item",
+    description: "Seat map or pass sheet opened (/events/{slug}/)",
   },
   {
     eventName: "add_to_cart",
@@ -103,12 +121,12 @@ const BOOKING_FUNNEL_STEPS: Array<{
   {
     eventName: "begin_checkout",
     title: "Begin checkout",
-    description: "Checkout or seat details step started",
+    description: "Checkout started (/events/{slug}/checkout/)",
   },
   {
     eventName: "payment_initiated",
     title: "Payment initiated",
-    description: "Razorpay payment screen opened",
+    description: "Razorpay screen opened (/events/{slug}/payment/)",
   },
   {
     eventName: "payment_failed",
@@ -118,7 +136,7 @@ const BOOKING_FUNNEL_STEPS: Array<{
   {
     eventName: "purchase",
     title: "Purchase",
-    description: "Payment confirmed",
+    description: "Confirmed (/events/{slug}/payment-confirmation/)",
   },
 ];
 
@@ -144,6 +162,22 @@ function fmtNum(n: number) {
   return new Intl.NumberFormat("en-IN").format(Math.round(n));
 }
 
+function fmtInr(n: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Math.round(n));
+}
+
+function formatEventSlugTitle(slug: string) {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 function fmtShortDate(iso: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const d = new Date(`${iso}T00:00:00Z`);
@@ -157,18 +191,26 @@ export function AnalyticsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const [eventView, setEventView] = useState<"urls" | "items">("urls");
+
+  const fetchReport = useCallback(
+    async (selectedRange: RangeKey, forceRefresh = false) => {
+      if (forceRefresh) clearAdminApiCache();
+      const qs = `range=${selectedRange}${forceRefresh ? "&refresh=1" : ""}`;
+      return api<{ data: Ga4Payload }>(`/admin/analytics/ga4?${qs}`, {
+        token,
+        fresh: forceRefresh,
+      });
+    },
+    [token],
+  );
 
   const load = useCallback(
     async (selectedRange: RangeKey, forceRefresh = false) => {
       setLoading(true);
       setError("");
       try {
-        if (forceRefresh) clearAdminApiCache();
-        const qs = `range=${selectedRange}${forceRefresh ? "&refresh=1" : ""}`;
-        const res = await api<{ data: Ga4Payload }>(`/admin/analytics/ga4?${qs}`, {
-          token,
-          fresh: forceRefresh,
-        });
+        const res = await fetchReport(selectedRange, forceRefresh);
         setData(res.data);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Could not load analytics data");
@@ -176,12 +218,35 @@ export function AnalyticsScreen() {
         setLoading(false);
       }
     },
-    [token],
+    [fetchReport],
   );
 
   useEffect(() => {
-    void load(range, false);
-  }, [range, load]);
+    let cancelled = false;
+    void fetchReport(range, false)
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        setData(res.data);
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        setError(caught instanceof Error ? caught.message : "Could not load analytics data");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, fetchReport]);
+
+  const handleRangeChange = (nextRange: RangeKey) => {
+    if (nextRange === range) return;
+    setLoading(true);
+    setError("");
+    setRange(nextRange);
+  };
 
   const daily = data?.daily ?? [];
   const hasHistorical = daily.length > 0 || (data?.totals?.screenPageViews ?? 0) > 0;
@@ -246,6 +311,15 @@ export function AnalyticsScreen() {
     [data?.channels],
   );
 
+  const eventUrlRows = data?.eventUrlFunnel ?? [];
+  const itemFunnelRows = data?.itemFunnel ?? [];
+  const activeEventView =
+    eventUrlRows.length > 0 && itemFunnelRows.length > 0
+      ? eventView
+      : eventUrlRows.length > 0
+        ? "urls"
+        : "items";
+
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -271,7 +345,7 @@ export function AnalyticsScreen() {
               <button
                 key={r.id}
                 type="button"
-                onClick={() => setRange(r.id)}
+                onClick={() => handleRangeChange(r.id)}
                 className={`rounded-[9px] px-3 py-1.5 font-medium transition ${
                   range === r.id ? "bg-plum text-white" : "text-muted hover:text-plum"
                 }`}
@@ -485,9 +559,12 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                         : null;
                     const maxCount = Math.max(
                       1,
-                      ...(data.bookingFunnel ?? []).map((x) => x.count),
+                      ...(data.bookingFunnel ?? []).map((x) =>
+                        x.count > 0 ? x.count : x.realtimeCount,
+                      ),
                     );
-                    const share = count > 0 ? Math.round((count / maxCount) * 100) : 0;
+                    const barVal = count > 0 ? count : live;
+                    const share = barVal > 0 ? Math.round((barVal / maxCount) * 100) : 0;
                     return (
                       <tr key={step.eventName}>
                         <td className="py-3 pr-3">
@@ -540,6 +617,152 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                 </tbody>
               </table>
             </div>
+          </Panel>
+
+          {/* Event-Wise Nested URL & Ecommerce Item Breakdown */}
+          <Panel title="Event-wise booking & drop-off">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">
+                Tracks each show/workshop through{" "}
+                <code>/events/&lt;slug&gt;/</code> → <code>/checkout/</code> →{" "}
+                <code>/payment/</code> → <code>/payment-confirmation/</code>.
+              </p>
+              {eventUrlRows.length > 0 && itemFunnelRows.length > 0 ? (
+                <div className="inline-flex rounded-rasa border border-line bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setEventView("urls")}
+                    className={`rounded-[8px] px-2.5 py-1 font-medium transition ${
+                      activeEventView === "urls"
+                        ? "bg-plum text-white"
+                        : "text-muted hover:text-plum"
+                    }`}
+                  >
+                    Nested URLs (/events/…)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEventView("items")}
+                    className={`rounded-[8px] px-2.5 py-1 font-medium transition ${
+                      activeEventView === "items"
+                        ? "bg-plum text-white"
+                        : "text-muted hover:text-plum"
+                    }`}
+                  >
+                    Ecommerce Items
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            {activeEventView === "urls" && eventUrlRows.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-xs text-muted">
+                      <th className="py-2 pr-3 font-medium">Event (/events/…)</th>
+                      <th className="px-3 py-2 text-right font-medium">Opened</th>
+                      <th className="px-3 py-2 text-right font-medium">Checkout</th>
+                      <th className="px-3 py-2 text-right font-medium">Payment</th>
+                      <th className="px-3 py-2 text-right font-medium">Completed</th>
+                      <th className="py-2 pl-3 text-right font-medium">Left without paying</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {eventUrlRows.map((row) => {
+                      const baseline = Math.max(row.opened, row.checkout, row.payment);
+                      const leftCount = Math.max(0, baseline - row.completed);
+                      const dropOffPct =
+                        baseline > 0 ? Math.round((leftCount / baseline) * 100) : 0;
+                      return (
+                        <tr key={row.slug}>
+                          <td className="py-2.5 pr-3">
+                            <p className="font-medium text-plum">
+                              {formatEventSlugTitle(row.slug)}
+                            </p>
+                            <p className="text-xs text-muted">/events/{row.slug}/</p>
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-plum">
+                            {fmtNum(row.opened)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-muted">
+                            {fmtNum(row.checkout)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-muted">
+                            {fmtNum(row.payment)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-emerald-700">
+                            {fmtNum(row.completed)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right tabular-nums text-burg">
+                            {baseline > 0 ? `${fmtNum(leftCount)} (${dropOffPct}%)` : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : itemFunnelRows.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-xs text-muted">
+                      <th className="py-2 pr-3 font-medium">Show / Workshop</th>
+                      <th className="px-3 py-2 text-right font-medium">Clicked</th>
+                      <th className="px-3 py-2 text-right font-medium">Viewed seat map</th>
+                      <th className="px-3 py-2 text-right font-medium">Added to cart</th>
+                      <th className="px-3 py-2 text-right font-medium">Checkout</th>
+                      <th className="px-3 py-2 text-right font-medium">Paid</th>
+                      <th className="px-3 py-2 text-right font-medium">Left without paying</th>
+                      <th className="py-2 pl-3 text-right font-medium">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {itemFunnelRows.map((item) => {
+                      const baseline = Math.max(item.clicked, item.viewed, item.checkedOut);
+                      const leftCount = Math.max(0, baseline - item.purchased);
+                      const dropOffPct =
+                        baseline > 0 ? Math.round((leftCount / baseline) * 100) : 0;
+                      return (
+                        <tr key={`${item.itemId}-${item.itemName}`}>
+                          <td className="py-2.5 pr-3">
+                            <p className="font-medium text-plum">{item.itemName}</p>
+                            <p className="text-xs text-muted">{item.itemId}</p>
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-plum">
+                            {fmtNum(item.clicked)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-plum">
+                            {fmtNum(item.viewed)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-muted">
+                            {fmtNum(item.addedToCart)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-muted">
+                            {fmtNum(item.checkedOut)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-emerald-700">
+                            {fmtNum(item.purchased)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-burg">
+                            {baseline > 0 ? `${fmtNum(leftCount)} (${dropOffPct}%)` : "—"}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-medium tabular-nums text-plum">
+                            {fmtInr(item.revenue)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">
+                No event-wise nested URL or ecommerce item rows recorded in GA4 for this period
+                yet.
+              </p>
+            )}
           </Panel>
 
           {/* Traffic Chart (Daily History or Live 30m Timeline) */}
