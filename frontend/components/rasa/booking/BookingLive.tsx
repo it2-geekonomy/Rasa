@@ -203,6 +203,7 @@ export function BookingLive() {
                       }),
                       "auditorium_tickets",
                       "Auditorium seat-based shows",
+                      { eventSlug: item.slug },
                     );
                     setActiveCatalogId(item.catalogId);
                   }}
@@ -279,6 +280,11 @@ export function BookingLive() {
       <BookingSeatSheet
         eventId={activeCatalogId}
         sessionId={activeCatalogId ? sessionByCatalogId.get(activeCatalogId) ?? null : null}
+        eventSlug={
+          activeCatalogId
+            ? offers.find((o) => o.catalogId === activeCatalogId)?.slug
+            : undefined
+        }
         onClose={() => {
           setActiveCatalogId(null);
           if (requestedSession || requestedEvent) {

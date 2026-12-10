@@ -30,7 +30,12 @@ function transactionLabel(results: SingleBookingResult[]) {
 
 export async function openRazorpayForBookings(
   results: SingleBookingResult[],
-  analytics?: { cartLines?: BookingLine[]; items?: Ga4EcommerceItem[] },
+  analytics?: {
+    cartLines?: BookingLine[];
+    items?: Ga4EcommerceItem[];
+    eventSlug?: string;
+    eventSlugs?: string[];
+  },
 ): Promise<void> {
   const payable = results.filter((r) => Boolean(r.checkout));
   if (!payable.length) return;
@@ -56,7 +61,13 @@ export async function openRazorpayForBookings(
   const checkout = first.checkout;
   if (!checkout) return;
 
-  ga4PaymentInitiated({ value, transactionId: txn, items });
+  ga4PaymentInitiated({
+    value,
+    transactionId: txn,
+    items,
+    eventSlug: analytics?.eventSlug,
+    eventSlugs: analytics?.eventSlugs,
+  });
 
   await new Promise<void>((resolve, reject) => {
     const options = {
@@ -90,19 +101,35 @@ export async function openRazorpayForBookings(
             transactionId: txn,
             value,
             items,
+            eventSlug: analytics?.eventSlug,
+            eventSlugs: analytics?.eventSlugs,
           });
           resolve();
         } catch (verifyError) {
           const message =
             verifyError instanceof Error ? verifyError.message : "Payment could not be confirmed";
-          ga4PaymentFailed({ value, transactionId: txn, reason: message });
+          ga4PaymentFailed({
+            value,
+            transactionId: txn,
+            reason: message,
+            items,
+            eventSlug: analytics?.eventSlug,
+            eventSlugs: analytics?.eventSlugs,
+          });
           reject(verifyError);
         }
       },
       modal: {
         ondismiss: () => {
           const message = "Payment was cancelled. Your tickets were not confirmed.";
-          ga4PaymentFailed({ value, transactionId: txn, reason: message });
+          ga4PaymentFailed({
+            value,
+            transactionId: txn,
+            reason: message,
+            items,
+            eventSlug: analytics?.eventSlug,
+            eventSlugs: analytics?.eventSlugs,
+          });
           reject(new Error(message));
         },
       },

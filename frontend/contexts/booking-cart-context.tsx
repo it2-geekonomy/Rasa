@@ -22,6 +22,7 @@ import {
   tierForAllocation,
   type TicketTier,
 } from "@/lib/rasa/booking-pricing";
+import { eventSlugsFromCartLines } from "@/lib/rasa/event-routes";
 import {
   ga4AddToCart,
   ga4CartValue,
@@ -176,7 +177,10 @@ function trackAddToCart(nextLines: BookingLine[], eventId: string) {
   if (!line) return;
   const items = ga4ItemsFromCartLines([line]);
   if (!items.length) return;
-  ga4AddToCart(items, ga4CartValue([line]));
+  ga4AddToCart(items, ga4CartValue([line]), {
+    eventSlug: items[0]?.item_id,
+    eventSlugs: eventSlugsFromCartLines(nextLines),
+  });
 }
 
 function releaseLineHold(line: BookingLine | undefined) {
