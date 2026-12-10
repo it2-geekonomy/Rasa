@@ -11,6 +11,7 @@ import { MoreSheet } from "./MoreSheet";
 import { PlanMobileChrome } from "./PlanMobileChrome";
 import { RasaDocumentTitle } from "./RasaDocumentTitle";
 import { GtmPageViewOnRoute } from "./GtmPageViewOnRoute";
+import { Ga4HeadScripts, GtmBodyNoScript } from "./Ga4HeadScripts";
 import { GsapRoot } from "./motion/GsapRoot";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -24,7 +25,13 @@ export function Providers({ children }: { children: ReactNode }) {
       <PlanProvider>
         <BookingCartProvider>
           <RasaDocumentTitle />
-          <GtmPageViewOnRoute />
+          {admin ? null : (
+            <>
+              <Ga4HeadScripts />
+              <GtmBodyNoScript />
+              <GtmPageViewOnRoute />
+            </>
+          )}
           {children}
           {admin ? null : (
             <>
