@@ -1,3 +1,5 @@
+import { resetGa4VirtualPageTracking } from "@/lib/rasa/ga4-virtual-page";
+
 /** Keep programme/booking popups but show funnel URLs in the browser address bar. */
 
 let savedHref: string | null = null;
@@ -32,4 +34,5 @@ export function restoreBookingFunnelUrl() {
   if (typeof window === "undefined" || savedHref === null) return;
   window.history.replaceState(window.history.state, "", savedHref);
   savedHref = null;
+  resetGa4VirtualPageTracking();
 }
