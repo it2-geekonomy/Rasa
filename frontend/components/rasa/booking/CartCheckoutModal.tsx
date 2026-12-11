@@ -55,7 +55,16 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       onEditShow(eventId);
       return;
     }
-    // Mobile floating cart has no parent seat-sheet handler — open booking by event id.
+    // Mobile floating cart has no parent seat-sheet handler: let the active page
+    // (BookingLive / EventsProgram) open the sheet directly if mounted, else route to /booking.
+    if (typeof window !== "undefined") {
+      const ev = new CustomEvent("rasa:open-show", {
+        detail: { eventId },
+        cancelable: true,
+      });
+      window.dispatchEvent(ev);
+      if (ev.defaultPrevented) return;
+    }
     router.push(`/booking?event=${encodeURIComponent(eventId)}`);
   }
   const [name, setName] = useState("");
@@ -468,20 +477,29 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                   <button type="button" className={btnLine} onClick={handleClose}>
                     Add more shows
                   </button>
-                  <button
-                    type="submit"
-                    form="cart-checkout-form"
-                    className={btn}
-                    disabled={busy || needsFusionForAe}
-                  >
-                    {busy
-                      ? "Starting payment…"
-                      : needsFusionForAe
-                        ? `Add ${missingFusionSeatCount} Fusion seat${missingFusionSeatCount === 1 ? "" : "s"}`
+                  {needsFusionForAe ? (
+                    <button
+                      type="button"
+                      className={btn}
+                      disabled={busy}
+                      onClick={() => pickShow(FUSION_EXPRESS_EVENT_ID)}
+                    >
+                      {`Add ${missingFusionSeatCount} Fusion seat${missingFusionSeatCount === 1 ? "" : "s"}`}
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      form="cart-checkout-form"
+                      className={btn}
+                      disabled={busy}
+                    >
+                      {busy
+                        ? "Starting payment…"
                         : cartTotal === 0
                           ? "Confirm free booking"
                           : `Pay ${formatInr(cartTotal)}`}
-                  </button>
+                    </button>
+                  )}
                 </div>
               </div>
             ) : null}
