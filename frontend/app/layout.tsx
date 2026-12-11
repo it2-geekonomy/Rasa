@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { AnalyticsGuardScript } from "@/components/rasa/AnalyticsGuardScript";
 import { Providers } from "@/components/rasa/Providers";
 import { SiteFrame } from "@/components/rasa/SiteFrame";
 import { getSiteOrigin, rasaSeo } from "@/lib/rasa/metadata";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col font-body text-ink antialiased">
+        <AnalyticsGuardScript />
         <Suspense fallback={null}>
           <Providers>
             <SiteFrame>{children}</SiteFrame>

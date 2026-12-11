@@ -14,7 +14,7 @@ export function GtmPageViewOnRoute() {
   const last = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!pathname || pathname === last.current) return;
+    if (!pathname || pathname.startsWith("/admin") || pathname === last.current) return;
     if (isBookingFunnelSyncActive()) return;
     last.current = pathname;
 
