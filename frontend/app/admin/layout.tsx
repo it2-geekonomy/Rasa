@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AdminAnalyticsOptOut } from "@/components/admin/admin-analytics-opt-out";
 import { AdminGate } from "@/components/admin/admin-gate";
 
 export const instant = false;
@@ -17,5 +18,10 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <AdminGate>{children}</AdminGate>;
+  return (
+    <AdminGate>
+      <AdminAnalyticsOptOut />
+      {children}
+    </AdminGate>
+  );
 }

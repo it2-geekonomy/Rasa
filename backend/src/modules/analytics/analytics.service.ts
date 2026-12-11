@@ -60,6 +60,18 @@ export type Ga4DashboardPayload = {
     averageSessionDuration: number;
     bounceRate: number;
   }>;
+  /** GA4 Reports → Engagement → Pages and screens (unifiedPagePathScreen). */
+  pagesAndScreens?: Array<{
+    pagePath: string;
+    activeUsers: number;
+    screenPageViews: number;
+  }>;
+  /** GA4 Reports → Engagement → Events → Top events. */
+  topEvents?: Array<{
+    eventName: string;
+    totalUsers: number;
+    eventCount: number;
+  }>;
   channels?: Array<{
     channel: string;
     sessions: number;
@@ -127,6 +139,23 @@ const RANGE_TO_START: Record<Ga4RangeKey, string> = {
 
 const CACHE_TTL_MS = 3 * 60 * 1000;
 
+/** Staff/admin UI must not appear in public traffic reports. */
+function excludeAdminPathDimensionFilter(fieldName: string) {
+  return {
+    notExpression: {
+      filter: {
+        fieldName,
+        stringFilter: { matchType: 'BEGINS_WITH' as const, value: '/admin' },
+      },
+    },
+  };
+}
+
+function isPublicSitePath(path: string): boolean {
+  const p = path.split('?')[0];
+  return !p.startsWith('/admin');
+}
+
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
@@ -138,6 +167,7 @@ export class AnalyticsService {
 
   constructor(private readonly config: ConfigService) {}
 
+  /** GA4 Data API for admin traffic reports. */
   async getGa4Report(rangeInput?: string, forceRefresh = false): Promise<Ga4DashboardPayload> {
     const range: Ga4RangeKey =
       rangeInput === 'today' || rangeInput === '7d' || rangeInput === '28d' || rangeInput === '90d'
@@ -184,6 +214,8 @@ export class AnalyticsService {
         eventPathsRes,
         dailyRes,
         pagesRes,
+        pagesAndScreensRes,
+        topEventsRes,
         channelsRes,
         devicesRes,
         locationsRes,
@@ -294,8 +326,34 @@ export class AnalyticsService {
             { name: 'averageSessionDuration' },
             { name: 'bounceRate' },
           ],
+          dimensionFilter: excludeAdminPathDimensionFilter('pagePath'),
           orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
           limit: 12,
+        }),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'unifiedPagePathScreen' }],
+          metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }],
+          dimensionFilter: excludeAdminPathDimensionFilter('unifiedPagePathScreen'),
+          orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
+          limit: 25,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 pages and screens report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
+        }),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'totalUsers' }, { name: 'eventCount' }],
+          orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+          limit: 25,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 top events report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
         }),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
@@ -328,11 +386,13 @@ export class AnalyticsService {
         screenPageViews: num(row.metricValues?.[4]?.value),
       }));
 
-      const realtimePages = (realtimeRes?.rows ?? []).map((row) => ({
-        page: row.dimensionValues?.[0]?.value || '(unknown)',
-        activeUsers: num(row.metricValues?.[0]?.value),
-        screenPageViews: num(row.metricValues?.[1]?.value),
-      }));
+      const realtimePages = (realtimeRes?.rows ?? [])
+        .map((row) => ({
+          page: row.dimensionValues?.[0]?.value || '(unknown)',
+          activeUsers: num(row.metricValues?.[0]?.value),
+          screenPageViews: num(row.metricValues?.[1]?.value),
+        }))
+        .filter((row) => !String(row.page).includes('/admin'));
       const realtimeDevices = (realtimeDevicesRes?.rows ?? []).map((row) => ({
         device: row.dimensionValues?.[0]?.value || 'unknown',
         activeUsers: num(row.metricValues?.[0]?.value),
@@ -497,13 +557,27 @@ export class AnalyticsService {
           bounceRate: num(totalRow[6]?.value),
         },
         daily,
-        topPages: (pagesRes.rows ?? []).map((row) => ({
-          path: row.dimensionValues?.[0]?.value || '/',
-          title: row.dimensionValues?.[1]?.value || '(not set)',
-          screenPageViews: num(row.metricValues?.[0]?.value),
-          activeUsers: num(row.metricValues?.[1]?.value),
-          averageSessionDuration: num(row.metricValues?.[2]?.value),
-          bounceRate: num(row.metricValues?.[3]?.value),
+        topPages: (pagesRes.rows ?? [])
+          .map((row) => ({
+            path: row.dimensionValues?.[0]?.value || '/',
+            title: row.dimensionValues?.[1]?.value || '(not set)',
+            screenPageViews: num(row.metricValues?.[0]?.value),
+            activeUsers: num(row.metricValues?.[1]?.value),
+            averageSessionDuration: num(row.metricValues?.[2]?.value),
+            bounceRate: num(row.metricValues?.[3]?.value),
+          }))
+          .filter((row) => isPublicSitePath(row.path)),
+        pagesAndScreens: (pagesAndScreensRes?.rows ?? [])
+          .map((row) => ({
+            pagePath: row.dimensionValues?.[0]?.value || '/',
+            activeUsers: num(row.metricValues?.[0]?.value),
+            screenPageViews: num(row.metricValues?.[1]?.value),
+          }))
+          .filter((row) => isPublicSitePath(row.pagePath)),
+        topEvents: (topEventsRes?.rows ?? []).map((row) => ({
+          eventName: row.dimensionValues?.[0]?.value || '(not set)',
+          totalUsers: num(row.metricValues?.[0]?.value),
+          eventCount: num(row.metricValues?.[1]?.value),
         })),
         channels: (channelsRes.rows ?? []).map((row) => ({
           channel: row.dimensionValues?.[0]?.value || 'Unassigned',
