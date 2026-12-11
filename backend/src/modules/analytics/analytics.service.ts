@@ -60,7 +60,7 @@ export type Ga4DashboardPayload = {
     averageSessionDuration: number;
     bounceRate: number;
   }>;
-  /** GA4 Reports → Engagement → Pages and screens (unifiedPagePathScreen). */
+  /** GA4 page path report (pagePath dimension, full URLs). */
   pagesAndScreens?: Array<{
     pagePath: string;
     activeUsers: number;
@@ -332,11 +332,11 @@ export class AnalyticsService {
         }),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
-          dimensions: [{ name: 'unifiedPagePathScreen' }],
+          dimensions: [{ name: 'pagePath' }],
           metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }],
-          dimensionFilter: excludeAdminPathDimensionFilter('unifiedPagePathScreen'),
-          orderBys: [{ metric: { metricName: 'activeUsers' }, desc: true }],
-          limit: 25,
+          dimensionFilter: excludeAdminPathDimensionFilter('pagePath'),
+          orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+          limit: 50,
         }).catch((err) => {
           this.logger.warn(
             `GA4 pages and screens report skipped: ${err instanceof Error ? err.message : 'failed'}`,
