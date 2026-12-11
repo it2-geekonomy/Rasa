@@ -81,7 +81,7 @@ export function BookingLive() {
   const searchParams = useSearchParams();
   const requestedSession = searchParams.get("session");
   const requestedEvent = searchParams.get("event");
-  const autoOpened = useRef(false);
+  const lastHandledQuery = useRef<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,16 +135,38 @@ export function BookingLive() {
   }, []);
 
   useEffect(() => {
-    if (autoOpened.current || (!requestedSession && !requestedEvent) || offers.length === 0) return;
+    if (!requestedSession && !requestedEvent) {
+      lastHandledQuery.current = null;
+      return;
+    }
+    if (offers.length === 0) return;
+    const queryKey = `${requestedSession ?? ""}|${requestedEvent ?? ""}`;
+    if (lastHandledQuery.current === queryKey) return;
     const match = offers.find(
       (item) =>
         (requestedSession && item.session.id === requestedSession) ||
         (requestedEvent && (item.catalogId === requestedEvent || item.slug === requestedEvent)),
     );
     if (!match) return;
-    autoOpened.current = true;
+    lastHandledQuery.current = queryKey;
     setActiveCatalogId(match.catalogId);
   }, [requestedSession, requestedEvent, offers]);
+
+  useEffect(() => {
+    function onOpenShow(ev: Event) {
+      const eventId = (ev as CustomEvent<{ eventId?: string }>).detail?.eventId;
+      if (!eventId) return;
+      const match = offers.find(
+        (item) => item.catalogId === eventId || item.slug === eventId,
+      );
+      if (!match) return;
+      ev.preventDefault();
+      setCartOpen(false);
+      setActiveCatalogId(match.catalogId);
+    }
+    window.addEventListener("rasa:open-show", onOpenShow);
+    return () => window.removeEventListener("rasa:open-show", onOpenShow);
+  }, [offers]);
 
   const sessionByCatalogId = useMemo(() => {
     const map = new Map<string, string>();

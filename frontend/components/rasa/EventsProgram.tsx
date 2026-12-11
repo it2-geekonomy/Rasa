@@ -336,6 +336,19 @@ export function EventsProgram({ day: initialDay }: Props) {
     }
   };
 
+  useEffect(() => {
+    function onOpenShow(ev: Event) {
+      const eventId = (ev as CustomEvent<{ eventId?: string }>).detail?.eventId;
+      if (!eventId) return;
+      ev.preventDefault();
+      setCartOpen(false);
+      handleEditItem(eventId);
+    }
+    window.addEventListener("rasa:open-show", onOpenShow);
+    return () => window.removeEventListener("rasa:open-show", onOpenShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveByEventId, sessionsBySlug, sourceEvents]);
+
   return (
     <>
       <PageHero
