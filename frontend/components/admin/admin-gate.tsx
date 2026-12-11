@@ -47,7 +47,6 @@ const LINKS = [
 
 const BOOKINGS_VIEWER_PATHS = [
   "/admin",
-  "/admin/analytics",
   "/admin/bookings",
   "/admin/workshop-bookings",
   "/admin/open-registrations",
@@ -163,11 +162,7 @@ function Sidebar({
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Admin">
         {LINKS.filter((item) =>
           session.user.role === "BOOKINGS_VIEWER"
-            ? item.href === "/admin" ||
-              item.href === "/admin/analytics" ||
-              item.href === "/admin/bookings" ||
-              item.href === "/admin/workshop-bookings" ||
-              item.href === "/admin/open-registrations"
+            ? BOOKINGS_VIEWER_PATHS.some((p) => p === item.href)
             : true,
         ).map((item) => {
           const active = item.href === "/admin" ? pathname === item.href : pathname.startsWith(item.href);
