@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, clearAdminApiCache } from "@/lib/admin/api";
 import { useAdmin } from "./admin-gate";
+import { TopEventsEngagementPanel, TopPagesEngagementPanel } from "./analytics-engagement";
 import { Notice, Panel, primaryButtonClass, quietButtonClass } from "./ui";
 
 type RangeKey = "today" | "7d" | "28d" | "90d";
@@ -286,9 +287,9 @@ export function AnalyticsScreen() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-lab text-xs tracking-[0.16em] text-muted uppercase">
-            Google Analytics 4 · {data?.gtmContainerId ?? "GTM-M8KKSX3F"}
+            Live website analytics · GA4 · {data?.gtmContainerId ?? "GTM-M8KKSX3F"}
           </p>
-          <h1 className="font-display text-3xl text-plum">GA4 traffic</h1>
+          <h1 className="font-display text-3xl text-plum">Website insights</h1>
           {data?.propertyId ? (
             <p className="mt-0.5 text-xs text-muted">
               Property {data.propertyId} · {rangeLabel} · Updated{" "}
@@ -412,31 +413,44 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
       {data?.configured && data.totals ? (
         <>
           {/* Realtime bar */}
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-emerald-200 bg-white px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className="relative flex size-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-emerald-600" />
-              </span>
-              <span className="text-sm font-medium text-plum">
-                <strong className="font-display text-lg text-emerald-700 tabular-nums">
-                  {fmtNum(data.realtime?.activeUsers ?? 0)}
-                </strong>{" "}
-                active visitors right now.
-              </span>
-            </div>
-            {data.realtime?.activePages.length ? (
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {data.realtime.activePages.slice(0, 4).map((p) => (
-                  <span
-                    key={p.page}
-                    className="rounded-full border border-line bg-tint px-2.5 py-0.5 text-plum"
-                  >
-                    {p.page} · <strong>{p.activeUsers}</strong>
-                  </span>
-                ))}
+          <section className="overflow-hidden rounded-rasa border border-emerald-200/90 bg-gradient-to-r from-white via-emerald-50/40 to-white px-4 py-4 md:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="relative flex size-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                  <span className="relative inline-flex size-3 rounded-full bg-emerald-600 ring-4 ring-emerald-100" />
+                </span>
+                <div>
+                  <p className="font-lab text-[11px] font-semibold tracking-wider text-emerald-800 uppercase">
+                    Live right now
+                  </p>
+                  <p className="text-sm text-plum">
+                    <strong className="font-display text-2xl text-emerald-700 tabular-nums">
+                      {fmtNum(data.realtime?.activeUsers ?? 0)}
+                    </strong>{" "}
+                    people on the site
+                  </p>
+                </div>
               </div>
-            ) : null}
+              {data.realtime?.activePages.length ? (
+                <div className="min-w-0 flex-1 md:max-w-[55%]">
+                  <p className="mb-1.5 text-[10px] font-medium tracking-wide text-muted uppercase">
+                    Current pages
+                  </p>
+                  <ul className="grid gap-1">
+                    {data.realtime.activePages.slice(0, 6).map((p) => (
+                      <li
+                        key={p.page}
+                        className="font-mono text-[11px] leading-snug break-all text-plum"
+                      >
+                        {p.page}{" "}
+                        <span className="tabular-nums text-emerald-700">· {p.activeUsers}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
           </section>
 
           {/* KPI cards */}
@@ -485,82 +499,7 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Pages and screens">
-              <p className="-mt-1 mb-3 text-xs text-muted">
-                Same report as GA4 → Engagement → Pages and screens ({rangeLabel}).
-              </p>
-              {pagesAndScreens.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[320px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-line text-muted">
-                        <th className="pb-2 pr-2 font-medium">Page path and screen</th>
-                        <th className="px-2 pb-2 text-right font-medium">Active users</th>
-                        <th className="pb-2 pl-2 text-right font-medium">Views</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line/60">
-                      {pagesAndScreens.map((row) => (
-                        <tr key={row.pagePath}>
-                          <td className="max-w-[14rem] truncate py-2 pr-2 font-mono text-plum">
-                            {row.pagePath}
-                          </td>
-                          <td className="px-2 py-2 text-right tabular-nums text-plum">
-                            {fmtNum(row.activeUsers)}
-                          </td>
-                          <td className="py-2 pl-2 text-right tabular-nums text-muted">
-                            {fmtNum(row.screenPageViews)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-sm text-muted">No page data for this range yet.</p>
-              )}
-            </Panel>
-
-            <Panel title="Top events">
-              <p className="-mt-1 mb-3 text-xs text-muted">
-                Same report as GA4 → Engagement → Events → Top events ({rangeLabel}).
-              </p>
-              {topEvents.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[280px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-line text-muted">
-                        <th className="pb-2 pr-2 font-medium">Event name</th>
-                        <th className="px-2 pb-2 text-right font-medium">Total users</th>
-                        <th className="pb-2 pl-2 text-right font-medium">Event count</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line/60">
-                      {topEvents.map((row) => (
-                        <tr key={row.eventName}>
-                          <td className="max-w-[12rem] truncate py-2 pr-2 text-plum">
-                            {row.eventName}
-                          </td>
-                          <td className="px-2 py-2 text-right tabular-nums text-plum">
-                            {row.totalUsers > 0 ? fmtNum(row.totalUsers) : "—"}
-                          </td>
-                          <td className="py-2 pl-2 text-right tabular-nums text-muted">
-                            {fmtNum(row.eventCount)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-sm text-muted">No events for this range yet.</p>
-              )}
-            </Panel>
-          </div>
-
-          {/* Traffic Chart (Daily History or Live 30m Timeline) */}
-          <Panel title={hasHistorical ? "Daily Traffic" : "Live Activity (Last 30 Minutes)"}>
+          <Panel title={hasHistorical ? "Visits over time" : "Live activity (last 30 minutes)"}>
             {chartPoints.length === 0 ? (
               <p className="text-sm text-muted">No traffic recorded yet.</p>
             ) : (
@@ -620,9 +559,14 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             )}
           </Panel>
 
+          <div className="grid gap-4">
+            <TopPagesEngagementPanel pages={pagesAndScreens} rangeLabel={rangeLabel} />
+            <TopEventsEngagementPanel events={topEvents} rangeLabel={rangeLabel} />
+          </div>
+
           {/* Channels + Devices + Locations */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Traffic channels">
+            <Panel title="How people find you">
               {hasHistorical && (data.channels ?? []).length > 0 ? (
                 <ul className="grid gap-2.5 text-sm">
                   {(data.channels ?? []).map((ch) => {
@@ -732,10 +676,10 @@ function MetricCard({
   muted?: boolean;
 }) {
   return (
-    <div className="rounded-rasa border border-line bg-white p-3.5">
-      <p className="text-xs text-muted">{label}</p>
+    <div className="rounded-rasa border border-line bg-gradient-to-br from-white to-tint/50 p-3.5 shadow-xs">
+      <p className="text-[11px] font-medium tracking-wide text-muted uppercase">{label}</p>
       <p
-        className={`mt-1 font-display tabular-nums ${
+        className={`mt-1.5 font-display tabular-nums ${
           muted ? "text-base text-muted" : "text-2xl text-plum"
         }`}
       >
