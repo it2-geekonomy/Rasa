@@ -19,19 +19,23 @@ const TIER_SCALE: Record<
 > = {
   TITLE_SPONSOR: {
     boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
-    logoClass: "max-h-[96px] max-w-[min(100%,220px)] sm:max-h-[125px] sm:max-w-[min(100%,280px)]",
+    logoClass:
+      "h-auto max-h-[96px] max-w-[min(100%,220px)] sm:max-h-[125px] sm:max-w-[min(100%,280px)]",
   },
   RASA_PARTNER: {
     boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
-    logoClass: "max-h-[96px] max-w-[min(100%,240px)] sm:max-h-[120px] sm:max-w-[min(100%,320px)]",
+    logoClass:
+      "h-auto max-h-[96px] max-w-[min(100%,240px)] sm:max-h-[120px] sm:max-w-[min(100%,320px)]",
   },
   ROOTS_PARTNER: {
     boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
-    logoClass: "max-h-[92px] max-w-[min(100%,220px)] sm:max-h-[115px] sm:max-w-[min(100%,280px)]",
+    logoClass:
+      "h-auto max-h-[92px] max-w-[min(100%,220px)] sm:max-h-[115px] sm:max-w-[min(100%,280px)]",
   },
   RHYTHM_PARTNER: {
     boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
-    logoClass: "max-h-[72px] max-w-[min(100%,170px)] sm:max-h-[86px] sm:max-w-[min(100%,210px)]",
+    logoClass:
+      "h-auto max-h-[72px] max-w-[min(100%,170px)] sm:max-h-[86px] sm:max-w-[min(100%,210px)]",
   },
   RAAGA_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
@@ -58,6 +62,14 @@ const TIER_SCALE: Record<
     logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
   },
 };
+
+/** Square media logos (e.g. Red FM) need a taller fixed height to match wide logos. */
+const MEDIA_CUSTOM_LOGO_CLASS =
+  "h-16 w-auto max-w-[min(100%,200px)] sm:h-20 sm:max-w-[min(100%,220px)]";
+
+function isMediaCustomPartner(tier: SponsorTier, label: string) {
+  return tier === "CUSTOM_PARTNER" && /media|press|radio|broadcast|digital|social/.test(label.toLowerCase());
+}
 
 type PartnerColumn = {
   id: string;
@@ -213,6 +225,7 @@ function TierCell({
   bodyClassName?: string;
 }) {
   const scale = TIER_SCALE[tier];
+  const logoClass = isMediaCustomPartner(tier, label) ? MEDIA_CUSTOM_LOGO_CLASS : scale.logoClass;
   const validItems = items.filter((s) => Boolean(resolveSponsorLogoUrl(s.logoUrl)));
   return (
     <div className={`flex min-w-0 flex-col bg-white ${className}`}>
@@ -241,7 +254,7 @@ function TierCell({
                   src={src}
                   alt={`${sponsor.name} — ${label}`}
                   loading="lazy"
-                  className={`block h-auto w-auto object-contain ${scale.logoClass}`}
+                  className={`block w-auto object-contain ${logoClass}`}
                 />
               </div>
             );
