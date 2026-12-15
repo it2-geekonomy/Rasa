@@ -23,9 +23,9 @@ const TIER_SCALE: Record<
       "h-auto max-h-[96px] max-w-[min(100%,220px)] sm:max-h-[125px] sm:max-w-[min(100%,280px)]",
   },
   RASA_PARTNER: {
-    boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
+    boxClass: "min-h-[9rem] sm:min-h-[11rem]",
     logoClass:
-      "h-auto max-h-[96px] max-w-[min(100%,240px)] sm:max-h-[120px] sm:max-w-[min(100%,320px)]",
+      "h-auto max-h-[120px] max-w-[min(100%,300px)] sm:max-h-[156px] sm:max-w-[min(100%,420px)]",
   },
   ROOTS_PARTNER: {
     boxClass: "min-h-[7.5rem] sm:min-h-[9.5rem]",
@@ -63,12 +63,24 @@ const TIER_SCALE: Record<
   },
 };
 
-/** Square media logos (e.g. Red FM) need a taller fixed height to match wide logos. */
-const MEDIA_CUSTOM_LOGO_CLASS =
-  "h-16 w-auto max-w-[min(100%,200px)] sm:h-20 sm:max-w-[min(100%,220px)]";
+/** Square media / radio logos (e.g. Red FM) — taller than default custom partners. */
+const MEDIA_CUSTOM_SCALE = {
+  boxClass: "min-h-[6.5rem] sm:min-h-[8rem]",
+  logoClass: "h-[4.25rem] w-auto max-w-[min(100%,220px)] sm:h-20 sm:max-w-[min(100%,260px)]",
+};
 
 function isMediaCustomPartner(tier: SponsorTier, label: string) {
-  return tier === "CUSTOM_PARTNER" && /media|press|radio|broadcast|digital|social/.test(label.toLowerCase());
+  return (
+    tier === "CUSTOM_PARTNER" &&
+    /media|press|radio|broadcast|digital|social/i.test(label)
+  );
+}
+
+function resolveTierScale(tier: SponsorTier, label: string) {
+  if (isMediaCustomPartner(tier, label)) {
+    return MEDIA_CUSTOM_SCALE;
+  }
+  return TIER_SCALE[tier];
 }
 
 type PartnerColumn = {
@@ -224,8 +236,7 @@ function TierCell({
   className?: string;
   bodyClassName?: string;
 }) {
-  const scale = TIER_SCALE[tier];
-  const logoClass = isMediaCustomPartner(tier, label) ? MEDIA_CUSTOM_LOGO_CLASS : scale.logoClass;
+  const scale = resolveTierScale(tier, label);
   const validItems = items.filter((s) => Boolean(resolveSponsorLogoUrl(s.logoUrl)));
   return (
     <div className={`flex min-w-0 flex-col bg-white ${className}`}>
@@ -254,7 +265,7 @@ function TierCell({
                   src={src}
                   alt={`${sponsor.name} — ${label}`}
                   loading="lazy"
-                  className={`block w-auto object-contain ${logoClass}`}
+                  className={`block w-auto object-contain ${scale.logoClass}`}
                 />
               </div>
             );
@@ -363,9 +374,9 @@ export function SponsorsShowcase() {
   const rasaGroup = groupedByKey.get("RASA_PARTNER");
   const rootsGroup = groupedByKey.get("ROOTS_PARTNER");
 
-  const hasTopLeft = Boolean(titleGroup || rhythmGroup);
-  const hasTopRight = Boolean(rasaGroup || rootsGroup);
-  const hasTopSection = hasTopLeft || hasTopRight;
+  const hasMainLeft = Boolean(rasaGroup || rootsGroup);
+  const hasMainRight = Boolean(titleGroup || rhythmGroup);
+  const hasTopSection = hasMainLeft || hasMainRight;
   const hasBottomSection = Boolean(raagaGroup || partnerColumns.length > 0);
   const partnerColsGrid =
     partnerColumns.length >= 4
@@ -383,10 +394,34 @@ export function SponsorsShowcase() {
           {hasTopSection ? (
             <div
               className={`grid gap-px bg-line ${
-                hasTopLeft && hasTopRight ? "grid-cols-1 lg:grid-cols-[1.05fr_2fr]" : "grid-cols-1"
+                hasMainLeft && hasMainRight ? "grid-cols-1 lg:grid-cols-[2fr_1.05fr]" : "grid-cols-1"
               }`}
             >
-              {hasTopLeft ? (
+              {hasMainLeft ? (
+                <div className="flex flex-col gap-px bg-line">
+                  {rasaGroup ? (
+                    <TierCell
+                      tier="RASA_PARTNER"
+                      label={rasaGroup.label}
+                      accent={rasaGroup.accent}
+                      items={rasaGroup.sponsors}
+                      className="flex-1"
+                      bodyClassName="py-5 sm:py-8"
+                    />
+                  ) : null}
+                  {rootsGroup ? (
+                    <TierCell
+                      tier="ROOTS_PARTNER"
+                      label={rootsGroup.label}
+                      accent={rootsGroup.accent}
+                      items={rootsGroup.sponsors}
+                      className="flex-1"
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
+              {hasMainRight ? (
                 <div className="flex flex-col gap-px bg-line">
                   {titleGroup ? (
                     <TierCell
@@ -403,29 +438,6 @@ export function SponsorsShowcase() {
                       label={rhythmGroup.label}
                       accent={rhythmGroup.accent}
                       items={rhythmGroup.sponsors}
-                      className="flex-1"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-
-              {hasTopRight ? (
-                <div className="flex flex-col gap-px bg-line">
-                  {rasaGroup ? (
-                    <TierCell
-                      tier="RASA_PARTNER"
-                      label={rasaGroup.label}
-                      accent={rasaGroup.accent}
-                      items={rasaGroup.sponsors}
-                      className="flex-1"
-                    />
-                  ) : null}
-                  {rootsGroup ? (
-                    <TierCell
-                      tier="ROOTS_PARTNER"
-                      label={rootsGroup.label}
-                      accent={rootsGroup.accent}
-                      items={rootsGroup.sponsors}
                       className="flex-1"
                     />
                   ) : null}
