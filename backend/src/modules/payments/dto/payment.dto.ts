@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingMode, BookingStatus, PaymentStatus } from '@prisma/client';
-import { IsEmail, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsArray, IsEmail, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class VerifyPaymentDto {
@@ -15,6 +15,21 @@ export class VerifyPaymentDto {
   @ApiProperty()
   @IsString()
   razorpaySignature: string;
+}
+
+export class RecoverLatePaymentDto {
+  @ApiProperty({ description: 'Razorpay payment id that was captured after seats expired' })
+  @IsString()
+  razorpayPaymentId: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional booking references if payment id is missing on some cart rows',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookingReferences?: string[];
 }
 
 export class ListBookingsQueryDto extends PaginationQueryDto {

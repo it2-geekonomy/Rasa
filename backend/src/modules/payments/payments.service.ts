@@ -340,7 +340,16 @@ export class PaymentsService {
       return { received: true, outcome: result.outcome };
     }
     if (event.event === 'payment.failed') {
-      await this.markFailed(orderId, paymentId);
+      try {
+        await this.markFailed(orderId, paymentId);
+      } catch (err) {
+        // Never 500 a failed-payment webhook — Razorpay retries forever and floods logs.
+        this.logger.error(
+          `markFailed failed for order=${orderId} payment=${paymentId}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
       return { received: true, outcome: 'failed' };
     }
     return { received: true, ignored: true };
@@ -363,6 +372,144 @@ export class PaymentsService {
       this.prisma.payment.count({ where }),
     ]);
     return { data, meta: pageMeta(total, page, limit) };
+  }
+
+  /**
+   * Ops recovery when Razorpay captured money after the seat hold expired.
+   * Matches primary + cart companion payment ids (`pay_xxx`, `pay_xxx#1`, …)
+   * and any other cart rows sharing the same Razorpay order id.
+   */
+  async recoverLatePayment(
+    razorpayPaymentId: string,
+    bookingReferences?: string[],
+  ) {
+    const baseId = razorpayPaymentId.split('#')[0];
+    const refs = (bookingReferences ?? []).map((ref) => ref.trim()).filter(Boolean);
+
+    let primary = await this.prisma.payment.findFirst({
+      where: {
+        OR: [
+          { razorpayPaymentId: baseId },
+          { razorpayPaymentId: { startsWith: `${baseId}#` } },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Fallback: cart notes / Razorpay description had booking refs but payment id never landed.
+    if (!primary?.razorpayOrderId && refs.length > 0) {
+      primary = await this.prisma.payment.findFirst({
+        where: { booking: { bookingReference: { in: refs } } },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+    if (!primary?.razorpayOrderId) {
+      throw new NotFoundException(
+        `No payment row found for ${baseId}${refs.length ? ` / refs ${refs.join(',')}` : ''}`,
+      );
+    }
+    const orderId = primary.razorpayOrderId.split('#')[0];
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        OR: [
+          { razorpayOrderId: orderId },
+          { razorpayOrderId: { startsWith: `${orderId}#` } },
+          ...(refs.length > 0
+            ? [{ booking: { bookingReference: { in: refs } } }]
+            : []),
+        ],
+      },
+      include: {
+        booking: {
+          include: { bookingSeats: { select: { eventSeatId: true } } },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    // De-dupe if both order-id and reference filters matched the same rows.
+    const seen = new Set<string>();
+    const uniquePayments = payments.filter((row) => {
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    });
+    if (uniquePayments.length === 0) {
+      throw new NotFoundException(`No payment rows found for order ${orderId}`);
+    }
+
+    const confirmedIds: string[] = [];
+    const results: Array<{
+      bookingId: string;
+      reference: string;
+      outcome: 'confirmed' | 'already' | 'seats_unavailable';
+    }> = [];
+
+    for (const payment of uniquePayments) {
+      const booking = payment.booking;
+      if (booking.bookingStatus === BookingStatus.CONFIRMED) {
+        results.push({
+          bookingId: booking.id,
+          reference: booking.bookingReference,
+          outcome: 'already',
+        });
+        continue;
+      }
+
+      const seatIds = booking.bookingSeats.map((line) => line.eventSeatId);
+      const recovered = await this.prisma.$transaction(async (tx) => {
+        if (seatIds.length > 0) {
+          const booked = await tx.eventSeat.updateMany({
+            where: {
+              id: { in: seatIds },
+              status: { in: ['AVAILABLE', 'HELD'] },
+            },
+            data: { status: 'BOOKED', holdToken: null, holdExpiresAt: null },
+          });
+          if (booked.count !== seatIds.length) {
+            return false;
+          }
+        }
+        const companionOrdinal = uniquePayments
+          .filter((row) => row.razorpayOrderId !== orderId)
+          .findIndex((row) => row.id === payment.id);
+        await this.writeCapturedPayment(tx, payment.id, {
+          paymentId:
+            payment.razorpayOrderId === orderId
+              ? baseId
+              : `${baseId}#${companionOrdinal + 1}`,
+        });
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: {
+            bookingStatus: 'CONFIRMED',
+            paymentStatus: 'CAPTURED',
+            bookedAt: new Date(),
+          },
+        });
+        await this.tickets.issue(tx, booking.id);
+        return true;
+      });
+
+      results.push({
+        bookingId: booking.id,
+        reference: booking.bookingReference,
+        outcome: recovered ? 'confirmed' : 'seats_unavailable',
+      });
+      if (recovered) confirmedIds.push(booking.id);
+    }
+
+    if (confirmedIds.length > 0) {
+      void this.mailer.deliverBatch(confirmedIds);
+      void this.whatsapp.deliverBatch(confirmedIds);
+    }
+
+    const blocked = results.filter((row) => row.outcome === 'seats_unavailable');
+    if (blocked.length > 0 && confirmedIds.length === 0) {
+      throw new ConflictException(
+        `Seats are no longer available for ${blocked.map((row) => row.reference).join(', ')}. Refund ${baseId} in Razorpay.`,
+      );
+    }
+    return { paymentId: baseId, results };
   }
 
   async confirmFree(tx: Tx, bookingId: string) {
@@ -438,15 +585,15 @@ export class PaymentsService {
         return { outcome: 'already' as const, booking: await this.loadBooking(tx, booking.id) };
       }
       if (booking.bookingStatus !== BookingStatus.PENDING) {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: {
-            status: 'CAPTURED',
-            razorpayPaymentId: input.paymentId,
-            razorpaySignature: input.signature,
-            paidAt: new Date(),
-          },
+        // Money already taken but seats were released — keep payment CAPTURED for ops/refund.
+        await this.writeCapturedPayment(tx, payment.id, input);
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: { paymentStatus: 'CAPTURED' },
         });
+        this.logger.warn(
+          `Late capture order=${input.orderId} payment=${input.paymentId} booking=${booking.id} status=${booking.bookingStatus}`,
+        );
         return { outcome: 'late' as const, booking: await this.loadBooking(tx, booking.id) };
       }
       const result = await this.finalize(tx, booking.id, {
@@ -487,32 +634,22 @@ export class PaymentsService {
       });
       if (booked.count !== seatIds.length) {
         if (captured) {
-          await tx.payment.update({
-            where: { id: captured.paymentRowId },
-            data: {
-              status: 'CAPTURED',
-              razorpayPaymentId: captured.paymentId,
-              razorpaySignature: captured.signature,
-              paidAt: new Date(),
-            },
+          await this.writeCapturedPayment(tx, captured.paymentRowId, {
+            paymentId: captured.paymentId,
+            signature: captured.signature,
           });
           await tx.booking.update({
             where: { id: bookingId },
-            data: { bookingStatus: 'EXPIRED' },
+            data: { bookingStatus: 'EXPIRED', paymentStatus: 'CAPTURED' },
           });
         }
         return { taken: false, booking: await this.loadBooking(tx, bookingId) };
       }
     }
     if (captured) {
-      await tx.payment.update({
-        where: { id: captured.paymentRowId },
-        data: {
-          status: 'CAPTURED',
-          razorpayPaymentId: captured.paymentId,
-          razorpaySignature: captured.signature,
-          paidAt: new Date(),
-        },
+      await this.writeCapturedPayment(tx, captured.paymentRowId, {
+        paymentId: captured.paymentId,
+        signature: captured.signature,
       });
     } else {
       await tx.payment.create({
@@ -546,18 +683,76 @@ export class PaymentsService {
           { razorpayOrderId: { startsWith: `${orderId}#` } },
         ],
       },
+      orderBy: { createdAt: 'asc' },
     });
+    // Cart checkouts create one Payment row per booking (orderId, orderId#1, …).
+    // razorpay_payment_id is UNIQUE, so companions must get distinct synthetic ids —
+    // same pattern as captureCartCompanions (`paymentId#1`, …).
+    let companionIndex = 0;
+    const ttlMs = (this.config.get<number>('holds.ttlMinutes') ?? 10) * 60 * 1000;
+    const holdExpiresAt = new Date(Date.now() + ttlMs);
     for (const payment of payments) {
       if (payment.status === 'CAPTURED') continue;
-      await this.prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: 'FAILED', razorpayPaymentId: payment.razorpayPaymentId ?? paymentId },
-      });
+      const isPrimary = payment.razorpayOrderId === orderId;
+      const nextPaymentId =
+        payment.razorpayPaymentId ??
+        (isPrimary ? paymentId : `${paymentId}#fail${++companionIndex}`);
+      try {
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: { status: 'FAILED', razorpayPaymentId: nextPaymentId },
+        });
+      } catch (err) {
+        if (
+          err instanceof Prisma.PrismaClientKnownRequestError &&
+          err.code === 'P2002'
+        ) {
+          // Id already stored on another row (e.g. older buggy webhook). Still mark FAILED.
+          await this.prisma.payment.update({
+            where: { id: payment.id },
+            data: { status: 'FAILED' },
+          });
+        } else {
+          throw err;
+        }
+      }
       await this.prisma.booking.updateMany({
         where: { id: payment.bookingId, bookingStatus: 'PENDING' },
         data: { paymentStatus: 'FAILED' },
       });
+      // Card/UPI retries burn the seat-hold clock — refresh so a later success can still confirm.
+      await this.prisma.eventSeat.updateMany({
+        where: {
+          status: 'HELD',
+          bookingSeats: { some: { bookingId: payment.bookingId } },
+        },
+        data: { holdExpiresAt },
+      });
     }
+  }
+
+  /** Persist CAPTURED payment id; clear any stale duplicate unique ids from buggy failed webhooks. */
+  private async writeCapturedPayment(
+    tx: Tx,
+    paymentRowId: string,
+    input: { paymentId: string; signature?: string },
+  ) {
+    await tx.payment.updateMany({
+      where: {
+        razorpayPaymentId: input.paymentId,
+        id: { not: paymentRowId },
+      },
+      data: { razorpayPaymentId: null },
+    });
+    await tx.payment.update({
+      where: { id: paymentRowId },
+      data: {
+        status: 'CAPTURED',
+        razorpayPaymentId: input.paymentId,
+        razorpaySignature: input.signature,
+        paidAt: new Date(),
+      },
+    });
   }
 
   private async assertReservation(booking: {

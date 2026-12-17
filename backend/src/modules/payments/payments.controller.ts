@@ -14,7 +14,11 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
-import { ListPaymentsQueryDto, VerifyPaymentDto } from './dto/payment.dto';
+import {
+  ListPaymentsQueryDto,
+  RecoverLatePaymentDto,
+  VerifyPaymentDto,
+} from './dto/payment.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments')
@@ -28,6 +32,20 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Verify a Razorpay checkout signature and confirm the booking' })
   verify(@Body() dto: VerifyPaymentDto) {
     return this.payments.verify(dto);
+  }
+
+  @Post('recover-late')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Admin: re-book seats and issue tickets for a payment captured after the hold expired',
+  })
+  recoverLate(@Body() dto: RecoverLatePaymentDto) {
+    return this.payments.recoverLatePayment(
+      dto.razorpayPaymentId,
+      dto.bookingReferences,
+    );
   }
 
   @Public()
