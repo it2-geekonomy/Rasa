@@ -47,6 +47,7 @@ const LINKS = [
 
 const BOOKINGS_VIEWER_PATHS = [
   "/admin",
+  "/admin/analytics",
   "/admin/bookings",
   "/admin/workshop-bookings",
   "/admin/open-registrations",
