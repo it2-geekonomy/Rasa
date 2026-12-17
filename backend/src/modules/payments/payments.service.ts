@@ -421,7 +421,9 @@ export class PaymentsService {
       },
       include: {
         booking: {
-          include: { bookingSeats: { select: { eventSeatId: true } } },
+          include: {
+            bookingSeats: { select: { eventSeatId: true, price: true } },
+          },
         },
       },
       orderBy: { createdAt: 'asc' },
@@ -441,7 +443,7 @@ export class PaymentsService {
     const results: Array<{
       bookingId: string;
       reference: string;
-      outcome: 'confirmed' | 'already' | 'seats_unavailable';
+      outcome: 'confirmed' | 'already' | 'seats_unavailable' | 'seats_missing';
     }> = [];
 
     for (const payment of uniquePayments) {
@@ -455,7 +457,22 @@ export class PaymentsService {
         continue;
       }
 
-      const seatIds = booking.bookingSeats.map((line) => line.eventSeatId);
+      // cancelPending deletes booking_seats but attendees JSON still has eventSeatId.
+      const seatIdsFromRows = booking.bookingSeats.map((line) => line.eventSeatId);
+      const seatIdsFromAttendees = readAttendeeSeatIds(booking.attendees);
+      const seatIds =
+        seatIdsFromRows.length > 0 ? seatIdsFromRows : seatIdsFromAttendees;
+
+      // Paid seat shows must have seat ids; free capacity items may have none.
+      if (seatIds.length === 0 && Number(booking.totalAmount) > 0) {
+        results.push({
+          bookingId: booking.id,
+          reference: booking.bookingReference,
+          outcome: 'seats_missing',
+        });
+        continue;
+      }
+
       const recovered = await this.prisma.$transaction(async (tx) => {
         if (seatIds.length > 0) {
           const booked = await tx.eventSeat.updateMany({
@@ -467,6 +484,22 @@ export class PaymentsService {
           });
           if (booked.count !== seatIds.length) {
             return false;
+          }
+          // Restore booking_seats if cancelPending wiped them.
+          if (seatIdsFromRows.length === 0) {
+            const priced = await tx.eventSeat.findMany({
+              where: { id: { in: seatIds } },
+              select: { id: true, price: true },
+            });
+            const priceById = new Map(priced.map((row) => [row.id, row.price]));
+            await tx.bookingSeat.createMany({
+              data: seatIds.map((eventSeatId) => ({
+                bookingId: booking.id,
+                eventSeatId,
+                price: priceById.get(eventSeatId) ?? new Prisma.Decimal(0),
+              })),
+              skipDuplicates: true,
+            });
           }
         }
         const companionOrdinal = uniquePayments
@@ -503,10 +536,12 @@ export class PaymentsService {
       void this.whatsapp.deliverBatch(confirmedIds);
     }
 
-    const blocked = results.filter((row) => row.outcome === 'seats_unavailable');
+    const blocked = results.filter(
+      (row) => row.outcome === 'seats_unavailable' || row.outcome === 'seats_missing',
+    );
     if (blocked.length > 0 && confirmedIds.length === 0) {
       throw new ConflictException(
-        `Seats are no longer available for ${blocked.map((row) => row.reference).join(', ')}. Refund ${baseId} in Razorpay.`,
+        `Cannot recover ${blocked.map((row) => `${row.reference}:${row.outcome}`).join(', ')}. Refund ${baseId} in Razorpay if seats are gone.`,
       );
     }
     return { paymentId: baseId, results };
@@ -854,3 +889,16 @@ export const bookingInclude = {
     },
   },
 } satisfies Prisma.BookingInclude;
+
+function readAttendeeSeatIds(value: Prisma.JsonValue | null | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  const ids: string[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const eventSeatId = (item as Record<string, unknown>).eventSeatId;
+    if (typeof eventSeatId === 'string' && eventSeatId.length > 0) {
+      ids.push(eventSeatId);
+    }
+  }
+  return [...new Set(ids)];
+}
