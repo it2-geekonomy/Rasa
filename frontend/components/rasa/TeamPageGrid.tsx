@@ -1,9 +1,6 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
-  fetchTeamPageMembers,
   resolveTeamMemberImageUrl,
   teamMemberPublicHref,
   type PublicTeamMember,
@@ -15,6 +12,9 @@ function CmsTeamCard({ m }: { m: PublicTeamMember }) {
   const href = teamMemberPublicHref(m);
   const uploaded = resolveTeamMemberImageUrl(m.profileImage);
   const summary = m.cardSummary?.trim() || "";
+  const showLink =
+    m.pageKind === "ARTIST_LINK" ||
+    (m.pageKind === "TEAM_PROFILE" && m.slug === "dr-bs-ajaikumar");
 
   return (
     <div className={card}>
@@ -39,7 +39,7 @@ function CmsTeamCard({ m }: { m: PublicTeamMember }) {
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.roleLabel}</div>
       <h3>{m.name}</h3>
       {summary ? <p>{summary}</p> : null}
-      {href ? (
+      {href && showLink ? (
         <p className="text-[0.9rem] text-muted">
           <Link href={href} className={lnk}>
             See their page
@@ -50,36 +50,18 @@ function CmsTeamCard({ m }: { m: PublicTeamMember }) {
   );
 }
 
-/** Optional slots (Anjali, AJK) passed from server page. */
 export function TeamPageGrid({
+  members,
   staticMiddle,
   staticTail,
 }: {
-  staticMiddle: React.ReactNode;
-  staticTail: React.ReactNode;
+  members: PublicTeamMember[];
+  staticMiddle: ReactNode;
+  staticTail: ReactNode;
 }) {
-  const [cms, setCms] = useState<PublicTeamMember[] | null>(null);
-
-  useEffect(() => {
-    let cancel = false;
-    fetchTeamPageMembers()
-      .then((rows) => {
-        if (!cancel) setCms(rows);
-      })
-      .catch(() => {
-        if (!cancel) setCms([]);
-      });
-    return () => {
-      cancel = true;
-    };
-  }, []);
-
-  if (cms === null) {
-    return <p className="text-sm text-muted">Loading team…</p>;
-  }
-
-  const firstRow = cms.slice(0, 3);
-  const restRow = cms.slice(3);
+  const sorted = [...members].sort((a, b) => a.sortOrder - b.sortOrder);
+  const firstRow = sorted.slice(0, 3);
+  const restRow = sorted.slice(3);
 
   return (
     <div className="grid grid-cols-1 items-stretch gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
