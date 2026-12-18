@@ -17,7 +17,7 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   'image/avif': '.avif',
 };
 
-const ALLOWED_FOLDERS = new Set(['events', 'artists', 'sponsors', 'general']);
+const ALLOWED_FOLDERS = new Set(['events', 'artists', 'sponsors', 'team', 'general']);
 
 @Injectable()
 export class UploadsService {
