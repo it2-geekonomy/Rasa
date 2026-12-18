@@ -189,14 +189,26 @@ export function EventFormFields({
           onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
         />
       </label>
-      <div className="md:col-span-2">
+      <div className="md:col-span-2 rounded-rasa border border-line bg-white p-4 shadow-sm">
+        <h3 className="font-display text-lg font-semibold text-plum">Performing artists</h3>
+        <p className="mb-3 mt-1 text-xs text-muted">
+          Dancers, musicians, and hosts who already have an{" "}
+          <strong className="font-medium text-ink">Artists</strong> profile. Names appear as links at the
+          bottom of the programme card → <code className="text-plum">/artists/…</code>
+        </p>
         <ArtistPicker
           token={token}
           selectedIds={form.artistIds}
           onChange={(artistIds) => setForm((prev) => ({ ...prev, artistIds }))}
         />
       </div>
-      <div className="md:col-span-2">
+      <div className="md:col-span-2 rounded-rasa border border-line bg-white p-4 shadow-sm">
+        <h3 className="font-display text-lg font-semibold text-plum">Team &amp; patrons on this performance</h3>
+        <p className="mb-3 mt-1 text-xs text-muted">
+          Festival team, patrons, and speakers (e.g. Dr. B. S. Ajaikumar) — create them under{" "}
+          <strong className="font-medium text-ink">Admin → Team members</strong>, not Artists. They appear
+          as links on this card → <code className="text-plum">/team/…</code>
+        </p>
         <TeamMemberPicker
           token={token}
           selectedIds={form.teamMemberIds}

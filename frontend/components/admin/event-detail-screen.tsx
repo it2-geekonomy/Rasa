@@ -39,6 +39,18 @@ type EventArtistRow = {
   };
 };
 
+type EventTeamRow = {
+  id: string;
+  role?: string | null;
+  teamMember: {
+    id: string;
+    name: string;
+    slug: string;
+    roleLabel: string;
+    pageKind: string;
+  };
+};
+
 type EventDetail = {
   id: string;
   title: string;
@@ -54,6 +66,7 @@ type EventDetail = {
   updatedAt?: string;
   admin?: { id: string; name: string; email: string } | null;
   artists?: EventArtistRow[];
+  teamMembers?: EventTeamRow[];
   sessions: SessionRow[];
 };
 
@@ -250,6 +263,38 @@ export function EventDetailScreen({ eventId }: { eventId: string }) {
               Update event
             </Link>{" "}
             to assign artists.
+          </p>
+        )}
+      </Panel>
+
+      <Panel title="Team & patrons">
+        <p className="-mt-2 mb-4 text-sm text-muted">
+          {(event.teamMembers ?? []).length} team{" "}
+          {(event.teamMembers ?? []).length === 1 ? "member" : "members"} linked on the public programme
+          card (→ /team/…).
+        </p>
+        {event.teamMembers && event.teamMembers.length > 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {event.teamMembers.map((entry) => (
+              <Link
+                key={entry.id}
+                href={`/admin/team-members/${entry.teamMember.id}/edit`}
+                className="flex items-center gap-3 rounded-rasa border border-line bg-tint/30 p-3 no-underline transition hover:border-plum hover:bg-white"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-plum">{entry.teamMember.name}</p>
+                  <p className="truncate text-xs text-muted">{entry.teamMember.roleLabel}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            No team members linked yet.{" "}
+            <Link href={`/admin/events/${event.id}/edit`} className="font-medium text-plum underline">
+              Edit event
+            </Link>{" "}
+            and select them under <strong>Team &amp; patrons on this performance</strong> (not Artists).
           </p>
         )}
       </Panel>

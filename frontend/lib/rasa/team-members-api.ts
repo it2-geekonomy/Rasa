@@ -5,6 +5,36 @@ export type TeamMemberPageKind = "TEAM_PROFILE" | "ARTIST_LINK";
 
 export type ProgrammeLink = { label: string; href: string };
 
+export type PublicTeamMemberEventSession = {
+  id: string;
+  sessionName: string | null;
+  startAt: string;
+  endAt: string;
+  price: string | number;
+  status: string;
+  venue: { id: string; name: string } | null;
+};
+
+export type PublicTeamMemberPhoto = {
+  id: string;
+  imageUrl: string;
+};
+
+export type PublicTeamMemberEventLink = {
+  role: string | null;
+  sortOrder: number;
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    shortDescription?: string | null;
+    category?: string | null;
+    eventType?: string | null;
+    bookingMode?: string | null;
+    sessions?: PublicTeamMemberEventSession[];
+  };
+};
+
 export type PublicTeamMember = {
   id: string;
   name: string;
@@ -22,6 +52,8 @@ export type PublicTeamMember = {
   artistSlug: string | null;
   programmeLinks: ProgrammeLink[] | null;
   isActive: boolean;
+  events?: PublicTeamMemberEventLink[];
+  photos?: PublicTeamMemberPhoto[];
 };
 
 const API_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
