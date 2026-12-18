@@ -220,7 +220,7 @@ export function GalleryUploadField({
   urls: string[];
   onChange: (next: string[]) => void;
   token: string;
-  folder: "events" | "artists" | "general";
+  folder: "events" | "artists" | "sponsors" | "team" | "general";
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
