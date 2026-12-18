@@ -119,6 +119,12 @@ export class CreateTeamMemberDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({ type: [String], description: 'Gallery image URLs (same as Artists)' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  photoUrls?: string[];
 }
 
 export class UpdateTeamMemberDto extends PartialType(CreateTeamMemberDto) {}

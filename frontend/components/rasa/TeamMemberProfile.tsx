@@ -7,8 +7,27 @@ import {
   resolveTeamMemberImageUrl,
   type PublicTeamMember,
 } from "@/lib/rasa/team-members-api";
-import { lnk, wrapTight } from "@/lib/rasa/ui";
+import { bookingPathForEvent, isAuditoriumTicketEvent } from "@/lib/rasa/booking-events";
+import {
+  programmeLinkForEvent,
+  programmeLinkForLive,
+  stashProgrammeFocus,
+} from "@/lib/rasa/programme-link";
+import { EV } from "@/lib/rasa/catalog";
+import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
+
+const sessionWhen = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+const PORTRAIT_WRAP =
+  "relative mx-auto aspect-[4/5] w-full max-w-[17rem] overflow-hidden rounded-rasa md:mx-0 md:max-w-none";
 
 export function TeamMemberProfile({ slug }: { slug: string }) {
   const [person, setPerson] = useState<PublicTeamMember | null>(null);
@@ -55,82 +74,163 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
     .split(/\n{2,}/)
     .map((p) => p.trim())
     .filter(Boolean);
-  const programmeLinks = Array.isArray(person.programmeLinks) ? person.programmeLinks : [];
+
+  const livePhotoUrls = (person.photos ?? [])
+    .map((p) => resolveTeamMemberImageUrl(p.imageUrl))
+    .filter((u): u is string => Boolean(u));
+
+  const liveSessions =
+    person.events?.flatMap((link) =>
+      (link.event.sessions ?? []).map((s) => ({
+        id: s.id,
+        title: link.event.title,
+        slug: link.event.slug,
+        startAt: s.startAt,
+        venue: s.venue?.name,
+        bookingMode: link.event.bookingMode,
+      })),
+    ) ?? [];
 
   return (
     <>
-      <div className="bg-plum py-10 text-white max-md:py-7">
+      <div className="bg-plum py-11 text-white max-md:py-7">
         <div className="mx-auto max-w-[1240px] px-6 max-md:px-4">
-          <p className="font-lab text-xs font-semibold tracking-[0.14em] text-white/80 uppercase">
-            {person.roleLabel}
-          </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight md:text-4xl">{person.name}</h1>
+          <div className={`${lab} text-[#f2c9d0]`}>
+            <Link href="/team" className="no-underline">
+              ← Festival team
+            </Link>
+          </div>
+          <h1 className="font-display text-[clamp(2rem,5vw,3.2rem)] font-semibold text-white">{person.name}</h1>
+          <p className="mt-2.5 max-w-[720px] text-[1.05rem] font-medium text-[#eadcee]">{person.roleLabel}</p>
+          {headlineLines.length > 0 ? (
+            <div className="mt-2 max-w-[720px] space-y-0.5 text-[0.98rem] font-semibold leading-snug text-white/90">
+              {headlineLines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
       <div className={wrapTight}>
-        <div className="flex flex-col gap-8 md:grid md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:items-start md:gap-10">
-          <div className="min-w-0">
-            <div className="border-l-4 border-burg bg-white py-5 pr-4 pl-5 shadow-sm md:py-6 md:pl-6">
-              <h2 className="font-display text-2xl font-semibold text-[#1e3a5f] md:text-[1.65rem]">{person.name}</h2>
-              {headlineLines.length > 0 ? (
-                <div className="mt-3 space-y-1 text-[0.98rem] font-semibold leading-snug text-ink md:text-[1.05rem]">
-                  {headlineLines.map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+        <div
+          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
+          id="team-profile-cols"
+        >
+          <div className="order-1 md:order-2 md:sticky md:top-24">
+            {uploaded ? (
+              <div className={PORTRAIT_WRAP}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={uploaded}
+                  alt={person.name}
+                  className="h-full w-full object-cover"
+                  style={{ objectPosition: person.imageObjectPosition }}
+                />
+              </div>
+            ) : person.imageKey ? (
+              <div className={PORTRAIT_WRAP}>
+                <RasaImage
+                  fill
+                  img={person.imageKey}
+                  alt={person.name}
+                  className="rounded-none"
+                  style={{ objectPosition: person.imageObjectPosition }}
+                  priority
+                  sizes="(max-width: 768px) 272px, 400px"
+                />
+              </div>
+            ) : (
+              <div
+                className={`${PORTRAIT_WRAP} grid place-items-center border border-dashed border-line bg-white text-center text-[0.85rem] text-muted`}
+              >
+                Photo to come
+              </div>
+            )}
+          </div>
 
+          <div className="order-2 min-w-0 md:order-1">
             {bioParagraphs.map((p) => (
-              <p key={p.slice(0, 48)} className="mt-4 text-[0.98rem] leading-relaxed text-muted md:text-[1.05rem]">
+              <p key={p.slice(0, 40)} className="mb-3 text-[0.98rem] leading-relaxed text-muted md:text-[1.05rem]">
                 {p}
               </p>
             ))}
 
-            {programmeLinks.length > 0 ? (
-              <div className="mt-8">
-                <h3 className="font-display text-lg font-semibold text-plum">On the programme</h3>
-                <ul className="mt-3 grid gap-2">
-                  {programmeLinks.map((link) => (
-                    <li key={`${link.href}-${link.label}`}>
-                      <Link href={link.href} className={lnk}>
-                        {link.label}
+            {liveSessions.length > 0 ? (
+              <>
+                <h3 className="mt-6 font-display text-lg font-semibold text-plum md:mt-7 md:text-xl">At RASA</h3>
+                <div className="my-4 grid gap-2">
+                  {liveSessions.map((s) => {
+                    const staticEv = EV.find((e) => e.id === s.slug);
+                    const prog =
+                      s.bookingMode === "SEAT_BASED"
+                        ? null
+                        : programmeLinkForLive(s.slug, s.startAt);
+                    const useBooking = s.bookingMode === "SEAT_BASED" || (staticEv && isAuditoriumTicketEvent(staticEv));
+                    const staticProg = staticEv && !isAuditoriumTicketEvent(staticEv) ? programmeLinkForEvent(staticEv) : null;
+                    const href = useBooking
+                      ? staticEv
+                        ? bookingPathForEvent(staticEv.id)
+                        : `/booking?session=${s.id}`
+                      : (prog?.href ?? staticProg?.href ?? `/events/${s.slug}`);
+                    const focus = prog ?? staticProg;
+
+                    return (
+                      <Link
+                        key={s.id}
+                        href={href}
+                        onPointerDown={
+                          focus
+                            ? (e) => {
+                                if (e.button !== 0) return;
+                                stashProgrammeFocus(focus.focusId, focus.day);
+                              }
+                            : undefined
+                        }
+                        className="flex min-h-12 items-center gap-3.5 rounded-[10px] border border-line bg-white px-3.5 py-2.5 no-underline max-md:flex-col max-md:items-start max-md:gap-1 md:border-0 md:bg-tint"
+                      >
+                        <b className="min-w-[160px] font-lab tracking-wide text-burg max-md:min-w-0">
+                          {sessionWhen.format(new Date(s.startAt))}
+                        </b>
+                        <span className="text-[0.95rem]">
+                          {s.title}
+                          {s.venue ? `, ${s.venue}` : ""}
+                        </span>
                       </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <p className="mt-8">
-              <Link href="/team" className={lnk}>
-                ← Back to team
-              </Link>
-            </p>
-          </div>
-
-          <div className="md:sticky md:top-24">
-            {uploaded ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={uploaded}
-                alt={person.name}
-                className="aspect-[4/5] w-full max-w-md rounded-rasa border border-line object-cover"
-                style={{ objectPosition: person.imageObjectPosition }}
-              />
-            ) : person.imageKey ? (
-              <RasaImage
-                img={person.imageKey}
-                alt={person.name}
-                width={600}
-                height={750}
-                className="!aspect-[4/5] w-full max-w-md rounded-rasa border border-line"
-                style={{ objectPosition: person.imageObjectPosition }}
-              />
+                    );
+                  })}
+                </div>
+              </>
             ) : null}
           </div>
         </div>
+
+        {livePhotoUrls.length > 0 ? (
+          <section className="mt-6 md:mt-5">
+            <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
+              {livePhotoUrls.map((url, i) => (
+                <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={url}
+                    alt={`${person.name}, photo ${i + 1}`}
+                    className="h-full w-full object-cover"
+                    style={{ objectPosition: "50% 35%" }}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <p className="mt-3.5 text-[0.9rem] text-muted">
+          <Link href="/team" className={lnk}>
+            All team
+          </Link>
+        </p>
       </div>
     </>
   );
