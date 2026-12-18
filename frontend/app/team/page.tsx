@@ -3,6 +3,7 @@ import { TeamPageGrid } from "@/components/rasa/TeamPageGrid";
 import { rasaSeo } from "@/lib/rasa/metadata";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { RasaImage } from "@/components/rasa/RasaImage";
+import { fetchTeamPageMembers } from "@/lib/rasa/team-members-api";
 import { wrapTight, card } from "@/lib/rasa/ui";
 
 export const metadata = rasaSeo("team");
@@ -46,12 +47,18 @@ function AjkCard() {
   );
 }
 
-export default function TeamPage() {
+export default async function TeamPage() {
+  let members: Awaited<ReturnType<typeof fetchTeamPageMembers>> = [];
+  try {
+    members = await fetchTeamPageMembers();
+  } catch {
+  }
+
   return (
     <>
       <PageHero title="Team" lead="The people organising RASA." />
       <PageBody className={wrapTight}>
-        <TeamPageGrid staticMiddle={<AnjaliCard />} staticTail={<AjkCard />} />
+        <TeamPageGrid members={members} staticMiddle={<AnjaliCard />} staticTail={<AjkCard />} />
       </PageBody>
     </>
   );
