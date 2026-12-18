@@ -19,7 +19,7 @@ export class UploadsController {
   @Post('image')
   @ApiOperation({ summary: 'Upload an image to Cloudflare R2 CDN' })
   @ApiConsumes('multipart/form-data')
-  @ApiQuery({ name: 'folder', required: false, enum: ['events', 'artists', 'sponsors', 'general'] })
+  @ApiQuery({ name: 'folder', required: false, enum: ['events', 'artists', 'sponsors', 'team', 'general'] })
   @ApiBody({
     schema: {
       type: 'object',

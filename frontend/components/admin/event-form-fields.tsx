@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArtistPicker } from "./artist-picker";
+import { TeamMemberPicker } from "./team-member-picker";
 import { ImageUploadField } from "./image-upload";
 import { parseBannerImages, serializeBannerImages } from "@/lib/rasa/banner-images";
 import { fieldClass, labelClass, primaryButtonClass, quietButtonClass } from "./ui";
@@ -22,6 +23,7 @@ export type EventFormState = {
   shortDescription: string;
   description: string;
   artistIds: string[];
+  teamMemberIds: string[];
 };
 
 export function EventFormFields({
@@ -192,6 +194,13 @@ export function EventFormFields({
           token={token}
           selectedIds={form.artistIds}
           onChange={(artistIds) => setForm((prev) => ({ ...prev, artistIds }))}
+        />
+      </div>
+      <div className="md:col-span-2">
+        <TeamMemberPicker
+          token={token}
+          selectedIds={form.teamMemberIds}
+          onChange={(teamMemberIds) => setForm((prev) => ({ ...prev, teamMemberIds }))}
         />
       </div>
       <div className="flex gap-2 md:col-span-2">
