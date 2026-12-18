@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/admin/api";
 import type { PublicTeamMember, TeamMemberPageKind } from "@/lib/rasa/team-members-api";
 import { useAdmin } from "./admin-gate";
-import { ImageUploadField } from "./image-upload";
+import { GalleryUploadField, ImageUploadField } from "./image-upload";
 import { BackIcon, fieldClass, labelClass, Notice, Panel, primaryButtonClass, quietButtonClass } from "./ui";
 
 const PAGE_KINDS: { value: TeamMemberPageKind; label: string }[] = [
@@ -28,9 +28,8 @@ type FormState = {
   showOnTeamPage: boolean;
   pageKind: TeamMemberPageKind;
   artistSlug: string;
-  programmeLabel: string;
-  programmeHref: string;
   isActive: boolean;
+  photoUrls: string[];
 };
 
 const EMPTY: FormState = {
@@ -47,9 +46,8 @@ const EMPTY: FormState = {
   showOnTeamPage: true,
   pageKind: "TEAM_PROFILE",
   artistSlug: "",
-  programmeLabel: "",
-  programmeHref: "",
   isActive: true,
+  photoUrls: [],
 };
 
 export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
@@ -63,10 +61,12 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
 
   useEffect(() => {
     if (!memberId) return;
-    api<{ data: PublicTeamMember }>(`/team-members/${memberId}`, { token, fresh: true })
+    api<{ data: PublicTeamMember & { photos?: { imageUrl: string }[] } }>(
+      `/team-members/${memberId}`,
+      { token, fresh: true },
+    )
       .then((result) => {
         const m = result.data;
-        const firstLink = m.programmeLinks?.[0];
         setForm({
           name: m.name,
           slug: m.slug,
@@ -81,9 +81,8 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
           showOnTeamPage: m.showOnTeamPage,
           pageKind: m.pageKind,
           artistSlug: m.artistSlug ?? "",
-          programmeLabel: firstLink?.label ?? "",
-          programmeHref: firstLink?.href ?? "",
           isActive: m.isActive,
+          photoUrls: (m.photos ?? []).map((p) => p.imageUrl),
         });
         setReady(true);
       })
@@ -109,10 +108,6 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
 
     setPending(true);
     setError("");
-    const programmeLinks =
-      form.programmeLabel.trim() && form.programmeHref.trim()
-        ? [{ label: form.programmeLabel.trim(), href: form.programmeHref.trim() }]
-        : [];
 
     const body = {
       name: form.name.trim(),
@@ -128,8 +123,8 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
       showOnTeamPage: form.showOnTeamPage,
       pageKind: form.pageKind,
       artistSlug: form.pageKind === "ARTIST_LINK" ? form.artistSlug.trim() : undefined,
-      programmeLinks,
       isActive: form.isActive,
+      photoUrls: form.photoUrls,
     };
 
     try {
@@ -165,8 +160,10 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
 
       <Panel title="Identity">
         <p className="-mt-2 mb-4 text-sm text-muted">
-          Team members are separate from Artists. Use <strong>Standalone team page</strong> for patrons
-          and organisers; use <strong>Artist link</strong> when the card should open an artist profile.
+          <strong>Not Artists.</strong> Patrons, advisors, and speakers get their own page at{" "}
+          <code className="text-plum">/team/your-slug</code> (same layout as artist profiles). To show
+          them on a <strong>performance</strong> in the programme, open that event under Admin → Events
+          and tick them under <strong>Team &amp; patrons</strong> — no URLs to paste here.
         </p>
         <div className="grid gap-4">
           <label className={labelClass}>
@@ -239,15 +236,22 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
               Full biography
               <textarea className={fieldClass} rows={10} value={form.biography} onChange={(e) => patch("biography", e.target.value)} />
             </label>
-            <label className={labelClass}>
-              Programme link label
-              <input className={fieldClass} value={form.programmeLabel} onChange={(e) => patch("programmeLabel", e.target.value)} />
-            </label>
-            <label className={labelClass}>
-              Programme link URL
-              <input className={fieldClass} value={form.programmeHref} onChange={(e) => patch("programmeHref", e.target.value)} placeholder="/events/…" />
-            </label>
           </div>
+        </Panel>
+      ) : null}
+
+      {form.pageKind === "TEAM_PROFILE" ? (
+        <Panel title="Gallery photos">
+          <p className="-mt-2 mb-4 text-sm text-muted">
+            Same as Artists — extra photos below the bio on the public /team profile.
+          </p>
+          <GalleryUploadField
+            label="Gallery photos"
+            urls={form.photoUrls}
+            onChange={(photoUrls) => patch("photoUrls", photoUrls)}
+            token={token}
+            folder="team"
+          />
         </Panel>
       ) : null}
 

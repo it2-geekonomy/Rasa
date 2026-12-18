@@ -228,9 +228,22 @@ model TeamMember {
   updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   events EventTeamMember[]
+  photos TeamMemberPhoto[]
 
   @@index([showOnTeamPage, sortOrder])
   @@map("team_members")
+}
+
+model TeamMemberPhoto {
+  id           String   @id @default(uuid()) @db.Uuid
+  teamMemberId String   @map("team_member_id") @db.Uuid
+  imageUrl     String   @map("image_url") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  teamMember TeamMember @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+
+  @@index([teamMemberId])
+  @@map("team_member_photos")
 }
 
 model EventTeamMember {

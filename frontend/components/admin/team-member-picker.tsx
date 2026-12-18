@@ -46,6 +46,10 @@ export function TeamMemberPicker({
   }, [members, query]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedObjects = useMemo(
+    () => members.filter((m) => selectedSet.has(m.id)),
+    [selectedIds, members, selectedSet],
+  );
 
   function toggle(id: string) {
     if (selectedSet.has(id)) {
@@ -58,7 +62,7 @@ export function TeamMemberPicker({
   return (
     <div className="grid gap-2 text-sm text-muted">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>Team &amp; patrons ({selectedIds.length} selected)</span>
+        <span>Selected ({selectedIds.length})</span>
         <input
           className={`${fieldClass} max-w-xs`}
           value={query}
@@ -66,27 +70,56 @@ export function TeamMemberPicker({
           placeholder="Search team members…"
         />
       </div>
-      <p className="text-xs">
-        Links on the programme card go to <strong className="text-plum">/team/slug</strong> (not Artists).
-      </p>
-      {error ? <p className="text-burg">{error}</p> : null}
-      <div className="max-h-48 overflow-y-auto rounded-rasa border border-line bg-white p-2">
+
+      {selectedObjects.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedObjects.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => toggle(m.id)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-plum/25 bg-tint2 px-2.5 py-1 text-xs font-medium text-plum hover:bg-tint"
+              title="Click to remove"
+            >
+              {m.name}
+              <span aria-hidden>×</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {error ? <p className="text-xs text-burg">{error}</p> : null}
+
+      <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto rounded-rasa border border-line bg-tint/30 p-2 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.length === 0 ? (
-          <p className="px-2 py-3 text-xs">No team members — add them under Admin → Team members.</p>
+          <p className="col-span-full px-2 py-3 text-xs">
+            No team members yet — add one under Admin → Team members (not Artists).
+          </p>
         ) : (
-          <ul className="grid gap-1">
-            {filtered.map((m) => (
-              <li key={m.id}>
-                <label className="flex cursor-pointer items-start gap-2 rounded-rasa px-2 py-1.5 hover:bg-tint">
-                  <input type="checkbox" checked={selectedSet.has(m.id)} onChange={() => toggle(m.id)} />
-                  <span>
-                    <span className="font-medium text-plum">{m.name}</span>
-                    <span className="block text-xs">{m.roleLabel}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+          filtered.map((m) => {
+            const checked = selectedSet.has(m.id);
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => toggle(m.id)}
+                className={`flex items-start gap-2 rounded-rasa border px-2.5 py-2 text-left transition ${
+                  checked ? "border-plum bg-tint2" : "border-line bg-white hover:border-plum/40"
+                }`}
+              >
+                <span
+                  className={`mt-0.5 size-4 shrink-0 rounded border ${
+                    checked ? "border-plum bg-plum" : "border-line bg-white"
+                  }`}
+                  aria-hidden
+                />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-plum">{m.name}</span>
+                  <span className="block truncate text-xs">{m.roleLabel}</span>
+                </span>
+              </button>
+            );
+          })
         )}
       </div>
     </div>
