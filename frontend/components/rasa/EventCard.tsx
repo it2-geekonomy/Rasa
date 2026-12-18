@@ -35,6 +35,12 @@ type Props = {
   event: FestivalEvent;
   bannerImage?: string | null;
   liveArtists?: Array<{ slug: string; name: string }>;
+  liveTeamMembers?: Array<{
+    slug: string;
+    name: string;
+    pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
+    artistSlug: string | null;
+  }>;
   defaultOpen?: boolean;
   /** Opens the seat card or workshop sheet for tickets. */
   onPickTickets?: () => void;
@@ -49,6 +55,7 @@ export function EventCard({
   event: e,
   bannerImage,
   liveArtists,
+  liveTeamMembers,
   defaultOpen,
   onPickTickets,
   sessionId,
@@ -88,13 +95,23 @@ export function EventCard({
   const ticketCount = isSeatBased
     ? cartLine?.seats.length ?? 0
     : cartLine?.quantity ?? 0;
-  const artists =
+  const artistLinks =
     liveArtists !== undefined
-      ? liveArtists.map((a) => ({ id: a.slug, n: a.name }))
+      ? liveArtists.map((a) => ({ href: `/artists/${a.slug}`, name: a.name }))
       : (e.a || [])
           .map((id) => ARTISTS.find((a) => a.id === id))
           .filter((a): a is NonNullable<typeof a> => Boolean(a))
-          .map((a) => ({ id: a.id, n: a.n }));
+          .map((a) => ({ href: `/artists/${a.id}`, name: a.n }));
+
+  const teamLinks = (liveTeamMembers ?? []).flatMap((m) => {
+    const href =
+      m.pageKind === "ARTIST_LINK" && m.artistSlug
+        ? `/artists/${m.artistSlug}`
+        : `/team/${m.slug}`;
+    return [{ href, name: m.name }];
+  });
+
+  const peopleLinks = [...artistLinks, ...teamLinks];
 
   if (e.ty === "brk") {
     return (
@@ -200,13 +217,13 @@ export function EventCard({
               {e.price ? <> <b>{e.price}</b>.</> : null}
               {e.seats ? ` ${e.seats}.` : null}
             </p>
-            {artists.length ? (
+            {peopleLinks.length ? (
               <p className="mt-1.5">
-                {artists.map((a, i) => (
-                  <span key={a!.id}>
+                {peopleLinks.map((a, i) => (
+                  <span key={`${a.href}-${a.name}`}>
                     {i > 0 ? " · " : ""}
-                    <Link href={`/artists/${a!.id}`} className={lnk}>
-                      {a!.n}
+                    <Link href={a.href} className={lnk}>
+                      {a.name}
                     </Link>
                   </span>
                 ))}

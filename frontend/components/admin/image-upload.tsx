@@ -103,7 +103,7 @@ export function ImageUploadField({
   value: string;
   onChange: (next: string) => void;
   token: string;
-  folder: "events" | "artists" | "sponsors" | "general";
+  folder: "events" | "artists" | "sponsors" | "team" | "general";
   contain?: boolean;
   trimWhitespace?: boolean;
 }) {
