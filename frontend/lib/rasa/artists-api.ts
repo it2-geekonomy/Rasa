@@ -5,6 +5,7 @@ import type { ArtistContact } from "./types";
 export type ArtistSocialLinks = ArtistContact & {
   category?: string;
   credit?: string;
+  listedOnArtistsPage?: boolean;
 };
 
 export type PublicArtistPhoto = {
