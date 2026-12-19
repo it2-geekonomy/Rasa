@@ -15,3 +15,7 @@ export function isListedOnArtistsPage(artist: {
   if (isStandaloneArtistSlug(artist.slug)) return false;
   return artist.socialLinks?.listedOnArtistsPage !== false;
 }
+
+export function publicProfileHref(slug: string): string {
+  return isStandaloneArtistSlug(slug) ? `/team/${slug}` : `/artists/${slug}`;
+}

@@ -11,6 +11,7 @@ import { fmtMinutes } from "@/lib/rasa/time";
 import { lnk } from "@/lib/rasa/ui";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { whatsappHrefForWorkshop } from "@/lib/rasa/booking-events";
+import { publicProfileHref } from "@/lib/rasa/standalone-profiles";
 import { RasaImage } from "./RasaImage";
 import { WhatsAppIconLink } from "./WhatsAppIconLink";
 import { useBookingCart } from "@/contexts/booking-cart-context";
@@ -205,7 +206,7 @@ export function EventCard({
                 {artists.map((a, i) => (
                   <span key={a!.id}>
                     {i > 0 ? " · " : ""}
-                    <Link href={`/artists/${a!.id}`} className={lnk}>
+                    <Link href={publicProfileHref(a!.id)} className={lnk}>
                       {a!.n}
                     </Link>
                   </span>

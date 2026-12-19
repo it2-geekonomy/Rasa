@@ -219,7 +219,7 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
             Show on Artists page
           </label>
           <p className="text-xs text-muted md:col-span-2">
-            Uncheck this for a standalone profile. The page still works, and linked events still show the name.
+            Uncheck this for a team profile. The page stays under Team, and linked events still show the name.
           </p>
           <div className="md:col-span-2">
             <GalleryUploadField
