@@ -78,6 +78,19 @@ export function teamMemberPublicHref(member: Pick<PublicTeamMember, "pageKind" |
   return null;
 }
 
+/** Links on /team cards only — not every TEAM_PROFILE has a public page yet. */
+export function teamMemberCardLinkHref(
+  member: Pick<PublicTeamMember, "pageKind" | "slug" | "artistSlug">,
+): string | null {
+  if (member.pageKind === "ARTIST_LINK" && member.artistSlug) {
+    return `/artists/${member.artistSlug}`;
+  }
+  if (member.pageKind === "TEAM_PROFILE" && member.slug === "dr-bs-ajaikumar") {
+    return `/team/${member.slug}`;
+  }
+  return null;
+}
+
 export async function fetchTeamPageMembers(): Promise<PublicTeamMember[]> {
   const res = await publicApi<PublicTeamMember[] | { data: PublicTeamMember[] }>(
     "/team-members/public/team-page",
