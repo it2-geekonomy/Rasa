@@ -16,6 +16,7 @@ import { WhatsAppIconLink } from "./WhatsAppIconLink";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { usePlan } from "@/contexts/plan-context";
 import { useToast } from "@/contexts/toast-context";
+import { mergeProgrammePeopleLinks } from "@/lib/rasa/programme-people-links";
 
 function venueClass(v?: string, t?: string) {
   if (/art (show|exhibition)/i.test(t || "")) return "v-art bg-white";
@@ -34,7 +35,15 @@ function typeBorder(ty: string) {
 type Props = {
   event: FestivalEvent;
   bannerImage?: string | null;
-  liveArtists?: Array<{ slug: string; name: string }>;
+  liveArtists?: Array<{ slug: string; name: string; sortOrder?: number }>;
+  liveTeamMembers?: Array<{
+    slug: string;
+    name: string;
+    pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
+    artistSlug: string | null;
+    sortOrder?: number;
+  }>;
+  liveEventSlug?: string;
   defaultOpen?: boolean;
   /** Opens the seat card or workshop sheet for tickets. */
   onPickTickets?: () => void;
@@ -49,6 +58,8 @@ export function EventCard({
   event: e,
   bannerImage,
   liveArtists,
+  liveTeamMembers,
+  liveEventSlug,
   defaultOpen,
   onPickTickets,
   sessionId,
@@ -88,13 +99,13 @@ export function EventCard({
   const ticketCount = isSeatBased
     ? cartLine?.seats.length ?? 0
     : cartLine?.quantity ?? 0;
-  const artists =
-    liveArtists !== undefined
-      ? liveArtists.map((a) => ({ id: a.slug, n: a.name }))
-      : (e.a || [])
-          .map((id) => ARTISTS.find((a) => a.id === id))
-          .filter((a): a is NonNullable<typeof a> => Boolean(a))
-          .map((a) => ({ id: a.id, n: a.n }));
+  const peopleLinks = mergeProgrammePeopleLinks(
+    liveArtists,
+    liveTeamMembers,
+    e.a,
+    liveEventSlug,
+    e.id,
+  );
 
   if (e.ty === "brk") {
     return (
@@ -200,13 +211,13 @@ export function EventCard({
               {e.price ? <> <b>{e.price}</b>.</> : null}
               {e.seats ? ` ${e.seats}.` : null}
             </p>
-            {artists.length ? (
+            {peopleLinks.length ? (
               <p className="mt-1.5">
-                {artists.map((a, i) => (
-                  <span key={a!.id}>
+                {peopleLinks.map((a, i) => (
+                  <span key={`${a.href}-${a.name}`}>
                     {i > 0 ? " · " : ""}
-                    <Link href={`/artists/${a!.id}`} className={lnk}>
-                      {a!.n}
+                    <Link href={a.href} className={lnk}>
+                      {a.name}
                     </Link>
                   </span>
                 ))}

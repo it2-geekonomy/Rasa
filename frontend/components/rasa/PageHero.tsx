@@ -13,22 +13,25 @@ type Props = {
   children?: React.ReactNode;
   /** Shorter hero on phones (e.g. seat map needs vertical space). */
   tight?: boolean;
+  /** Skip GSAP hide-then-reveal (use on data-heavy pages so hero is visible before hydration). */
+  instant?: boolean;
 };
 
-export function PageHero({ title, lead, children, tight }: Props) {
+export function PageHero({ title, lead, children, tight, instant }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const animate = !instant && !reduced;
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root || reduced) return;
+    if (!root || !animate) return;
     gsap.set("[data-ph-logo]", { autoAlpha: 0, scale: 0.9, y: 8 });
     gsap.set("[data-ph-anim]", { autoAlpha: 0, y: 14 });
-  }, [reduced]);
+  }, [animate]);
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || reduced) return;
+    if (!root || !animate) return;
     const ctx = gsap.context(() => {
       const tl = gsap.timeline();
       tl.to("[data-ph-logo]", {
@@ -50,7 +53,7 @@ export function PageHero({ title, lead, children, tight }: Props) {
       );
     }, root);
     return () => ctx.revert();
-  }, [reduced, title]);
+  }, [animate, title]);
 
   return (
     <div ref={rootRef} className={`${ph1}${tight ? " max-lg:py-5" : ""}`}>
@@ -62,6 +65,7 @@ export function PageHero({ title, lead, children, tight }: Props) {
             width={900}
             height={450}
             className={tight ? "!h-9 !w-auto lg:!h-11" : "!h-11 !w-auto"}
+            priority={instant}
           />
         </div>
         <h1 data-ph-anim className="font-display font-semibold">
