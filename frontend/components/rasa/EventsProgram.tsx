@@ -59,25 +59,12 @@ type PublishedEventRow = {
   }>;
   artists: Array<{
     role: string | null;
-    sortOrder: number;
     artist: {
       id: string;
       slug: string;
       name: string;
       designation: string | null;
       profileImage: string | null;
-    };
-  }>;
-  teamMembers: Array<{
-    role: string | null;
-    sortOrder: number;
-    teamMember: {
-      id: string;
-      slug: string;
-      name: string;
-      pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
-      artistSlug: string | null;
-      roleLabel: string;
     };
   }>;
 };
@@ -91,14 +78,7 @@ type LiveProgrammeItem = {
   capacity: number | null;
   totalCapacity: number | null;
   bannerImage: string | null;
-  artists: Array<{ slug: string; name: string; sortOrder: number }>;
-  teamMembers: Array<{
-    slug: string;
-    name: string;
-    pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
-    artistSlug: string | null;
-    sortOrder: number;
-  }>;
+  artists: Array<{ slug: string; name: string }>;
 };
 
 const SLUG_TO_CATALOG_ID: Record<string, string> = {
@@ -175,18 +155,7 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
       capacity: session.remaining !== undefined ? session.remaining : (session.capacity ?? null),
       totalCapacity: session.capacity ?? null,
       bannerImage: row.bannerImage,
-      artists: row.artists.map((a, index) => ({
-        slug: a.artist.slug,
-        name: a.artist.name,
-        sortOrder: a.sortOrder ?? index,
-      })),
-      teamMembers: (row.teamMembers ?? []).map((t, index) => ({
-        slug: t.teamMember.slug,
-        name: t.teamMember.name,
-        pageKind: t.teamMember.pageKind,
-        artistSlug: t.teamMember.artistSlug,
-        sortOrder: t.sortOrder ?? index,
-      })),
+      artists: row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name })),
     });
   }
   items.sort((a, b) => a.event.s - b.event.s || a.event.t.localeCompare(b.event.t));
@@ -490,8 +459,6 @@ export function EventsProgram({ day: initialDay }: Props) {
                     event={e}
                     bannerImage={live?.bannerImage ?? null}
                     liveArtists={live?.artists}
-                    liveTeamMembers={live?.teamMembers}
-                    liveEventSlug={live?.slug}
                     defaultOpen={spotlightId === e.id}
                     onPickTickets={onPickTickets}
                     sessionId={sessionId}

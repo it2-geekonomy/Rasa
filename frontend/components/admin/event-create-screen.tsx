@@ -24,7 +24,6 @@ export function EventCreateScreen() {
     shortDescription: "",
     description: "",
     artistIds: [],
-    teamMemberIds: [],
   });
 
   async function create(event: React.FormEvent) {
@@ -45,7 +44,6 @@ export function EventCreateScreen() {
           shortDescription: form.shortDescription.trim() || undefined,
           description: form.description.trim() || undefined,
           artistIds: form.artistIds,
-          teamMemberIds: form.teamMemberIds,
         },
       });
       router.replace(`/admin/events/${result.data.id}`);

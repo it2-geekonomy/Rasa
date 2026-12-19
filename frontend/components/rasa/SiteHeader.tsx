@@ -16,17 +16,15 @@ export function SiteHeader() {
   const [openForPath, setOpenForPath] = useState<string | null>(null);
   const menuOpen = openForPath === pathname;
 
-  const skipLogoEntrance = pathname === "/" || pathname === "/team" || pathname.startsWith("/team/");
-
   useEffect(() => {
     const el = logoRef.current;
-    if (!el || reduced || skipLogoEntrance) return;
+    if (!el || reduced || pathname === "/") return;
     gsap.fromTo(
       el,
       { opacity: 0, x: -6, scale: 0.96 },
       { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "power2.out", delay: 0.08 },
     );
-  }, [pathname, reduced, skipLogoEntrance]);
+  }, [pathname, reduced]);
 
   useEffect(() => {
     if (!menuOpen) return;
