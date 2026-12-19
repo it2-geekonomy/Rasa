@@ -47,25 +47,32 @@ const sessionWhen = new Intl.DateTimeFormat("en-IN", {
 export function ArtistProfile({ id }: Props) {
   const local = byArtistId(id);
   const [live, setLive] = useState<PublicArtist | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancel = false;
+    setLoaded(false);
     fetchPublicArtistBySlug(id)
       .then((data) => {
         if (!cancel) setLive(data);
       })
-      .catch(() => null);
+      .catch(() => {
+        if (!cancel) setLive(null);
+      })
+      .finally(() => {
+        if (!cancel) setLoaded(true);
+      });
     return () => {
       cancel = true;
     };
   }, [id]);
 
   const a = local ?? ARTISTS[0];
-  const name = live?.name ?? local?.n ?? a.n;
-  const role = live?.designation ?? local?.r ?? a.r;
+  const name = live?.name ?? local?.n ?? "";
+  const role = live?.designation ?? local?.r ?? "";
   const bio = live?.biography
     ? live.biography.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-    : (local?.bio ?? a.bio);
+    : (local?.bio ?? []);
   const contact = live?.socialLinks
     ? {
         ig: live.socialLinks.ig ?? local?.ct?.ig,
@@ -110,6 +117,14 @@ export function ArtistProfile({ id }: Props) {
 
   const showGallery = useLiveMedia ? liveGalleryImgs.length > 0 : localGalleryKeys.length > 0;
   const objectPos = local?.pos || "50% 30%";
+
+  if (!local && !live) {
+    return (
+      <div className={wrapTight}>
+        <p className="py-16 text-muted">{loaded ? "Profile not found." : "Loading profile…"}</p>
+      </div>
+    );
+  }
 
   return (
     <>
