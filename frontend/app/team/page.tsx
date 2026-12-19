@@ -8,7 +8,7 @@ import { PageBody } from "@/components/rasa/motion/PageBody";
 import { card, lnk, wrapTight } from "@/lib/rasa/ui";
 
 const TEAM = [
-  { img: "bsa", alt: "Dr. B.S. Ajaikumar", role: "Festival Patron & Advisor", name: "Dr. B.S. Ajaikumar", body: "Oncologist, Entrepreneur & Founder Chairman, HealthCare Global (HCG) Enterprises Ltd. Festival Patron & Chief Advisor of RASA.", pos: "50% 30%", link: "/artists/dr-bs-ajaikumar" },
+  { img: "bsa", alt: "Dr. B.S. Ajaikumar", role: "Festival Patron & Advisor", name: "Dr. B.S. Ajaikumar", body: "Oncologist, Entrepreneur & Founder Chairman, HealthCare Global (HCG) Enterprises Ltd. Festival Patron & Chief Advisor of RASA.", pos: "50% 30%", link: "/team/dr-bs-ajaikumar" },
   { img: "aag-team", alt: "Vid. Dr. Aagnika Ajaikumar holding ghungroo, with a stethoscope around her neck", role: "Dancer, Festival Director and Curator", name: "Vid. Dr. Aagnika Ajaikumar", body: "Bharatanatyam dancer and doctor, Festival Director and Curator of RASA.", link: "/artists/aagnika" },
   { img: "sumanth-portrait", alt: "Sumanth Manjunath with his violin", role: "Violinist and Festival Curator", name: "Sumanth Manjunath", body: "A violinist and one of the organisers of RASA, the son and disciple of the violin maestro Dr. Mysore Manjunath. He gave his first concert at the age of eight and has performed in more than 25 countries.", pos: "50% 20%", link: "/artists/sumanth" },
   { img: "vkc-team", alt: "Vrushabh KC", role: "Website designer", name: "Vrushabh KC", body: "AI consultant", pos: "50% 25%" },
