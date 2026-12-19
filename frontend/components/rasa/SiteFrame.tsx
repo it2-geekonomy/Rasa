@@ -12,7 +12,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   const admin = pathname.startsWith("/admin");
 
   useEffect(() => {
-    if (pathname === "/team") {
+    if (pathname === "/team" || pathname.startsWith("/team/")) {
       window.scrollTo(0, 0);
     }
   }, [pathname]);

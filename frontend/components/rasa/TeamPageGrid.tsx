@@ -9,8 +9,11 @@ import {
   teamMemberCardLinkHref,
   type PublicTeamMember,
 } from "@/lib/rasa/team-members-api";
+import { rasaDisplayImageUrl } from "@/lib/rasa/display-image";
 import { card, lnk } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
+
+const TEAM_GRID_DISPLAY_W = 320;
 
 function mapApiMember(m: PublicTeamMember): TeamGridCard {
   const href = teamMemberCardLinkHref(m);
@@ -22,7 +25,9 @@ function mapApiMember(m: PublicTeamMember): TeamGridCard {
     summary: m.cardSummary?.trim() || "",
     imageKey,
     // Grid uses imageKey when set — avoids R2 URL swapping after /team-page fetch (Dr BSA).
-    profileImage: imageKey ? null : resolveTeamMemberImageUrl(m.profileImage),
+    profileImage: imageKey
+      ? null
+      : rasaDisplayImageUrl(resolveTeamMemberImageUrl(m.profileImage), TEAM_GRID_DISPLAY_W),
     imageObjectPosition: m.imageObjectPosition,
     href,
   };
@@ -108,11 +113,14 @@ function AjkCard() {
   );
 }
 
-/** Same pattern as ArtistsGrid: static roster first, CMS refresh in the background. */
-export function TeamPageGrid() {
-  const [liveMembers, setLiveMembers] = useState<PublicTeamMember[] | null>(null);
+type GridProps = { initialMembers?: PublicTeamMember[] | null };
+
+/** Static roster in HTML first; optional SSR CMS list — no empty wait state. */
+export function TeamPageGrid({ initialMembers = null }: GridProps) {
+  const [liveMembers, setLiveMembers] = useState<PublicTeamMember[] | null>(initialMembers);
 
   useEffect(() => {
+    if (initialMembers && initialMembers.length > 0) return;
     let cancel = false;
     fetchTeamPageMembers()
       .then((rows) => {
@@ -122,7 +130,7 @@ export function TeamPageGrid() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [initialMembers]);
 
   const members = useMemo(() => {
     const source =
