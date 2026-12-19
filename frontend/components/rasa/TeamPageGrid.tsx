@@ -9,11 +9,8 @@ import {
   teamMemberCardLinkHref,
   type PublicTeamMember,
 } from "@/lib/rasa/team-members-api";
-import { rasaDisplayImageUrl } from "@/lib/rasa/display-image";
 import { card, lnk } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
-
-const TEAM_GRID_DISPLAY_W = 320;
 
 function mapApiMember(m: PublicTeamMember): TeamGridCard {
   const href = teamMemberCardLinkHref(m);
@@ -25,9 +22,7 @@ function mapApiMember(m: PublicTeamMember): TeamGridCard {
     summary: m.cardSummary?.trim() || "",
     imageKey,
     // Grid uses imageKey when set — avoids R2 URL swapping after /team-page fetch (Dr BSA).
-    profileImage: imageKey
-      ? null
-      : rasaDisplayImageUrl(resolveTeamMemberImageUrl(m.profileImage), TEAM_GRID_DISPLAY_W),
+    profileImage: imageKey ? null : resolveTeamMemberImageUrl(m.profileImage),
     imageObjectPosition: m.imageObjectPosition,
     href,
   };
