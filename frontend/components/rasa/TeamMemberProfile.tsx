@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { teamMemberFallbackBySlug } from "@/lib/rasa/team-page-catalog";
@@ -15,12 +16,8 @@ import {
   stashProgrammeFocus,
 } from "@/lib/rasa/programme-link";
 import { EV } from "@/lib/rasa/catalog";
-import { rasaDisplayImageUrl } from "@/lib/rasa/display-image";
 import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
-
-const TEAM_PORTRAIT_DISPLAY_W = 520;
-const TEAM_GALLERY_DISPLAY_W = 440;
 
 const sessionWhen = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -39,94 +36,46 @@ type Props = { slug: string; initialMember?: PublicTeamMember | null };
 export function TeamMemberProfile({ slug, initialMember = null }: Props) {
   const local = teamMemberFallbackBySlug(slug);
   const [live, setLive] = useState<PublicTeamMember | null>(initialMember);
-  const [fetchFailed, setFetchFailed] = useState(false);
 
   useEffect(() => {
     let cancel = false;
     fetchTeamMemberBySlug(slug)
       .then((data) => {
-        if (!cancel) {
-          setLive(data);
-          setFetchFailed(false);
-        }
+        if (!cancel) setLive(data);
       })
-      .catch(() => {
-        if (!cancel) setFetchFailed(true);
-      });
+      .catch(() => null);
     return () => {
       cancel = true;
     };
   }, [slug]);
 
-  const cms = live ?? initialMember;
+  const name = live?.name ?? local?.name ?? "Team";
+  const role = live?.roleLabel ?? local?.roleLabel ?? "";
 
-  if (fetchFailed && !local && !cms) {
-    return (
-      <div className={wrapTight}>
-        <p className="text-muted">This team profile is not available.</p>
-        <Link href="/team" className={lnk}>
-          Back to team
-        </Link>
-      </div>
-    );
-  }
-
-  const person = cms ?? local;
-  if (!person) {
-    return (
-      <div className={wrapTight}>
-        <p className="text-muted">This team profile is not available.</p>
-        <Link href="/team" className={lnk}>
-          Back to team
-        </Link>
-      </div>
-    );
-  }
-
-  const name = cms?.name ?? local?.name ?? person.name;
-  const role = cms?.roleLabel ?? local?.roleLabel ?? person.roleLabel;
-
-  const bioSource = cms?.biography ?? local?.biography ?? "";
+  const bioSource = live?.biography ?? local?.biography ?? "";
   const bioParagraphs = bioSource
     ? bioSource.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-    : (person.cardSummary?.trim() ? [person.cardSummary.trim()] : []);
+    : (local?.cardSummary?.trim() ? [local.cardSummary.trim()] : []);
 
-  const headlineLines = (cms?.headline ?? local?.headline ?? "")
+  const headlineLines = (live?.headline ?? local?.headline ?? "")
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const livePhotoUrls = (cms?.photos ?? [])
+  const livePhotoUrls = (live?.photos ?? [])
     .map((p) => resolveTeamMemberImageUrl(p.imageUrl))
     .filter((u): u is string => Boolean(u));
 
-  const portraitUploaded =
-    resolveTeamMemberImageUrl(cms?.profileImage) ??
-    resolveTeamMemberImageUrl(local?.profileImage) ??
-    livePhotoUrls[0] ??
-    null;
+  const livePrimaryImg =
+    resolveTeamMemberImageUrl(live?.profileImage) ?? livePhotoUrls[0] ?? null;
+  const liveGalleryImgs = livePhotoUrls.filter((u) => u !== livePrimaryImg);
 
-  const portraitDisplaySrc =
-    portraitUploaded != null
-      ? rasaDisplayImageUrl(portraitUploaded, TEAM_PORTRAIT_DISPLAY_W) ?? portraitUploaded
-      : null;
-
-  const galleryPhotos = (cms?.photos ?? [])
-    .map((p) => {
-      const url = resolveTeamMemberImageUrl(p.imageUrl);
-      if (!url || url === portraitUploaded) return null;
-      const src = rasaDisplayImageUrl(url, TEAM_GALLERY_DISPLAY_W) ?? url;
-      return { id: p.id, src, fallback: url };
-    })
-    .filter((p): p is { id: string; src: string; fallback: string } => Boolean(p));
-
-  const staticImageKey = cms?.imageKey ?? local?.imageKey ?? null;
-  const imageKey =
-    portraitDisplaySrc == null && staticImageKey ? staticImageKey : null;
-  const objectPos = cms?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
+  const useLiveMedia = Boolean(live && (livePrimaryImg || liveGalleryImgs.length > 0));
+  const localPortraitKey = local?.imageKey ?? null;
+  const objectPos = live?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
 
   const liveSessions =
-    cms?.events?.flatMap((link) =>
+    live?.events?.flatMap((link) =>
       (link.event.sessions ?? []).map((s) => ({
         id: s.id,
         title: link.event.title,
@@ -136,6 +85,8 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
         bookingMode: link.event.bookingMode,
       })),
     ) ?? [];
+
+  const showGallery = useLiveMedia && liveGalleryImgs.length > 0;
 
   return (
     <>
@@ -150,13 +101,13 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
           className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
           id="team-profile-cols"
         >
-          <div className="order-1 md:order-2 md:sticky md:top-24 md:self-start">
+          <div className="order-1 md:order-2 md:sticky md:top-24">
             <TeamPortrait
               name={name}
-              displaySrc={portraitDisplaySrc}
-              fallbackSrc={portraitUploaded}
-              imageKey={imageKey}
               objectPos={objectPos}
+              useLiveMedia={useLiveMedia}
+              livePrimaryImg={livePrimaryImg}
+              localKey={localPortraitKey}
             />
           </div>
 
@@ -216,24 +167,21 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
           </div>
         </div>
 
-        {galleryPhotos.length > 0 ? (
-          <section className="mt-6 md:mt-5" id="team-profile-gallery">
+        {showGallery ? (
+          <section className="mt-6 md:mt-5">
             <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
-              {galleryPhotos.map((photo, i) => (
-                <div key={photo.id} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.src}
-                    alt={`${name}, photo ${i + 1}`}
-                    className="h-full w-full object-cover"
+              {liveGalleryImgs.map((url, i) => (
+                <div key={url} className="relative aspect-[4/5] overflow-hidden rounded-rasa bg-white">
+                  <Image
+                    src={url}
+                    alt={`${name}, photo ${i + 2}`}
+                    fill
+                    sizes="(max-width: 640px) 45vw, 220px"
+                    quality={72}
+                    className="object-cover"
                     style={{ objectPosition: "50% 35%" }}
                     loading="lazy"
-                    decoding="async"
-                    onError={(e) => {
-                      const el = e.currentTarget;
-                      if (photo.fallback && el.src !== photo.fallback) el.src = photo.fallback;
-                    }}
                   />
                 </div>
               ))}
@@ -280,50 +228,43 @@ function TeamHero({
   );
 }
 
+/** Same rules as ArtistProfile PortraitImage — static key first, CMS upload after live fetch. */
 function TeamPortrait({
   name,
-  displaySrc,
-  fallbackSrc,
-  imageKey,
   objectPos,
+  useLiveMedia,
+  livePrimaryImg,
+  localKey,
 }: {
   name: string;
-  displaySrc: string | null;
-  fallbackSrc: string | null;
-  imageKey: string | null;
   objectPos: string;
+  useLiveMedia: boolean;
+  livePrimaryImg: string | null;
+  localKey: string | null;
 }) {
-  const [src, setSrc] = useState<string | null>(displaySrc);
-
-  useEffect(() => {
-    setSrc(displaySrc);
-  }, [displaySrc]);
-
-  if (src) {
+  if (useLiveMedia && livePrimaryImg) {
     return (
       <div className={PORTRAIT_WRAP}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
+        <Image
+          src={livePrimaryImg}
           alt={name}
-          className="h-full w-full object-cover"
+          fill
+          sizes="(max-width: 768px) 272px, 400px"
+          quality={72}
+          className="object-cover"
           style={{ objectPosition: objectPos }}
-          decoding="async"
-          fetchPriority="high"
-          onError={() => {
-            if (fallbackSrc && src !== fallbackSrc) setSrc(fallbackSrc);
-          }}
+          priority
         />
       </div>
     );
   }
 
-  if (imageKey) {
+  if (localKey) {
     return (
       <div className={PORTRAIT_WRAP}>
         <RasaImage
           fill
-          img={imageKey}
+          img={localKey}
           alt={name}
           className="rounded-none"
           style={{ objectPosition: objectPos }}

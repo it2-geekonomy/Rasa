@@ -36,6 +36,22 @@ const teamMemberSelect = {
   _count: { select: { events: true, photos: true } },
 } satisfies Prisma.TeamMemberSelect;
 
+/** Admin table — no biography blobs or photo URL lists (same weight as artists list). */
+const teamMemberListSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  roleLabel: true,
+  profileImage: true,
+  imageKey: true,
+  pageKind: true,
+  artistSlug: true,
+  sortOrder: true,
+  showOnTeamPage: true,
+  isActive: true,
+  _count: { select: { events: true, photos: true } },
+} satisfies Prisma.TeamMemberSelect;
+
 const publicCardSelect = {
   id: true,
   name: true,
@@ -91,7 +107,7 @@ export class TeamMembersService {
         skip,
         take,
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: teamMemberSelect,
+        select: teamMemberListSelect,
       }),
       this.prisma.teamMember.count({ where }),
     ]);
