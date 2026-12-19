@@ -14,10 +14,6 @@ import { RasaImage } from "./RasaImage";
 
 function mapApiMember(m: PublicTeamMember): TeamGridCard {
   const href = teamMemberPublicHref(m);
-  const showLink =
-    m.pageKind === "ARTIST_LINK" ||
-    (m.pageKind === "TEAM_PROFILE" && m.slug === "dr-bs-ajaikumar");
-
   return {
     key: m.slug,
     name: m.name,
@@ -26,7 +22,7 @@ function mapApiMember(m: PublicTeamMember): TeamGridCard {
     imageKey: m.imageKey,
     profileImage: resolveTeamMemberImageUrl(m.profileImage),
     imageObjectPosition: m.imageObjectPosition,
-    href: href && showLink ? href : null,
+    href,
   };
 }
 
@@ -49,7 +45,6 @@ function TeamGridCardView({ m }: { m: TeamGridCard }) {
           style={{ objectPosition: m.imageObjectPosition }}
           width={600}
           height={750}
-          priority
         />
       ) : null}
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.roleLabel}</div>
@@ -76,7 +71,6 @@ function AnjaliCard() {
         style={{ objectPosition: "50% 25%" }}
         width={938}
         height={1172}
-        priority
       />
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">Organizer</div>
       <h3>Anjali Ajaikumar</h3>
@@ -104,22 +98,12 @@ function AjkCard() {
           width={900}
           height={729}
           className="!h-auto !w-full !rounded-none"
-          priority
         />
       </div>
       <h3>AJK Media</h3>
       <p>Social media coverage for RASA, part of the RASA team.</p>
     </div>
   );
-}
-
-function preloadImage(url: string): Promise<void> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve();
-    img.onerror = () => resolve();
-    img.src = url;
-  });
 }
 
 /** Same pattern as ArtistsGrid: static roster first, CMS refresh in the background. */
@@ -129,18 +113,8 @@ export function TeamPageGrid() {
   useEffect(() => {
     let cancel = false;
     fetchTeamPageMembers()
-      .then(async (rows) => {
-        if (cancel || rows.length === 0) return;
-        const urls = rows
-          .map((r) => resolveTeamMemberImageUrl(r.profileImage))
-          .filter((u): u is string => Boolean(u));
-        await Promise.race([
-          Promise.all(urls.map((u) => preloadImage(u))),
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, 2000);
-          }),
-        ]);
-        if (!cancel) setLiveMembers(rows);
+      .then((rows) => {
+        if (!cancel && rows.length > 0) setLiveMembers(rows);
       })
       .catch(() => null);
     return () => {

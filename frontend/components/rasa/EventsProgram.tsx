@@ -59,6 +59,7 @@ type PublishedEventRow = {
   }>;
   artists: Array<{
     role: string | null;
+    sortOrder: number;
     artist: {
       id: string;
       slug: string;
@@ -69,6 +70,7 @@ type PublishedEventRow = {
   }>;
   teamMembers: Array<{
     role: string | null;
+    sortOrder: number;
     teamMember: {
       id: string;
       slug: string;
@@ -89,12 +91,13 @@ type LiveProgrammeItem = {
   capacity: number | null;
   totalCapacity: number | null;
   bannerImage: string | null;
-  artists: Array<{ slug: string; name: string }>;
+  artists: Array<{ slug: string; name: string; sortOrder: number }>;
   teamMembers: Array<{
     slug: string;
     name: string;
     pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
     artistSlug: string | null;
+    sortOrder: number;
   }>;
 };
 
@@ -172,12 +175,17 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
       capacity: session.remaining !== undefined ? session.remaining : (session.capacity ?? null),
       totalCapacity: session.capacity ?? null,
       bannerImage: row.bannerImage,
-      artists: row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name })),
-      teamMembers: (row.teamMembers ?? []).map((t) => ({
+      artists: row.artists.map((a, index) => ({
+        slug: a.artist.slug,
+        name: a.artist.name,
+        sortOrder: a.sortOrder ?? index,
+      })),
+      teamMembers: (row.teamMembers ?? []).map((t, index) => ({
         slug: t.teamMember.slug,
         name: t.teamMember.name,
         pageKind: t.teamMember.pageKind,
         artistSlug: t.teamMember.artistSlug,
+        sortOrder: t.sortOrder ?? index,
       })),
     });
   }
@@ -483,6 +491,7 @@ export function EventsProgram({ day: initialDay }: Props) {
                     bannerImage={live?.bannerImage ?? null}
                     liveArtists={live?.artists}
                     liveTeamMembers={live?.teamMembers}
+                    liveEventSlug={live?.slug}
                     defaultOpen={spotlightId === e.id}
                     onPickTickets={onPickTickets}
                     sessionId={sessionId}
