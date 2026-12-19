@@ -217,7 +217,7 @@ const SEO_ARTISTS: Record<string, SeoEntry> = {
     title: "Dr. B.S. Ajaikumar at RASA 2027 | Roots to Rhythm",
     description:
       "Discover Dr. B.S. Ajaikumar at RASA 2027 in Bengaluru. Festival Patron and Advisor, and host of the Interactive Discussion on Mahabharata.",
-    path: "/artists/dr-bs-ajaikumar",
+    path: "/team/dr-bs-ajaikumar",
   },
   mallika: {
     title: "Mallika Sarabhai at RASA 2027 | Roots to Rhythm",
@@ -293,6 +293,15 @@ export function getSiteOrigin(): string {
 
 function entryFromPath(pathname: string): SeoEntry | null {
   const clean = pathname.replace(/\/$/, "") || "/";
+  if (clean.startsWith("/team/") && clean !== "/team") {
+    const id = clean.split("/")[2] ?? "";
+    if (SEO_ARTISTS[id]) return SEO_ARTISTS[id];
+    return {
+      title: `Team | ${SITE_TITLE}`,
+      description: "The people organising RASA.",
+      path: `/team/${id}`,
+    };
+  }
   if (clean.startsWith("/artists/") && clean !== "/artists") {
     const id = clean.split("/")[2] ?? "";
     if (SEO_ARTISTS[id]) return SEO_ARTISTS[id];
@@ -319,7 +328,8 @@ export function rasaSeo(pageKey: keyof typeof SEO_PAGES | string): Metadata {
 }
 
 export function rasaArtistSeo(artistId: string): Metadata {
-  const entry = SEO_ARTISTS[artistId] ?? entryFromPath(`/artists/${artistId}`);
+  const publicPath = SEO_ARTISTS[artistId]?.path ?? `/artists/${artistId}`;
+  const entry = SEO_ARTISTS[artistId] ?? entryFromPath(publicPath);
   if (!entry) {
     return { title: `Artist | ${SITE_TITLE}` };
   }

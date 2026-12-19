@@ -31,6 +31,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: "/artists/dr-bs-ajaikumar",
+        destination: "/team/dr-bs-ajaikumar",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     const backend = process.env.BACKEND_INTERNAL_URL ?? "http://127.0.0.1:6060";
     return [
