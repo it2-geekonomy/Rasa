@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { teamMemberFallbackBySlug } from "@/lib/rasa/team-page-catalog";
 import {
   fetchTeamMemberBySlug,
   resolveTeamMemberImageUrl,
@@ -30,27 +31,28 @@ const PORTRAIT_WRAP =
   "relative mx-auto aspect-[4/5] w-full max-w-[17rem] overflow-hidden rounded-rasa md:mx-0 md:max-w-none";
 
 export function TeamMemberProfile({ slug }: { slug: string }) {
-  const [person, setPerson] = useState<PublicTeamMember | null>(null);
-  const [missing, setMissing] = useState(false);
+  const local = teamMemberFallbackBySlug(slug);
+  const [live, setLive] = useState<PublicTeamMember | null>(null);
+  const [fetchFailed, setFetchFailed] = useState(false);
 
   useEffect(() => {
     let cancel = false;
     fetchTeamMemberBySlug(slug)
       .then((data) => {
         if (!cancel) {
-          setPerson(data);
-          setMissing(false);
+          setLive(data);
+          setFetchFailed(false);
         }
       })
       .catch(() => {
-        if (!cancel) setMissing(true);
+        if (!cancel) setFetchFailed(true);
       });
     return () => {
       cancel = true;
     };
   }, [slug]);
 
-  if (missing) {
+  if (fetchFailed && !local) {
     return (
       <div className={wrapTight}>
         <p className="text-muted">This team profile is not available.</p>
@@ -61,26 +63,36 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
     );
   }
 
+  const person = live ?? local;
   if (!person) {
-    return <p className={`${wrapTight} text-muted`}>Loading…</p>;
+    return null;
   }
 
-  const uploaded = resolveTeamMemberImageUrl(person.profileImage);
-  const headlineLines = (person.headline ?? "")
+  const name = live?.name ?? local?.name ?? person.name;
+  const role = live?.roleLabel ?? local?.roleLabel ?? person.roleLabel;
+
+  const bioSource = live?.biography ?? local?.biography ?? "";
+  const bioParagraphs = bioSource
+    ? bioSource.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+    : (person.cardSummary?.trim() ? [person.cardSummary.trim()] : []);
+
+  const headlineLines = (live?.headline ?? local?.headline ?? "")
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean);
-  const bioParagraphs = (person.biography ?? "")
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
 
-  const livePhotoUrls = (person.photos ?? [])
+  const uploaded =
+    resolveTeamMemberImageUrl(live?.profileImage) ??
+    resolveTeamMemberImageUrl(local?.profileImage);
+  const imageKey = live?.imageKey ?? local?.imageKey ?? null;
+  const objectPos = live?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
+
+  const livePhotoUrls = (live?.photos ?? [])
     .map((p) => resolveTeamMemberImageUrl(p.imageUrl))
     .filter((u): u is string => Boolean(u));
 
   const liveSessions =
-    person.events?.flatMap((link) =>
+    live?.events?.flatMap((link) =>
       (link.event.sessions ?? []).map((s) => ({
         id: s.id,
         title: link.event.title,
@@ -95,20 +107,7 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
     <>
       <div className="bg-plum py-11 text-white max-md:py-7">
         <div className="mx-auto max-w-[1240px] px-6 max-md:px-4">
-          <div className={`${lab} text-[#f2c9d0]`}>
-            <Link href="/team" className="no-underline">
-              ← Festival team
-            </Link>
-          </div>
-          <h1 className="font-display text-[clamp(2rem,5vw,3.2rem)] font-semibold text-white">{person.name}</h1>
-          <p className="mt-2.5 max-w-[720px] text-[1.05rem] font-medium text-[#eadcee]">{person.roleLabel}</p>
-          {headlineLines.length > 0 ? (
-            <div className="mt-2 max-w-[720px] space-y-0.5 text-[0.98rem] font-semibold leading-snug text-white/90">
-              {headlineLines.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </div>
-          ) : null}
+          <TeamHero name={name} role={role} headlineLines={headlineLines} />
         </div>
       </div>
 
@@ -118,35 +117,7 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
           id="team-profile-cols"
         >
           <div className="order-1 md:order-2 md:sticky md:top-24">
-            {uploaded ? (
-              <div className={PORTRAIT_WRAP}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={uploaded}
-                  alt={person.name}
-                  className="h-full w-full object-cover"
-                  style={{ objectPosition: person.imageObjectPosition }}
-                />
-              </div>
-            ) : person.imageKey ? (
-              <div className={PORTRAIT_WRAP}>
-                <RasaImage
-                  fill
-                  img={person.imageKey}
-                  alt={person.name}
-                  className="rounded-none"
-                  style={{ objectPosition: person.imageObjectPosition }}
-                  priority
-                  sizes="(max-width: 768px) 272px, 400px"
-                />
-              </div>
-            ) : (
-              <div
-                className={`${PORTRAIT_WRAP} grid place-items-center border border-dashed border-line bg-white text-center text-[0.85rem] text-muted`}
-              >
-                Photo to come
-              </div>
-            )}
+            <TeamPortrait name={name} uploaded={uploaded} imageKey={imageKey} objectPos={objectPos} />
           </div>
 
           <div className="order-2 min-w-0 md:order-1">
@@ -163,11 +134,11 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
                   {liveSessions.map((s) => {
                     const staticEv = EV.find((e) => e.id === s.slug);
                     const prog =
-                      s.bookingMode === "SEAT_BASED"
-                        ? null
-                        : programmeLinkForLive(s.slug, s.startAt);
-                    const useBooking = s.bookingMode === "SEAT_BASED" || (staticEv && isAuditoriumTicketEvent(staticEv));
-                    const staticProg = staticEv && !isAuditoriumTicketEvent(staticEv) ? programmeLinkForEvent(staticEv) : null;
+                      s.bookingMode === "SEAT_BASED" ? null : programmeLinkForLive(s.slug, s.startAt);
+                    const useBooking =
+                      s.bookingMode === "SEAT_BASED" || (staticEv && isAuditoriumTicketEvent(staticEv));
+                    const staticProg =
+                      staticEv && !isAuditoriumTicketEvent(staticEv) ? programmeLinkForEvent(staticEv) : null;
                     const href = useBooking
                       ? staticEv
                         ? bookingPathForEvent(staticEv.id)
@@ -214,7 +185,7 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={url}
-                    alt={`${person.name}, photo ${i + 1}`}
+                    alt={`${name}, photo ${i + 1}`}
                     className="h-full w-full object-cover"
                     style={{ objectPosition: "50% 35%" }}
                     loading="lazy"
@@ -233,5 +204,84 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
         </p>
       </div>
     </>
+  );
+}
+
+function TeamHero({
+  name,
+  role,
+  headlineLines,
+}: {
+  name: string;
+  role: string;
+  headlineLines: string[];
+}) {
+  return (
+    <>
+      <div className={`${lab} text-[#f2c9d0]`}>
+        <Link href="/team" className="no-underline">
+          ← Festival team
+        </Link>
+      </div>
+      <h1 className="font-display text-[clamp(2rem,5vw,3.2rem)] font-semibold text-white">{name}</h1>
+      <p className="mt-2.5 max-w-[720px] text-[1.05rem] font-medium text-[#eadcee]">{role}</p>
+      {headlineLines.length > 0 ? (
+        <div className="mt-2 max-w-[720px] space-y-0.5 text-[0.98rem] font-semibold leading-snug text-white/90">
+          {headlineLines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function TeamPortrait({
+  name,
+  uploaded,
+  imageKey,
+  objectPos,
+}: {
+  name: string;
+  uploaded: string | null;
+  imageKey: string | null;
+  objectPos: string;
+}) {
+  if (uploaded) {
+    return (
+      <div className={PORTRAIT_WRAP}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={uploaded}
+          alt={name}
+          className="h-full w-full object-cover"
+          style={{ objectPosition: objectPos }}
+        />
+      </div>
+    );
+  }
+
+  if (imageKey) {
+    return (
+      <div className={PORTRAIT_WRAP}>
+        <RasaImage
+          fill
+          img={imageKey}
+          alt={name}
+          className="rounded-none"
+          style={{ objectPosition: objectPos }}
+          priority
+          sizes="(max-width: 768px) 272px, 400px"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${PORTRAIT_WRAP} grid place-items-center border border-dashed border-line bg-white text-center text-[0.85rem] text-muted`}
+    >
+      Photo to come
+    </div>
   );
 }

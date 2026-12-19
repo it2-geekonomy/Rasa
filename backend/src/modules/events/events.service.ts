@@ -270,6 +270,7 @@ export class EventsService {
           orderBy: { sortOrder: 'asc' },
           select: {
             role: true,
+            sortOrder: true,
             artist: {
               select: {
                 id: true,
@@ -285,6 +286,7 @@ export class EventsService {
           orderBy: { sortOrder: 'asc' },
           select: {
             role: true,
+            sortOrder: true,
             teamMember: {
               select: {
                 id: true,
