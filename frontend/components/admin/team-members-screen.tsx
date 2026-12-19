@@ -32,7 +32,7 @@ export function TeamMembersScreen() {
     if (activeFilter) query.set("isActive", activeFilter);
 
     const load = () => {
-      api<{ data: TeamRow[]; meta: PageMeta }>(`/team-members?${query}`, { token, fresh: true })
+      api<{ data: TeamRow[]; meta: PageMeta }>(`/team-members?${query}`, { token })
         .then((result) => {
           if (!cancel) {
             setRows(result.data);
