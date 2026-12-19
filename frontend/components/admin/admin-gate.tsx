@@ -37,7 +37,6 @@ const LINKS = [
   { href: "/admin/events", label: "Events", icon: TicketIcon },
   { href: "/admin/sessions", label: "Sessions", icon: ClockIcon },
   { href: "/admin/artists", label: "Artists", icon: UsersIcon },
-  { href: "/admin/team-members", label: "Team members", icon: UsersIcon },
   { href: "/admin/sponsors", label: "Sponsors", icon: AwardIcon },
   { href: "/admin/venues", label: "Venues", icon: PinIcon },
   { href: "/admin/bookings", label: "Bookings", icon: BookIcon },

@@ -7,7 +7,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { normalizeUploadBuffer } from '../../common/image-process';
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -18,7 +17,7 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   'image/avif': '.avif',
 };
 
-const ALLOWED_FOLDERS = new Set(['events', 'artists', 'sponsors', 'team', 'general']);
+const ALLOWED_FOLDERS = new Set(['events', 'artists', 'sponsors', 'general']);
 
 @Injectable()
 export class UploadsService {
@@ -58,17 +57,7 @@ export class UploadsService {
       .replace(/^-+|-+$/g, '')
       .slice(0, 60) || 'image';
 
-    let body: Buffer;
-    let contentType = mime;
-    try {
-      body = await normalizeUploadBuffer(file.buffer);
-      contentType = 'image/webp';
-    } catch {
-      body = file.buffer;
-    }
-
-    const uploadExt = contentType === 'image/webp' ? '.webp' : ext;
-    const key = `rasa/${safeFolder}/${randomUUID()}-${baseName}${uploadExt}`;
+    const key = `rasa/${safeFolder}/${randomUUID()}-${baseName}${ext}`;
 
     const client = new S3Client({
       region,
@@ -80,8 +69,8 @@ export class UploadsService {
       new PutObjectCommand({
         Bucket: bucketName,
         Key: key,
-        Body: body,
-        ContentType: contentType,
+        Body: file.buffer,
+        ContentType: mime,
         CacheControl: 'public, max-age=31536000, immutable',
       }),
     );
@@ -89,8 +78,8 @@ export class UploadsService {
     return {
       key,
       url: `${publicUrl}/${key}`,
-      contentType,
-      size: body.length,
+      contentType: mime,
+      size: file.size,
     };
   }
 

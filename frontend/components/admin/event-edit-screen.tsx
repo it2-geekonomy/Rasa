@@ -20,7 +20,6 @@ type EventDetail = {
   shortDescription: string | null;
   description: string | null;
   artists?: { artist: { id: string } }[];
-  teamMembers?: { teamMember: { id: string } }[];
 };
 
 export function EventEditScreen({ eventId }: { eventId: string }) {
@@ -40,7 +39,6 @@ export function EventEditScreen({ eventId }: { eventId: string }) {
     shortDescription: "",
     description: "",
     artistIds: [],
-    teamMemberIds: [],
   });
 
   useEffect(() => {
@@ -58,7 +56,6 @@ export function EventEditScreen({ eventId }: { eventId: string }) {
           shortDescription: event.shortDescription ?? "",
           description: event.description ?? "",
           artistIds: (event.artists ?? []).map((item) => item.artist.id),
-          teamMemberIds: (event.teamMembers ?? []).map((item) => item.teamMember.id),
         });
         setReady(true);
       })
@@ -84,7 +81,6 @@ export function EventEditScreen({ eventId }: { eventId: string }) {
           shortDescription: form.shortDescription,
           description: form.description,
           artistIds: form.artistIds,
-          teamMemberIds: form.teamMemberIds,
         },
       });
       router.replace(`/admin/events/${eventId}`);
