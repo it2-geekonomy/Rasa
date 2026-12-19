@@ -213,6 +213,12 @@ const SEO_ARTISTS: Record<string, SeoEntry> = {
       "Discover Aagnika at RASA 2027 in Bengaluru. Explore the artist's participation in Roots to Rhythm, 8–10 January 2027.",
     path: "/artists/aagnika",
   },
+  "dr-bs-ajaikumar": {
+    title: "Dr. B.S. Ajaikumar at RASA 2027 | Roots to Rhythm",
+    description:
+      "Discover Dr. B.S. Ajaikumar at RASA 2027 in Bengaluru. Festival Patron and Advisor, and host of the Interactive Discussion on Mahabharata.",
+    path: "/artists/dr-bs-ajaikumar",
+  },
   mallika: {
     title: "Mallika Sarabhai at RASA 2027 | Roots to Rhythm",
     description:

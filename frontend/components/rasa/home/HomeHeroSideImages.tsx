@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { fetchPublicArtists, resolveArtistImageUrl, type PublicArtist } from "@/lib/rasa/artists-api";
+import { isListedOnArtistsPage } from "@/lib/rasa/standalone-profiles";
 
 type HeroArtist = {
   id: string;
@@ -42,6 +43,7 @@ export function HomeHeroSideImages() {
 
   const artists = useMemo<HeroArtist[]>(() => {
     return liveArtists
+      .filter(isListedOnArtistsPage)
       .map((a) => {
         const img =
           resolveArtistImageUrl(a.profileImage) ?? resolveArtistImageUrl(a.photos?.[0]?.imageUrl);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ACAT, ARTISTS, byArtistId, SOON } from "@/lib/rasa/catalog";
 import { fetchPublicArtists, resolveArtistImageUrl, type PublicArtist } from "@/lib/rasa/artists-api";
+import { isListedOnArtistsPage } from "@/lib/rasa/standalone-profiles";
 import { card, gridAnimItem, lnk } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
 import { ContactRow } from "./ContactRow";
@@ -72,7 +73,7 @@ export function ArtistsGrid() {
 
   const items = useMemo(() => {
     const fullList: FullArtistCard[] = liveArtists
-      ? liveArtists.map(mapApiArtist)
+      ? liveArtists.filter(isListedOnArtistsPage).map(mapApiArtist)
       : ARTISTS.map((a) => ({
           id: a.id,
           name: a.n,
