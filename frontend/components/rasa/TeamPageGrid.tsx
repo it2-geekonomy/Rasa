@@ -6,21 +6,23 @@ import { TEAM_PAGE_FALLBACK, type TeamGridCard } from "@/lib/rasa/team-page-cata
 import {
   fetchTeamPageMembers,
   resolveTeamMemberImageUrl,
-  teamMemberPublicHref,
+  teamMemberCardLinkHref,
   type PublicTeamMember,
 } from "@/lib/rasa/team-members-api";
 import { card, lnk } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
 
 function mapApiMember(m: PublicTeamMember): TeamGridCard {
-  const href = teamMemberPublicHref(m);
+  const href = teamMemberCardLinkHref(m);
+  const imageKey = m.imageKey?.trim() || null;
   return {
     key: m.slug,
     name: m.name,
     roleLabel: m.roleLabel,
     summary: m.cardSummary?.trim() || "",
-    imageKey: m.imageKey,
-    profileImage: resolveTeamMemberImageUrl(m.profileImage),
+    imageKey,
+    // Grid uses imageKey when set — avoids R2 URL swapping after /team-page fetch (Dr BSA).
+    profileImage: imageKey ? null : resolveTeamMemberImageUrl(m.profileImage),
     imageObjectPosition: m.imageObjectPosition,
     href,
   };
@@ -29,15 +31,7 @@ function mapApiMember(m: PublicTeamMember): TeamGridCard {
 function TeamGridCardView({ m }: { m: TeamGridCard }) {
   return (
     <div className={card}>
-      {m.profileImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={m.profileImage}
-          alt={m.name}
-          className="mb-3 aspect-[4/5] w-full max-sm:mx-auto max-sm:max-w-[260px] rounded-rasa border border-line object-cover"
-          style={{ objectPosition: m.imageObjectPosition }}
-        />
-      ) : m.imageKey ? (
+      {m.imageKey ? (
         <RasaImage
           img={m.imageKey}
           alt={m.name}
@@ -45,6 +39,14 @@ function TeamGridCardView({ m }: { m: TeamGridCard }) {
           style={{ objectPosition: m.imageObjectPosition }}
           width={600}
           height={750}
+        />
+      ) : m.profileImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={m.profileImage}
+          alt={m.name}
+          className="mb-3 aspect-[4/5] w-full max-sm:mx-auto max-sm:max-w-[260px] rounded-rasa border border-line object-cover"
+          style={{ objectPosition: m.imageObjectPosition }}
         />
       ) : null}
       <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">{m.roleLabel}</div>
