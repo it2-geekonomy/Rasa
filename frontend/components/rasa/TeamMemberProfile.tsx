@@ -30,9 +30,11 @@ const sessionWhen = new Intl.DateTimeFormat("en-IN", {
 const PORTRAIT_WRAP =
   "relative mx-auto aspect-[4/5] w-full max-w-[17rem] overflow-hidden rounded-rasa md:mx-0 md:max-w-none";
 
-export function TeamMemberProfile({ slug }: { slug: string }) {
+type Props = { slug: string; initialMember?: PublicTeamMember | null };
+
+export function TeamMemberProfile({ slug, initialMember = null }: Props) {
   const local = teamMemberFallbackBySlug(slug);
-  const [live, setLive] = useState<PublicTeamMember | null>(null);
+  const [live, setLive] = useState<PublicTeamMember | null>(initialMember);
   const [fetchFailed, setFetchFailed] = useState(false);
 
   useEffect(() => {
@@ -52,7 +54,9 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
     };
   }, [slug]);
 
-  if (fetchFailed && !local) {
+  const cms = live ?? initialMember;
+
+  if (fetchFailed && !local && !cms) {
     return (
       <div className={wrapTight}>
         <p className="text-muted">This team profile is not available.</p>
@@ -63,38 +67,49 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
     );
   }
 
-  const person = live ?? local;
+  const person = cms ?? local;
   if (!person) {
-    return null;
+    return (
+      <div className={wrapTight}>
+        <p className="text-muted">This team profile is not available.</p>
+        <Link href="/team" className={lnk}>
+          Back to team
+        </Link>
+      </div>
+    );
   }
 
-  const name = live?.name ?? local?.name ?? person.name;
-  const role = live?.roleLabel ?? local?.roleLabel ?? person.roleLabel;
+  const name = cms?.name ?? local?.name ?? person.name;
+  const role = cms?.roleLabel ?? local?.roleLabel ?? person.roleLabel;
 
-  const bioSource = live?.biography ?? local?.biography ?? "";
+  const bioSource = cms?.biography ?? local?.biography ?? "";
   const bioParagraphs = bioSource
     ? bioSource.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
     : (person.cardSummary?.trim() ? [person.cardSummary.trim()] : []);
 
-  const headlineLines = (live?.headline ?? local?.headline ?? "")
+  const headlineLines = (cms?.headline ?? local?.headline ?? "")
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const uploaded =
-    resolveTeamMemberImageUrl(live?.profileImage) ??
-    resolveTeamMemberImageUrl(local?.profileImage);
-  const imageKey = live?.imageKey ?? local?.imageKey ?? null;
-  const objectPos = live?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
-
-  const portraitUrl = uploaded;
-  const galleryUrls = (live?.photos ?? [])
+  const livePhotoUrls = (cms?.photos ?? [])
     .map((p) => resolveTeamMemberImageUrl(p.imageUrl))
-    .filter((u): u is string => Boolean(u))
-    .filter((u) => !portraitUrl || u !== portraitUrl);
+    .filter((u): u is string => Boolean(u));
+
+  const portraitUploaded =
+    resolveTeamMemberImageUrl(cms?.profileImage) ??
+    resolveTeamMemberImageUrl(local?.profileImage) ??
+    livePhotoUrls[0] ??
+    null;
+
+  const galleryUrls = livePhotoUrls.filter((u) => u !== portraitUploaded);
+
+  const useCmsPortrait = Boolean(portraitUploaded);
+  const imageKey = useCmsPortrait ? null : (cms?.imageKey ?? local?.imageKey ?? null);
+  const objectPos = cms?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
 
   const liveSessions =
-    live?.events?.flatMap((link) =>
+    cms?.events?.flatMap((link) =>
       (link.event.sessions ?? []).map((s) => ({
         id: s.id,
         title: link.event.title,
@@ -115,14 +130,19 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
 
       <div className={wrapTight}>
         <div
-          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
+          className="flex flex-col gap-6 md:flex-row md:items-start md:gap-7"
           id="team-profile-cols"
         >
-          <div className="order-1 md:order-2 md:self-start">
-            <TeamPortrait name={name} uploaded={uploaded} imageKey={imageKey} objectPos={objectPos} />
+          <div className="order-1 w-full max-w-[17rem] md:order-2 md:w-[min(100%,22rem)] md:max-w-none md:shrink-0">
+            <TeamPortrait
+              name={name}
+              uploaded={portraitUploaded}
+              imageKey={imageKey}
+              objectPos={objectPos}
+            />
           </div>
 
-          <div className="order-2 min-w-0 md:order-1">
+          <div className="order-2 min-w-0 md:order-1 md:flex-1">
             {bioParagraphs.map((p) => (
               <p key={p.slice(0, 40)} className="mb-3 text-[0.98rem] leading-relaxed text-muted md:text-[1.05rem]">
                 {p}
@@ -183,14 +203,14 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
             <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
               {galleryUrls.map((url, i) => (
-                <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
+                <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-plum-d">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={url}
                     alt={`${name}, photo ${i + 1}`}
                     className="h-full w-full object-cover"
                     style={{ objectPosition: "50% 35%" }}
-                    loading="lazy"
+                    loading={i < 4 ? "eager" : "lazy"}
                     decoding="async"
                   />
                 </div>
