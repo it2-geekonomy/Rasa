@@ -103,7 +103,7 @@ export function ImageUploadField({
   value: string;
   onChange: (next: string) => void;
   token: string;
-  folder: "events" | "artists" | "sponsors" | "team" | "general";
+  folder: "events" | "artists" | "sponsors" | "general";
   contain?: boolean;
   trimWhitespace?: boolean;
 }) {
@@ -220,7 +220,7 @@ export function GalleryUploadField({
   urls: string[];
   onChange: (next: string[]) => void;
   token: string;
-  folder: "events" | "artists" | "sponsors" | "team" | "general";
+  folder: "events" | "artists" | "general";
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);

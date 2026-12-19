@@ -1,22 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BackgroundAudio } from "./BackgroundAudio";
 import { FloatingCartBar } from "./FloatingCartBar";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
 export function SiteFrame({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const admin = pathname.startsWith("/admin");
-
-  useEffect(() => {
-    if (pathname === "/team" || pathname.startsWith("/team/")) {
-      window.scrollTo(0, 0);
-    }
-  }, [pathname]);
-
+  const admin = usePathname().startsWith("/admin");
   if (admin) return children;
 
   return (
