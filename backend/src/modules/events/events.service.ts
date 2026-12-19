@@ -307,7 +307,7 @@ export class EventsService {
     );
     const bookedBySession = new Map<string, number>();
     if (cappedIds.length > 0) {
-      const ttlMinutes = parseInt(process.env.HOLD_TTL_MINUTES ?? '12', 10) || 12;
+      const ttlMinutes = parseInt(process.env.HOLD_TTL_MINUTES ?? '10', 10) || 10;
       const since = new Date(Date.now() - ttlMinutes * 60 * 1000);
       const grouped = await this.prisma.booking.groupBy({
         by: ['eventSessionId'],

@@ -724,7 +724,7 @@ export class PaymentsService {
     // razorpay_payment_id is UNIQUE, so companions must get distinct synthetic ids —
     // same pattern as captureCartCompanions (`paymentId#1`, …).
     let companionIndex = 0;
-    const ttlMs = (this.config.get<number>('holds.ttlMinutes') ?? 12) * 60 * 1000;
+    const ttlMs = (this.config.get<number>('holds.ttlMinutes') ?? 10) * 60 * 1000;
     const holdExpiresAt = new Date(Date.now() + ttlMs);
     for (const payment of payments) {
       if (payment.status === 'CAPTURED') continue;
@@ -796,7 +796,7 @@ export class PaymentsService {
     bookingSeats: { eventSeatId: string }[];
   }) {
     if (booking.bookingSeats.length === 0) {
-      const ttlMs = (this.config.get<number>('holds.ttlMinutes') ?? 12) * 60 * 1000;
+      const ttlMs = (this.config.get<number>('holds.ttlMinutes') ?? 10) * 60 * 1000;
       if (booking.createdAt.getTime() + ttlMs <= Date.now()) {
         throw new ConflictException('This reservation has expired');
       }
