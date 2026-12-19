@@ -142,7 +142,7 @@ export function AuditoriumSeatMap({ selected, onToggle, lockedIds, variant = "de
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => setMiniVisible(false), 1200);
   }, []);
-
+ 
   const syncMetrics = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
