@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { normalizeUploadBuffer } from '../../common/image-process';
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -57,7 +58,17 @@ export class UploadsService {
       .replace(/^-+|-+$/g, '')
       .slice(0, 60) || 'image';
 
-    const key = `rasa/${safeFolder}/${randomUUID()}-${baseName}${ext}`;
+    let body: Buffer;
+    let contentType = mime;
+    try {
+      body = await normalizeUploadBuffer(file.buffer);
+      contentType = 'image/webp';
+    } catch {
+      body = file.buffer;
+    }
+
+    const uploadExt = contentType === 'image/webp' ? '.webp' : ext;
+    const key = `rasa/${safeFolder}/${randomUUID()}-${baseName}${uploadExt}`;
 
     const client = new S3Client({
       region,
@@ -69,8 +80,8 @@ export class UploadsService {
       new PutObjectCommand({
         Bucket: bucketName,
         Key: key,
-        Body: file.buffer,
-        ContentType: mime,
+        Body: body,
+        ContentType: contentType,
         CacheControl: 'public, max-age=31536000, immutable',
       }),
     );
@@ -78,8 +89,8 @@ export class UploadsService {
     return {
       key,
       url: `${publicUrl}/${key}`,
-      contentType: mime,
-      size: file.size,
+      contentType,
+      size: body.length,
     };
   }
 

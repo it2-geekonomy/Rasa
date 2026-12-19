@@ -278,7 +278,7 @@ export function EventDetailScreen({ eventId }: { eventId: string }) {
             {event.teamMembers.map((entry) => (
               <Link
                 key={entry.id}
-                href={`/admin/team-members/${entry.teamMember.id}/edit`}
+                href={`/admin/team-members/${entry.teamMember.id}`}
                 className="flex items-center gap-3 rounded-rasa border border-line bg-tint/30 p-3 no-underline transition hover:border-plum hover:bg-white"
               >
                 <div className="min-w-0">

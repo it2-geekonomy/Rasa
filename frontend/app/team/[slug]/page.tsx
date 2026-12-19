@@ -5,6 +5,10 @@ import { fetchTeamMemberBySlug, type PublicTeamMember } from "@/lib/rasa/team-me
 
 type PageProps = { params: Promise<{ slug: string }> };
 
+export function generateStaticParams() {
+  return [{ slug: "dr-bs-ajaikumar" }];
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const origin = getSiteOrigin();

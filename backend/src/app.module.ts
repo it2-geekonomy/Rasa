@@ -20,6 +20,7 @@ import { SponsorsModule } from './modules/sponsors/sponsors.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { TeamMembersModule } from './modules/team-members/team-members.module';
+import { MediaModule } from './modules/media/media.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { TeamMembersModule } from './modules/team-members/team-members.module';
     UploadsModule,
     AnalyticsModule,
     TeamMembersModule,
+    MediaModule,
     TicketsModule,
     PaymentsModule,
     BookingsModule,
