@@ -156,7 +156,26 @@ export class TeamMembersService {
   }
 
   async findOne(id: string) {
-    const row = await this.prisma.teamMember.findUnique({ where: { id }, select: teamMemberSelect });
+    const row = await this.prisma.teamMember.findUnique({
+      where: { id },
+      select: {
+        ...teamMemberSelect,
+        events: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            event: {
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                category: true,
+                bookingMode: true,
+              },
+            },
+          },
+        },
+      },
+    });
     if (!row) throw new NotFoundException('Team member not found');
     return row;
   }

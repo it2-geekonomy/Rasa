@@ -15,8 +15,12 @@ import {
   stashProgrammeFocus,
 } from "@/lib/rasa/programme-link";
 import { EV } from "@/lib/rasa/catalog";
+import { rasaDisplayImageUrl } from "@/lib/rasa/display-image";
 import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
+
+const TEAM_PORTRAIT_DISPLAY_W = 520;
+const TEAM_GALLERY_DISPLAY_W = 440;
 
 const sessionWhen = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -38,6 +42,7 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
   const [fetchFailed, setFetchFailed] = useState(false);
 
   useEffect(() => {
+    if (initialMember) return;
     let cancel = false;
     fetchTeamMemberBySlug(slug)
       .then((data) => {
@@ -52,7 +57,7 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
     return () => {
       cancel = true;
     };
-  }, [slug]);
+  }, [slug, initialMember]);
 
   const cms = live ?? initialMember;
 
@@ -102,10 +107,23 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
     livePhotoUrls[0] ??
     null;
 
-  const galleryUrls = livePhotoUrls.filter((u) => u !== portraitUploaded);
+  const portraitDisplaySrc =
+    portraitUploaded != null
+      ? rasaDisplayImageUrl(portraitUploaded, TEAM_PORTRAIT_DISPLAY_W) ?? portraitUploaded
+      : null;
 
-  const useCmsPortrait = Boolean(portraitUploaded);
-  const imageKey = useCmsPortrait ? null : (cms?.imageKey ?? local?.imageKey ?? null);
+  const galleryPhotos = (cms?.photos ?? [])
+    .map((p) => {
+      const url = resolveTeamMemberImageUrl(p.imageUrl);
+      if (!url || url === portraitUploaded) return null;
+      const src = rasaDisplayImageUrl(url, TEAM_GALLERY_DISPLAY_W) ?? url;
+      return { id: p.id, src };
+    })
+    .filter((p): p is { id: string; src: string } => Boolean(p));
+
+  const staticImageKey = cms?.imageKey ?? local?.imageKey ?? null;
+  const imageKey =
+    portraitDisplaySrc == null && staticImageKey ? staticImageKey : null;
   const objectPos = cms?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
 
   const liveSessions =
@@ -130,19 +148,19 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
 
       <div className={wrapTight}>
         <div
-          className="flex flex-col gap-6 md:flex-row md:items-start md:gap-7"
+          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
           id="team-profile-cols"
         >
-          <div className="order-1 w-full max-w-[17rem] md:order-2 md:w-[min(100%,22rem)] md:max-w-none md:shrink-0">
+          <div className="order-1 md:order-2 md:sticky md:top-24 md:self-start">
             <TeamPortrait
               name={name}
-              uploaded={portraitUploaded}
+              displaySrc={portraitDisplaySrc}
               imageKey={imageKey}
               objectPos={objectPos}
             />
           </div>
 
-          <div className="order-2 min-w-0 md:order-1 md:flex-1">
+          <div className="order-2 min-w-0 md:order-1">
             {bioParagraphs.map((p) => (
               <p key={p.slice(0, 40)} className="mb-3 text-[0.98rem] leading-relaxed text-muted md:text-[1.05rem]">
                 {p}
@@ -198,19 +216,19 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
           </div>
         </div>
 
-        {galleryUrls.length > 0 ? (
+        {galleryPhotos.length > 0 ? (
           <section className="mt-6 md:mt-5" id="team-profile-gallery">
             <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
-              {galleryUrls.map((url, i) => (
-                <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-plum-d">
+              {galleryPhotos.map((photo, i) => (
+                <div key={photo.id} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={url}
+                    src={photo.src}
                     alt={`${name}, photo ${i + 1}`}
                     className="h-full w-full object-cover"
                     style={{ objectPosition: "50% 35%" }}
-                    loading={i < 4 ? "eager" : "lazy"}
+                    loading="lazy"
                     decoding="async"
                   />
                 </div>
@@ -246,7 +264,7 @@ function TeamHero({
         </Link>
       </div>
       <h1 className="font-display text-[clamp(2rem,5vw,3.2rem)] font-semibold text-white">{name}</h1>
-      <p className="mt-2.5 max-w-[720px] text-[1.05rem] font-medium text-[#eadcee]">{role}</p>
+      <p className="mt-2.5 max-w-[720px] text-[1.05rem] text-[#eadcee]">{role}</p>
       {headlineLines.length > 0 ? (
         <div className="mt-2 max-w-[720px] space-y-0.5 text-[0.98rem] font-semibold leading-snug text-white/90">
           {headlineLines.map((line) => (
@@ -260,24 +278,26 @@ function TeamHero({
 
 function TeamPortrait({
   name,
-  uploaded,
+  displaySrc,
   imageKey,
   objectPos,
 }: {
   name: string;
-  uploaded: string | null;
+  displaySrc: string | null;
   imageKey: string | null;
   objectPos: string;
 }) {
-  if (uploaded) {
+  if (displaySrc) {
     return (
       <div className={PORTRAIT_WRAP}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={uploaded}
+          src={displaySrc}
           alt={name}
           className="h-full w-full object-cover"
           style={{ objectPosition: objectPos }}
+          decoding="async"
+          fetchPriority="high"
         />
       </div>
     );

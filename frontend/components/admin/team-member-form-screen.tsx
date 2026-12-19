@@ -91,14 +91,10 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
       );
   }, [memberId, token]);
 
-  function patch<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }));
-  }
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.roleLabel.trim()) {
-      setError("Name and role label are required.");
+      setError("Name and designation are required.");
       return;
     }
     if (form.pageKind === "ARTIST_LINK" && !form.artistSlug.trim()) {
@@ -130,57 +126,75 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
     try {
       if (isEdit && memberId) {
         await api(`/team-members/${memberId}`, { method: "PATCH", token, body });
-        router.push("/admin/team-members");
+        router.replace(`/admin/team-members/${memberId}`);
       } else {
-        await api("/team-members", { method: "POST", token, body });
-        router.push("/admin/team-members");
+        const created = await api<{ data: { id: string } }>("/team-members", { method: "POST", token, body });
+        router.replace(`/admin/team-members/${created.data.id}`);
       }
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Save failed");
+      setError(caught instanceof ApiError ? caught.message : "Could not save the team member");
       setPending(false);
     }
   }
 
-  if (!ready) {
-    return <p className="text-muted">Loading…</p>;
-  }
+  if (!ready && !error) return <p className="text-sm text-muted">Loading team member…</p>;
+
+  const backHref = isEdit && memberId ? `/admin/team-members/${memberId}` : "/admin/team-members";
 
   return (
-    <form onSubmit={submit} className="grid max-w-3xl gap-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/admin/team-members" className={quietButtonClass}>
-          <BackIcon /> Team members
+    <>
+      <div>
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-plum/80 no-underline hover:text-plum hover:underline"
+        >
+          <BackIcon />
+          {isEdit ? "Team member" : "Team members"}
         </Link>
-        <h1 className="font-display text-2xl text-plum">
-          {isEdit ? "Edit team member" : "Add team member"}
+        <h1 className="mt-1 font-display text-3xl text-plum">
+          {isEdit ? "Update team member" : "Create team member"}
         </h1>
       </div>
 
       {error ? <Notice>{error}</Notice> : null}
 
-      <Panel title="Identity">
-        <p className="-mt-2 mb-4 text-sm text-muted">
-          <strong>Not Artists.</strong> Patrons, advisors, and speakers get their own page at{" "}
-          <code className="text-plum">/team/your-slug</code> (same layout as artist profiles). To show
-          them on a <strong>performance</strong> in the programme, open that event under Admin → Events
-          and tick them under <strong>Team &amp; patrons</strong> — no URLs to paste here.
-        </p>
-        <div className="grid gap-4">
+      <Panel title={form.name || "Team member details"}>
+        <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
           <label className={labelClass}>
             Name
-            <input className={fieldClass} value={form.name} onChange={(e) => patch("name", e.target.value)} required />
+            <input
+              className={fieldClass}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </label>
+          <label className={labelClass}>
+            Designation / role
+            <input
+              className={fieldClass}
+              value={form.roleLabel}
+              onChange={(e) => setForm({ ...form, roleLabel: e.target.value })}
+              placeholder="Festival Patron & Advisor"
+              required
+            />
           </label>
           <label className={labelClass}>
             URL slug (optional)
-            <input className={fieldClass} value={form.slug} onChange={(e) => patch("slug", e.target.value)} placeholder="dr-bs-ajaikumar" />
-          </label>
-          <label className={labelClass}>
-            Role on team card
-            <input className={fieldClass} value={form.roleLabel} onChange={(e) => patch("roleLabel", e.target.value)} placeholder="Festival Patron & Advisor" required />
+            <input
+              className={fieldClass}
+              value={form.slug}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              placeholder="dr-bs-ajaikumar"
+            />
           </label>
           <label className={labelClass}>
             Page type
-            <select className={fieldClass} value={form.pageKind} onChange={(e) => patch("pageKind", e.target.value as TeamMemberPageKind)}>
+            <select
+              className={fieldClass}
+              value={form.pageKind}
+              onChange={(e) => setForm({ ...form, pageKind: e.target.value as TeamMemberPageKind })}
+            >
               {PAGE_KINDS.map((k) => (
                 <option key={k.value} value={k.value}>
                   {k.label}
@@ -191,86 +205,121 @@ export function TeamMemberFormScreen({ memberId }: { memberId?: string }) {
           {form.pageKind === "ARTIST_LINK" ? (
             <label className={labelClass}>
               Artist slug
-              <input className={fieldClass} value={form.artistSlug} onChange={(e) => patch("artistSlug", e.target.value)} placeholder="aagnika" />
+              <input
+                className={fieldClass}
+                value={form.artistSlug}
+                onChange={(e) => setForm({ ...form, artistSlug: e.target.value })}
+                placeholder="aagnika"
+              />
             </label>
           ) : null}
-        </div>
-      </Panel>
-
-      <Panel title="Team card & photo">
-        <div className="grid gap-4">
+          <div className="md:col-span-2">
+            <ImageUploadField
+              label="Profile image"
+              value={form.profileImage}
+              onChange={(profileImage) => setForm({ ...form, profileImage })}
+              token={token}
+              folder="team"
+            />
+          </div>
           <label className={labelClass}>
-            Card summary
-            <textarea className={fieldClass} rows={3} value={form.cardSummary} onChange={(e) => patch("cardSummary", e.target.value)} />
-          </label>
-          <ImageUploadField
-            label="Profile photo (upload)"
-            folder="team"
-            token={token}
-            value={form.profileImage}
-            onChange={(v) => patch("profileImage", v)}
-          />
-          <label className={labelClass}>
-            Or static image key (img-map)
-            <input className={fieldClass} value={form.imageKey} onChange={(e) => patch("imageKey", e.target.value)} placeholder="bsa" />
+            Static image key (optional)
+            <input
+              className={fieldClass}
+              value={form.imageKey}
+              onChange={(e) => setForm({ ...form, imageKey: e.target.value })}
+              placeholder="bsa — used when no upload"
+            />
           </label>
           <label className={labelClass}>
             Image focal point
-            <input className={fieldClass} value={form.imageObjectPosition} onChange={(e) => patch("imageObjectPosition", e.target.value)} />
+            <input
+              className={fieldClass}
+              value={form.imageObjectPosition}
+              onChange={(e) => setForm({ ...form, imageObjectPosition: e.target.value })}
+            />
           </label>
+          <label className={`${labelClass} md:col-span-2`}>
+            Card summary (/team grid)
+            <textarea
+              className={`${fieldClass} min-h-24`}
+              value={form.cardSummary}
+              onChange={(e) => setForm({ ...form, cardSummary: e.target.value })}
+            />
+          </label>
+          {form.pageKind === "TEAM_PROFILE" ? (
+            <>
+              <label className={`${labelClass} md:col-span-2`}>
+                Headline (under name on profile)
+                <textarea
+                  className={`${fieldClass} min-h-20`}
+                  value={form.headline}
+                  onChange={(e) => setForm({ ...form, headline: e.target.value })}
+                />
+              </label>
+              <label className={`${labelClass} md:col-span-2`}>
+                Biography
+                <textarea
+                  className={`${fieldClass} min-h-32`}
+                  value={form.biography}
+                  onChange={(e) => setForm({ ...form, biography: e.target.value })}
+                />
+              </label>
+            </>
+          ) : null}
           <label className={labelClass}>
             Sort order
-            <input type="number" className={fieldClass} value={form.sortOrder} onChange={(e) => patch("sortOrder", Number(e.target.value) || 0)} />
+            <input
+              type="number"
+              className={fieldClass}
+              value={form.sortOrder}
+              onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) || 0 })}
+            />
           </label>
-        </div>
-      </Panel>
-
-      {form.pageKind === "TEAM_PROFILE" ? (
-        <Panel title="Standalone profile page">
-          <div className="grid gap-4">
-            <label className={labelClass}>
-              Headline (under name on profile — one line per row)
-              <textarea className={fieldClass} rows={5} value={form.headline} onChange={(e) => patch("headline", e.target.value)} />
+          <div className="flex flex-col justify-end gap-2 py-1 text-sm text-ink">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-plum"
+                checked={form.showOnTeamPage}
+                onChange={(e) => setForm({ ...form, showOnTeamPage: e.target.checked })}
+              />
+              Show on /team
             </label>
-            <label className={labelClass}>
-              Full biography
-              <textarea className={fieldClass} rows={10} value={form.biography} onChange={(e) => patch("biography", e.target.value)} />
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-plum"
+                checked={form.isActive}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              />
+              Active
             </label>
           </div>
-        </Panel>
-      ) : null}
-
-      {form.pageKind === "TEAM_PROFILE" ? (
-        <Panel title="Gallery photos">
-          <p className="-mt-2 mb-4 text-sm text-muted">
-            Same as Artists — extra photos below the bio on the public /team profile.
+          {form.pageKind === "TEAM_PROFILE" ? (
+            <div className="md:col-span-2">
+              <GalleryUploadField
+                label="Gallery photos"
+                urls={form.photoUrls}
+                onChange={(photoUrls) => setForm({ ...form, photoUrls })}
+                token={token}
+                folder="team"
+              />
+            </div>
+          ) : null}
+          <p className="md:col-span-2 text-xs text-muted">
+            Programme links: open the event under Admin → Events and assign this person under Team &amp; patrons.
           </p>
-          <GalleryUploadField
-            label="Gallery photos"
-            urls={form.photoUrls}
-            onChange={(photoUrls) => patch("photoUrls", photoUrls)}
-            token={token}
-            folder="team"
-          />
-        </Panel>
-      ) : null}
-
-      <Panel title="Visibility">
-        <div className="flex flex-wrap gap-6 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={form.showOnTeamPage} onChange={(e) => patch("showOnTeamPage", e.target.checked)} />
-            Show on /team
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={form.isActive} onChange={(e) => patch("isActive", e.target.checked)} />
-            Active
-          </label>
-        </div>
+          <div className="flex gap-2 md:col-span-2">
+            <button className={primaryButtonClass} type="submit" disabled={pending || !ready}>
+              {pending ? "Saving…" : isEdit ? "Update team member" : "Create team member"}
+            </button>
+            <Link href={backHref} className={`${quietButtonClass} no-underline`}>
+              Cancel
+            </Link>
+          </div>
+        </form>
       </Panel>
-
-      <button type="submit" className={primaryButtonClass} disabled={pending}>
-        {pending ? "Saving…" : "Save"}
-      </button>
-    </form>
+    </>
   );
 }

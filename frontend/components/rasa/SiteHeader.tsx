@@ -16,7 +16,7 @@ export function SiteHeader() {
   const [openForPath, setOpenForPath] = useState<string | null>(null);
   const menuOpen = openForPath === pathname;
 
-  const skipLogoEntrance = pathname === "/" || pathname === "/team";
+  const skipLogoEntrance = pathname === "/" || pathname === "/team" || pathname.startsWith("/team/");
 
   useEffect(() => {
     const el = logoRef.current;
