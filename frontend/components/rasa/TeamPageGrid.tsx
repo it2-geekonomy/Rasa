@@ -113,14 +113,11 @@ function AjkCard() {
   );
 }
 
-type GridProps = { initialMembers?: PublicTeamMember[] | null };
-
-/** Static roster in HTML first; optional SSR CMS list — no empty wait state. */
-export function TeamPageGrid({ initialMembers = null }: GridProps) {
-  const [liveMembers, setLiveMembers] = useState<PublicTeamMember[] | null>(initialMembers);
+/** Static catalog in HTML first; CMS refresh in the background (same as ArtistsGrid). */
+export function TeamPageGrid() {
+  const [liveMembers, setLiveMembers] = useState<PublicTeamMember[] | null>(null);
 
   useEffect(() => {
-    if (initialMembers && initialMembers.length > 0) return;
     let cancel = false;
     fetchTeamPageMembers()
       .then((rows) => {
@@ -130,7 +127,7 @@ export function TeamPageGrid({ initialMembers = null }: GridProps) {
     return () => {
       cancel = true;
     };
-  }, [initialMembers]);
+  }, []);
 
   const members = useMemo(() => {
     const source =

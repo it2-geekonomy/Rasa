@@ -42,7 +42,6 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
   const [fetchFailed, setFetchFailed] = useState(false);
 
   useEffect(() => {
-    if (initialMember) return;
     let cancel = false;
     fetchTeamMemberBySlug(slug)
       .then((data) => {
@@ -57,7 +56,7 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
     return () => {
       cancel = true;
     };
-  }, [slug, initialMember]);
+  }, [slug]);
 
   const cms = live ?? initialMember;
 
