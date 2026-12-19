@@ -16,6 +16,7 @@ import { WhatsAppIconLink } from "./WhatsAppIconLink";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { usePlan } from "@/contexts/plan-context";
 import { useToast } from "@/contexts/toast-context";
+import { mergeProgrammePeopleLinks } from "@/lib/rasa/programme-people-links";
 
 function venueClass(v?: string, t?: string) {
   if (/art (show|exhibition)/i.test(t || "")) return "v-art bg-white";
@@ -34,13 +35,15 @@ function typeBorder(ty: string) {
 type Props = {
   event: FestivalEvent;
   bannerImage?: string | null;
-  liveArtists?: Array<{ slug: string; name: string }>;
+  liveArtists?: Array<{ slug: string; name: string; sortOrder?: number }>;
   liveTeamMembers?: Array<{
     slug: string;
     name: string;
     pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
     artistSlug: string | null;
+    sortOrder?: number;
   }>;
+  liveEventSlug?: string;
   defaultOpen?: boolean;
   /** Opens the seat card or workshop sheet for tickets. */
   onPickTickets?: () => void;
@@ -56,6 +59,7 @@ export function EventCard({
   bannerImage,
   liveArtists,
   liveTeamMembers,
+  liveEventSlug,
   defaultOpen,
   onPickTickets,
   sessionId,
@@ -95,23 +99,13 @@ export function EventCard({
   const ticketCount = isSeatBased
     ? cartLine?.seats.length ?? 0
     : cartLine?.quantity ?? 0;
-  const artistLinks =
-    liveArtists !== undefined
-      ? liveArtists.map((a) => ({ href: `/artists/${a.slug}`, name: a.name }))
-      : (e.a || [])
-          .map((id) => ARTISTS.find((a) => a.id === id))
-          .filter((a): a is NonNullable<typeof a> => Boolean(a))
-          .map((a) => ({ href: `/artists/${a.id}`, name: a.n }));
-
-  const teamLinks = (liveTeamMembers ?? []).flatMap((m) => {
-    const href =
-      m.pageKind === "ARTIST_LINK" && m.artistSlug
-        ? `/artists/${m.artistSlug}`
-        : `/team/${m.slug}`;
-    return [{ href, name: m.name }];
-  });
-
-  const peopleLinks = [...artistLinks, ...teamLinks];
+  const peopleLinks = mergeProgrammePeopleLinks(
+    liveArtists,
+    liveTeamMembers,
+    e.a,
+    liveEventSlug,
+    e.id,
+  );
 
   if (e.ty === "brk") {
     return (
