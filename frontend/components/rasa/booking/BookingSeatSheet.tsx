@@ -578,7 +578,7 @@ export function BookingSeatSheet({
                       <div className="flex items-center justify-between gap-2">
                         <span className={`${lab} text-xs text-burg`}>Selected seats</span>
                         <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.7rem] font-semibold text-amber-900">
-                          Held for 12 mins
+                          Held for 10 mins
                         </span>
                       </div>
                       <p className="mt-1 font-display text-lg font-semibold text-plum">{ev.t}</p>

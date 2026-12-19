@@ -532,7 +532,7 @@ async function seedAuditoriumShows(
     const session =
       existing ??
       (await prisma.eventSession.create({
-      data: {
+        data: {
           eventId: event.id,
           venueId: auditoriumId,
           sessionName: show.sessionName,
@@ -991,7 +991,7 @@ async function seedWorkshops(
     };
     if (existing) {
       await prisma.eventSession.update({ where: { id: existing.id }, data });
-  } else {
+    } else {
       await prisma.eventSession.create({
         data: { eventId: event.id, ...data },
       });
