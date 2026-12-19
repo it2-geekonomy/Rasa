@@ -20,8 +20,7 @@ export const TEAM_PAGE_FALLBACK: TeamGridCard[] = [
     summary:
       "Oncologist, Entrepreneur & Founder Chairman, HealthCare Global (HCG) Enterprises Ltd. Festival Patron & Chief Advisor of RASA.",
     imageKey: "bsa",
-    profileImage:
-      "https://pub-bbab4b37d630465e8c49b68c7d045302.r2.dev/rasa/team/89555c0b-00af-43bb-af9b-fc72c609a1f3-dsc-6680.webp",
+    profileImage: null,
     imageObjectPosition: "50% 30%",
     href: "/team/dr-bs-ajaikumar",
   },
@@ -54,7 +53,7 @@ export const TEAM_PAGE_FALLBACK: TeamGridCard[] = [
     imageKey: "vkc-team",
     profileImage: null,
     imageObjectPosition: "50% 25%",
-    href: "/team/vrushabh-kc",
+    href: null,
   },
   {
     key: "mr-feros-khan",
@@ -64,7 +63,7 @@ export const TEAM_PAGE_FALLBACK: TeamGridCard[] = [
     imageKey: "feros",
     profileImage: null,
     imageObjectPosition: "50% 18%",
-    href: "/team/mr-feros-khan",
+    href: null,
   },
   {
     key: "anitha-niranjan",
@@ -74,7 +73,7 @@ export const TEAM_PAGE_FALLBACK: TeamGridCard[] = [
     imageKey: "anitha",
     profileImage: null,
     imageObjectPosition: "50% 72%",
-    href: "/team/anitha-niranjan",
+    href: null,
   },
 ];
 
