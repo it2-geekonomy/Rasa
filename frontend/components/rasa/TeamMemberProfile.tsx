@@ -87,9 +87,11 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
   const imageKey = live?.imageKey ?? local?.imageKey ?? null;
   const objectPos = live?.imageObjectPosition ?? local?.imageObjectPosition ?? "50% 30%";
 
-  const livePhotoUrls = (live?.photos ?? [])
+  const portraitUrl = uploaded;
+  const galleryUrls = (live?.photos ?? [])
     .map((p) => resolveTeamMemberImageUrl(p.imageUrl))
-    .filter((u): u is string => Boolean(u));
+    .filter((u): u is string => Boolean(u))
+    .filter((u) => !portraitUrl || u !== portraitUrl);
 
   const liveSessions =
     live?.events?.flatMap((link) =>
@@ -116,7 +118,7 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
           className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-start md:gap-7"
           id="team-profile-cols"
         >
-          <div className="order-1 md:order-2 md:sticky md:top-24">
+          <div className="order-1 md:order-2 md:self-start">
             <TeamPortrait name={name} uploaded={uploaded} imageKey={imageKey} objectPos={objectPos} />
           </div>
 
@@ -176,11 +178,11 @@ export function TeamMemberProfile({ slug }: { slug: string }) {
           </div>
         </div>
 
-        {livePhotoUrls.length > 0 ? (
-          <section className="mt-6 md:mt-5">
+        {galleryUrls.length > 0 ? (
+          <section className="mt-6 md:mt-5" id="team-profile-gallery">
             <h3 className="mb-3 font-display text-lg font-semibold text-plum">Gallery</h3>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
-              {livePhotoUrls.map((url, i) => (
+              {galleryUrls.map((url, i) => (
                 <div key={url} className="aspect-[4/5] overflow-hidden rounded-rasa bg-white">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
