@@ -40,10 +40,13 @@ export class MediaController {
     }
 
     const width = w ? Number.parseInt(w, 10) : 440;
-    const buffer = await this.media.displayWebp(decoded, Number.isFinite(width) ? width : 440);
+    const { buffer, contentType } = await this.media.displayImage(
+      decoded,
+      Number.isFinite(width) ? width : 440,
+    );
 
     return new StreamableFile(buffer, {
-      type: 'image/webp',
+      type: contentType,
       disposition: 'inline',
     });
   }

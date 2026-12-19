@@ -116,9 +116,9 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
       const url = resolveTeamMemberImageUrl(p.imageUrl);
       if (!url || url === portraitUploaded) return null;
       const src = rasaDisplayImageUrl(url, TEAM_GALLERY_DISPLAY_W) ?? url;
-      return { id: p.id, src };
+      return { id: p.id, src, fallback: url };
     })
-    .filter((p): p is { id: string; src: string } => Boolean(p));
+    .filter((p): p is { id: string; src: string; fallback: string } => Boolean(p));
 
   const staticImageKey = cms?.imageKey ?? local?.imageKey ?? null;
   const imageKey =
@@ -154,6 +154,7 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
             <TeamPortrait
               name={name}
               displaySrc={portraitDisplaySrc}
+              fallbackSrc={portraitUploaded}
               imageKey={imageKey}
               objectPos={objectPos}
             />
@@ -229,6 +230,10 @@ export function TeamMemberProfile({ slug, initialMember = null }: Props) {
                     style={{ objectPosition: "50% 35%" }}
                     loading="lazy"
                     decoding="async"
+                    onError={(e) => {
+                      const el = e.currentTarget;
+                      if (photo.fallback && el.src !== photo.fallback) el.src = photo.fallback;
+                    }}
                   />
                 </div>
               ))}
@@ -278,25 +283,36 @@ function TeamHero({
 function TeamPortrait({
   name,
   displaySrc,
+  fallbackSrc,
   imageKey,
   objectPos,
 }: {
   name: string;
   displaySrc: string | null;
+  fallbackSrc: string | null;
   imageKey: string | null;
   objectPos: string;
 }) {
-  if (displaySrc) {
+  const [src, setSrc] = useState<string | null>(displaySrc);
+
+  useEffect(() => {
+    setSrc(displaySrc);
+  }, [displaySrc]);
+
+  if (src) {
     return (
       <div className={PORTRAIT_WRAP}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={displaySrc}
+          src={src}
           alt={name}
           className="h-full w-full object-cover"
           style={{ objectPosition: objectPos }}
           decoding="async"
           fetchPriority="high"
+          onError={() => {
+            if (fallbackSrc && src !== fallbackSrc) setSrc(fallbackSrc);
+          }}
         />
       </div>
     );
