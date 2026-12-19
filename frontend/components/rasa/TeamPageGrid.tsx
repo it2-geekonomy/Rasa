@@ -123,10 +123,12 @@ export function TeamPageGrid() {
   }, []);
 
   const members = useMemo(() => {
-    if (liveMembers && liveMembers.length > 0) {
-      return [...liveMembers]
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map(mapApiMember);
+    const source =
+      liveMembers && liveMembers.length > 0
+        ? [...liveMembers].sort((a, b) => a.sortOrder - b.sortOrder)
+        : null;
+    if (source) {
+      return source.map(mapApiMember);
     }
     return TEAM_PAGE_FALLBACK;
   }, [liveMembers]);
