@@ -194,8 +194,6 @@ export function BookingLive() {
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-6">
-          <TicketLookup onFound={(found) => setLookupPass(found)} />
-
           {loading ? <p className="text-muted">Loading shows…</p> : null}
           {!loading && offers.length === 0 ? (
             <p className="text-muted">No auditorium shows are published yet.</p>
@@ -291,6 +289,8 @@ export function BookingLive() {
               );
             })}
           </div>
+
+          <TicketLookup onFound={(found) => setLookupPass(found)} />
         </section>
 
         <PlanSidebar
