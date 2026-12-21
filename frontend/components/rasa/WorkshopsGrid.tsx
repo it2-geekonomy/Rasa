@@ -16,6 +16,7 @@ import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
 import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { programmeBrowseHref, stashProgrammeFocus } from "@/lib/rasa/programme-link";
+import { publicProfileHref } from "@/lib/rasa/standalone-profiles";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { PlanSidebar } from "@/components/rasa/PlanSidebar";
@@ -282,7 +283,7 @@ export function WorkshopsGrid() {
                   {e.artists.length ? (
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
                       {e.artists.map((a) => (
-                        <Link key={a.slug} href={`/artists/${a.slug}`} className={lnk}>
+                        <Link key={a.slug} href={publicProfileHref(a.slug)} className={lnk}>
                           About {a.name}
                         </Link>
                       ))}
