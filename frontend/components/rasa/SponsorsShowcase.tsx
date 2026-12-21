@@ -93,6 +93,24 @@ type PartnerColumn = {
 
 const CUSTOM_PARTNER_ACCENTS = ["#665869", "#7d4e57", "#2b5c6b", "#4e6b3d"] as const;
 
+function customPartnerColumnRank(label: string): number {
+  const norm = label.trim().toLowerCase();
+  if (norm.includes("radio")) return 20;
+  if (norm.includes("outreach")) return 30;
+  return 50;
+}
+
+function compareCustomPartnerBuckets(
+  a: { label: string; sponsors: PublicSponsor[] },
+  b: { label: string; sponsors: PublicSponsor[] },
+) {
+  const byRank = customPartnerColumnRank(a.label) - customPartnerColumnRank(b.label);
+  if (byRank !== 0) return byRank;
+  const minOrder = (list: PublicSponsor[]) =>
+    Math.min(...list.map((s) => s.displayOrder ?? 0));
+  return minOrder(a.sponsors) - minOrder(b.sponsors);
+}
+
 function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
   const shared = {
     width: 18,
@@ -339,15 +357,17 @@ export function SponsorsShowcase() {
       }
     }
 
-    const customCols: PartnerColumn[] = Array.from(customBuckets.entries()).map(
-      ([normKey, bucket], index) => ({
-        id: `custom-${normKey}`,
-        tierKey: "CUSTOM_PARTNER",
-        label: bucket.label,
-        accent: CUSTOM_PARTNER_ACCENTS[index % CUSTOM_PARTNER_ACCENTS.length],
-        sponsors: bucket.sponsors,
-      }),
+    const customBucketsSorted = Array.from(customBuckets.entries()).sort(([, a], [, b]) =>
+      compareCustomPartnerBuckets(a, b),
     );
+
+    const customCols: PartnerColumn[] = customBucketsSorted.map(([normKey, bucket], index) => ({
+      id: `custom-${normKey}`,
+      tierKey: "CUSTOM_PARTNER",
+      label: bucket.label,
+      accent: CUSTOM_PARTNER_ACCENTS[index % CUSTOM_PARTNER_ACCENTS.length],
+      sponsors: [...bucket.sponsors].sort((x, y) => x.displayOrder - y.displayOrder),
+    }));
 
     return [...presetCols, ...customCols];
   }, [sponsors]);

@@ -11,6 +11,22 @@ import { rethrowPrisma } from '../../common/utils/prisma-error';
 import { buildUniqueSlug } from '../../common/utils/slug';
 import { CreateEventDto, ListEventsQueryDto, UpdateEventDto } from './dto/event.dto';
 
+const eventTeamMembersInclude = {
+  orderBy: { sortOrder: 'asc' as const },
+  include: {
+    teamMember: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        pageKind: true,
+        artistSlug: true,
+        roleLabel: true,
+      },
+    },
+  },
+};
+
 const eventArtistsInclude = {
   orderBy: { sortOrder: 'asc' as const },
   include: {
@@ -52,6 +68,7 @@ export class EventsService {
       ? dto.slug.trim()
       : await this.uniqueSlug(dto.title);
     const artistIds = await this.validateArtistIds(dto.artistIds);
+    const teamMemberIds = await this.validateTeamMemberIds(dto.teamMemberIds);
 
     try {
       return await this.prisma.event.create({
@@ -77,9 +94,20 @@ export class EventsService {
                 },
               }
             : {}),
+          ...(teamMemberIds && teamMemberIds.length > 0
+            ? {
+                teamMembers: {
+                  create: teamMemberIds.map((teamMemberId, index) => ({
+                    teamMemberId,
+                    sortOrder: index,
+                  })),
+                },
+              }
+            : {}),
         },
         include: {
           artists: eventArtistsInclude,
+          teamMembers: eventTeamMembersInclude,
         },
       });
     } catch (error) {
@@ -117,6 +145,7 @@ export class EventsService {
       include: {
         admin: { select: { id: true, name: true, email: true } },
         artists: eventArtistsInclude,
+        teamMembers: eventTeamMembersInclude,
         sessions: {
           orderBy: { startAt: 'asc' },
           include: { venue: { select: { id: true, name: true, venueType: true } } },
@@ -144,6 +173,7 @@ export class EventsService {
     }
 
     const artistIds = await this.validateArtistIds(dto.artistIds);
+    const teamMemberIds = await this.validateTeamMemberIds(dto.teamMemberIds);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -154,6 +184,18 @@ export class EventsService {
               data: artistIds.map((artistId, index) => ({
                 eventId: id,
                 artistId,
+                sortOrder: index,
+              })),
+            });
+          }
+        }
+        if (teamMemberIds !== undefined) {
+          await tx.eventTeamMember.deleteMany({ where: { eventId: id } });
+          if (teamMemberIds.length > 0) {
+            await tx.eventTeamMember.createMany({
+              data: teamMemberIds.map((teamMemberId, index) => ({
+                eventId: id,
+                teamMemberId,
                 sortOrder: index,
               })),
             });
@@ -176,6 +218,7 @@ export class EventsService {
           },
           include: {
             artists: eventArtistsInclude,
+            teamMembers: eventTeamMembersInclude,
           },
         });
       });
@@ -227,6 +270,7 @@ export class EventsService {
           orderBy: { sortOrder: 'asc' },
           select: {
             role: true,
+            sortOrder: true,
             artist: {
               select: {
                 id: true,
@@ -234,6 +278,23 @@ export class EventsService {
                 name: true,
                 designation: true,
                 profileImage: true,
+              },
+            },
+          },
+        },
+        teamMembers: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            role: true,
+            sortOrder: true,
+            teamMember: {
+              select: {
+                id: true,
+                slug: true,
+                name: true,
+                pageKind: true,
+                artistSlug: true,
+                roleLabel: true,
               },
             },
           },
@@ -282,6 +343,19 @@ export class EventsService {
     const count = await this.prisma.artist.count({ where: { id: { in: unique } } });
     if (count !== unique.length) {
       throw new BadRequestException('One or more selected artists do not exist');
+    }
+    return unique;
+  }
+
+  private async validateTeamMemberIds(rawIds?: string[]) {
+    if (rawIds === undefined) return undefined;
+    const unique = [...new Set(rawIds)];
+    if (unique.length === 0) return [];
+    const count = await this.prisma.teamMember.count({
+      where: { id: { in: unique }, isActive: true },
+    });
+    if (count !== unique.length) {
+      throw new BadRequestException('One or more selected team members do not exist');
     }
     return unique;
   }
