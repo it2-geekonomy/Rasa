@@ -74,7 +74,7 @@ function AnjaliCard() {
         width={938}
         height={1172}
       />
-      <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">Organizer</div>
+      <div className="font-lab text-sm font-semibold uppercase tracking-wider text-burg">Festival Director</div>
       <h3>Anjali Ajaikumar</h3>
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-bold text-plum">
