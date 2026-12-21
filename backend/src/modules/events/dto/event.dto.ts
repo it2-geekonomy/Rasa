@@ -71,6 +71,15 @@ export class CreateEventDto {
   @IsArray()
   @IsUUID('4', { each: true })
   artistIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Festival team / patrons (links to /team/slug, not Artists)',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  teamMemberIds?: string[];
 }
 
 export class UpdateEventDto extends PartialType(CreateEventDto) {}
