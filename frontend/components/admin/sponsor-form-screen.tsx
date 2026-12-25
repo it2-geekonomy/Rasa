@@ -136,7 +136,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-plum/80 no-underline hover:text-plum hover:underline"
           >
             <BackIcon />
-            Sponsors
+            Sponsors & Partners
           </Link>
           <h1 className="mt-1 font-display text-3xl text-plum">
             {isEdit ? "Update sponsor" : "Add sponsor"}
@@ -235,7 +235,7 @@ export function SponsorFormScreen({ sponsorId }: { sponsorId?: string }) {
               onChange={(event) => setForm({ ...form, isActive: event.target.checked })}
               className="size-4 accent-plum"
             />
-            Active (visible on the public Sponsors page)
+            Active (visible on the public Sponsors & Partners page)
           </label>
 
           <div className="md:col-span-2 flex flex-wrap items-center gap-2 pt-2">

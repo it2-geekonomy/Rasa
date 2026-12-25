@@ -38,7 +38,7 @@ const LINKS = [
   { href: "/admin/sessions", label: "Sessions", icon: ClockIcon },
   { href: "/admin/artists", label: "Artists", icon: UsersIcon },
   { href: "/admin/team-members", label: "Team members", icon: UsersIcon },
-  { href: "/admin/sponsors", label: "Sponsors", icon: AwardIcon },
+  { href: "/admin/sponsors", label: "Sponsors & Partners", icon: AwardIcon },
   { href: "/admin/venues", label: "Venues", icon: PinIcon },
   { href: "/admin/bookings", label: "Bookings", icon: BookIcon },
   { href: "/admin/workshop-bookings", label: "Workshop bookings", icon: BookIcon },

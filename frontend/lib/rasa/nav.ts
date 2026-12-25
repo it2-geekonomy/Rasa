@@ -18,7 +18,7 @@ export const MAIN_LINKS: {
   { group: "venue", href: "/venue", label: "Festival Venue" },
   { group: "booking", href: "/booking", label: "Tickets" },
   { group: "about", href: "/about", label: "About" },
-  { group: "sponsors", href: "/sponsors", label: "Sponsors" },
+  { group: "sponsors", href: "/sponsors", label: "Sponsors & Partners" },
   { group: "partners", href: "/partners", label: "Make a difference" },
 ];
 

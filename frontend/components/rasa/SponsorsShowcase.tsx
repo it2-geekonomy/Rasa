@@ -383,7 +383,7 @@ export function SponsorsShowcase() {
   if (groupedByKey.size === 0 && partnerColumns.length === 0) {
     return (
       <div className="rounded-rasa border border-line bg-white p-6 text-sm text-muted">
-        Sponsors will be announced soon.
+        Sponsors & Partners will be announced soon.
       </div>
     );
   }
