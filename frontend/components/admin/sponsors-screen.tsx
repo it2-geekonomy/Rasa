@@ -114,7 +114,7 @@ export function SponsorsScreen() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl text-plum">Sponsors</h1>
+          <h1 className="font-display text-3xl text-plum">Sponsors & Partners</h1>
           <p className="mt-1 text-sm text-muted">
             {meta ? `${meta.total} sponsor${meta.total === 1 ? "" : "s"}` : "Loading sponsors…"}
           </p>

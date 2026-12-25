@@ -12,13 +12,13 @@ export default function SponsorsPage() {
   return (
     <>
       <PageHero
-        title="Sponsors"
-        lead="Our festival sponsors and sponsorship tiers for RASA 2027."
+        title="Sponsors & Partners"
+        lead="Our festival sponsors, partners and sponsorship tiers for RASA 2027."
       />
       <PageBody className={wrapTight}>
         <section aria-labelledby="current-sponsors-heading">
           <h2 id="current-sponsors-heading" className="font-display text-[clamp(1.5rem,3vw,2rem)]">
-            Our Sponsors
+            Our Sponsors & Partners
           </h2>
           <p className={lead}>Thank you to the partners supporting RASA, Roots to Rhythm.</p>
 

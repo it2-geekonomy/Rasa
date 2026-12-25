@@ -25,9 +25,9 @@ const SEO_PAGES: Record<string, SeoEntry> = {
     path: "/booking",
   },
   sponsors: {
-    title: "RASA 2027 Sponsors | Roots to Rhythm",
+    title: "RASA 2027 Sponsors & Partners | Roots to Rhythm",
     description:
-      "Explore sponsorship opportunities at RASA 2027 in Bengaluru. Support a celebration of music, dance, wellness and social impact.",
+      "Explore sponsorship and partnership opportunities at RASA 2027 in Bengaluru. Support a celebration of music, dance, wellness and social impact.",
     path: "/sponsors",
   },
   about: {
@@ -387,6 +387,7 @@ export function rasaTitle(page: string): Metadata {
     "Why RASA": "about",
     Team: "team",
     Sponsors: "sponsors",
+    "Sponsors & Partners": "sponsors",
     "Make a difference": "partners",
     "Festival Venue": "venue",
   };
