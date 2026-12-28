@@ -29,6 +29,7 @@ import {
 import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
+import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
 type Props = {
@@ -214,6 +215,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                       ? "Your tickets are ready"
                       : `Checkout (${seatCount} seat${seatCount === 1 ? "" : "s"} across ${lines.length} show${lines.length === 1 ? "" : "s"})`}
                   </h2>
+                  {!passes?.length && !result ? <CartHoldTimer className="mt-1.5 inline-block" /> : null}
                 </div>
                 <button
                   type="button"

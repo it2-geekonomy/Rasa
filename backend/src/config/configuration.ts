@@ -32,7 +32,7 @@ export default () => ({
     languageCode: process.env.WHATSAPP_LANGUAGE_CODE ?? 'en',
   },
   holds: {
-    ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '10', 10),
+    ttlMinutes: parseInt(process.env.HOLD_TTL_MINUTES ?? '12', 10),
   },
   ga4: {
     propertyId: (process.env.GA4_PROPERTY_ID ?? '').trim(),
