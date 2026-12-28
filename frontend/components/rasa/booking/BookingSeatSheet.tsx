@@ -28,6 +28,8 @@ import {
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
 import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
+import { CartExpiredNotice } from "./CartExpiredNotice";
+import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
 const MAX_SEATS = 10;
@@ -343,6 +345,16 @@ export function BookingSeatSheet({
     }
   }
 
+  async function reselectExpired(id: string) {
+    if (!onEditShow || busy) return;
+    if (picked.length > 0) {
+      if (!(await saveToCart(false))) return;
+    } else {
+      closeSheet();
+    }
+    onEditShow(id);
+  }
+
   function close() {
     const token = holdToken;
     const id = sessionId;
@@ -494,6 +506,7 @@ export function BookingSeatSheet({
                   <h2 id="seat-sheet-title" className="font-display text-[0.95rem] leading-snug text-plum sm:text-xl">
                     {ev.t}
                   </h2>
+                  {step === "seats" ? <CartHoldTimer className="mt-1.5 inline-block" /> : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <ol className="hidden items-center gap-1.5 text-xs font-semibold sm:flex" aria-label="Booking steps">
@@ -536,6 +549,13 @@ export function BookingSeatSheet({
                   </button>
                 </div>
               </div>
+              {step === "seats" ? (
+                <CartExpiredNotice
+                  className="mt-2"
+                  currentEventId={eventId}
+                  onReselect={onEditShow ? (id) => void reselectExpired(id) : undefined}
+                />
+              ) : null}
               {isFusionIncludedShow ? (
                 <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                   Complimentary with your Fusion Express pass — pick up to {fusionSeatCount} seat

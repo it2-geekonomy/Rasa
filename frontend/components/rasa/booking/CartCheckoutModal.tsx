@@ -26,9 +26,11 @@ import {
   payBookingsSequentially,
   type SingleBookingResult,
 } from "@/lib/rasa/cart-checkout";
+import { PaymentReceivedError } from "@/lib/rasa/razorpay-with-ga4";
 import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
+import { CartExpiredNotice } from "./CartExpiredNotice";
 import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
@@ -41,7 +43,16 @@ type Props = {
 export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const router = useRouter();
   const reduced = useReducedMotion();
-  const { lines, cartTotal, seatCount, fusionSeatCount, removeLine, clearCart } = useBookingCart();
+  const {
+    lines,
+    cartTotal,
+    seatCount,
+    fusionSeatCount,
+    removeLine,
+    clearCart,
+    pauseExpiry,
+    expiredLines,
+  } = useBookingCart();
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
@@ -51,6 +62,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       : [];
 
   function pickShow(eventId: string) {
+    if (paymentInFlight.current) return;
     handleClose();
     if (onEditShow) {
       onEditShow(eventId);
@@ -75,7 +87,11 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SingleBookingResult[] | null>(null);
   const [passes, setPasses] = useState<PassBooking[] | null>(null);
+  const [paymentReceived, setPaymentReceived] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const checkoutTracked = useRef(false);
+  const paymentInFlight = useRef(false);
+  const keepBookings = useRef(false);
 
   useEffect(() => {
     if (!open) {
@@ -93,17 +109,6 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
     ga4BeginCheckout(ga4ItemsFromCartLines(lines), cartTotal, { eventSlugs });
   }, [open, lines, cartTotal]);
 
-  // If the cart changes (e.g. an item is removed or edited) before payment succeeds,
-  // cancel the abandoned unpaid order and discard it so the next checkout uses the current cart.
-  useEffect(() => {
-    if (!passes?.length && result?.length) {
-      void cancelPendingBookings(result);
-      setResult(null);
-      setError(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines]);
-
   useEffect(() => {
     if (!open) return;
     const prevBody = document.body.style.overflow;
@@ -117,9 +122,13 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   }, [open]);
 
   function handleClose() {
-    if (!passes?.length && result?.length) {
+    if (paymentInFlight.current) return;
+    if (!passes?.length && result?.length && !keepBookings.current) {
       void cancelPendingBookings(result);
     }
+    keepBookings.current = false;
+    setPaymentReceived(false);
+    setConfirmRemove(null);
     setError(null);
     setResult(null);
     if (passes?.length) {
@@ -129,9 +138,61 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
     onClose();
   }
 
+  async function finishPaidCheckout(bookings: SingleBookingResult[]) {
+    keepBookings.current = true;
+    const loaded = await loadCartPasses(bookings.map((c) => c.booking)).catch(() => []);
+    clearCart(false);
+    if (loaded.length) {
+      setPasses(loaded);
+      setPaymentReceived(false);
+      return true;
+    }
+    setPaymentReceived(true);
+    return false;
+  }
+
+  async function payForCheckout(bookings: SingleBookingResult[], cancelOnFailure: boolean) {
+    try {
+      await payBookingsSequentially(bookings, lines);
+    } catch (caught) {
+      if (caught instanceof PaymentReceivedError) {
+        if (await finishPaidCheckout(bookings)) return;
+        setError(caught.message);
+        return;
+      }
+      if (cancelOnFailure) {
+        await cancelPendingBookings(bookings);
+        setResult(null);
+      }
+      setError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
+      return;
+    }
+    if (!(await finishPaidCheckout(bookings))) {
+      setError("Payment received. Your tickets are still being confirmed and will arrive by email.");
+    }
+  }
+
+  async function runPayment(task: () => Promise<void>) {
+    paymentInFlight.current = true;
+    const resumeExpiry = pauseExpiry();
+    setBusy(true);
+    setError(null);
+    try {
+      await task();
+    } finally {
+      paymentInFlight.current = false;
+      resumeExpiry();
+      setBusy(false);
+    }
+  }
+
   async function handleCheckout(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || paymentInFlight.current) return;
+    if (expiredLines.length) {
+      setError("Time ran out on a show in your cart. Select it again or choose to continue without it.");
+      return;
+    }
     if (requiresFusionExpressForAe(lines)) {
       const needed = missingFusionSeatsForAe(lines);
       const ae = aeSeatCountOnThreeForces(lines);
@@ -158,31 +219,25 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       return;
     }
 
-    setBusy(true);
-    setError(null);
-    let created: SingleBookingResult[] | null = null;
-    try {
-      created = await holdAndCreateCartBookings({
-        items,
-        customerName: name.trim(),
-        customerEmail: email.trim(),
-        customerPhone: phone.trim(),
-      });
-      setResult(created);
-
-      await payBookingsSequentially(created, lines);
-      const loaded = await loadCartPasses(created.map((c) => c.booking));
-      setPasses(loaded);
-      clearCart(false);
-    } catch (caught) {
-      if (created?.length) {
-        await cancelPendingBookings(created);
-        setResult(null);
+    keepBookings.current = false;
+    setPaymentReceived(false);
+    setConfirmRemove(null);
+    await runPayment(async () => {
+      let created: SingleBookingResult[];
+      try {
+        created = await holdAndCreateCartBookings({
+          items,
+          customerName: name.trim(),
+          customerEmail: email.trim(),
+          customerPhone: phone.trim(),
+        });
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Could not complete the cart booking");
+        return;
       }
-      setError(caught instanceof Error ? caught.message : "Could not complete the cart booking");
-    } finally {
-      setBusy(false);
-    }
+      setResult(created);
+      await payForCheckout(created, true);
+    });
   }
 
   return (
@@ -213,19 +268,29 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                   <h2 className="font-display text-lg font-semibold text-plum sm:text-xl">
                     {passes?.length
                       ? "Your tickets are ready"
-                      : `Checkout (${seatCount} seat${seatCount === 1 ? "" : "s"} across ${lines.length} show${lines.length === 1 ? "" : "s"})`}
+                      : paymentReceived
+                        ? "Checkout"
+                        : `Checkout (${seatCount} seat${seatCount === 1 ? "" : "s"} across ${lines.length} show${lines.length === 1 ? "" : "s"})`}
                   </h2>
                   {!passes?.length && !result ? <CartHoldTimer className="mt-1.5 inline-block" /> : null}
                 </div>
                 <button
                   type="button"
-                  className="min-h-11 rounded-full px-3 font-bold text-plum hover:bg-tint"
+                  className="min-h-11 rounded-full px-3 font-bold text-plum hover:bg-tint disabled:opacity-40"
                   onClick={handleClose}
+                  disabled={busy}
                   aria-label="Close cart checkout"
                 >
                   ✕
                 </button>
               </div>
+              {!passes?.length && !result ? (
+                <CartExpiredNotice
+                  className="mx-auto mt-2 max-w-4xl"
+                  onReselect={pickShow}
+                  onDismiss={() => setError(null)}
+                />
+              ) : null}
               {error ? (
                 <p className="mt-2 rounded-lg border border-burg/25 bg-burg/5 px-3 py-2 text-sm font-medium text-burg">
                   {error}
@@ -242,31 +307,33 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                     {result.map((r) => r.booking.bookingReference).join(" · ")}
                   </p>
                   <h3 className="mt-1 font-display text-xl font-semibold text-plum">
-                    {result.some((r) => r.checkout)
-                      ? "Complete payment to generate tickets"
-                      : "Generating your QR tickets…"}
+                    {paymentReceived
+                      ? "Payment received"
+                      : result.some((r) => r.checkout)
+                        ? "Complete payment to generate tickets"
+                        : "Generating your QR tickets…"}
                   </h3>
-                  {result.some((r) => r.checkout) ? (
+                  {paymentReceived ? (
                     <button
                       type="button"
                       className={`${btn} mt-5`}
                       disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        setError(null);
-                        try {
-                          await payBookingsSequentially(result, lines);
-                          const loaded = await loadCartPasses(result.map((c) => c.booking));
-                          setPasses(loaded);
-                          clearCart(false);
-                        } catch (caught) {
-                          setError(
-                            caught instanceof Error ? caught.message : "Payment could not be confirmed",
-                          );
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
+                      onClick={() =>
+                        void runPayment(async () => {
+                          if (!(await finishPaidCheckout(result))) {
+                            setError("Your tickets are not confirmed yet. Please check again shortly.");
+                          }
+                        })
+                      }
+                    >
+                      {busy ? "Checking…" : "Check ticket status"}
+                    </button>
+                  ) : result.some((r) => r.checkout) ? (
+                    <button
+                      type="button"
+                      className={`${btn} mt-5`}
+                      disabled={busy}
+                      onClick={() => void runPayment(() => payForCheckout(result, false))}
                     >
                       {busy ? "Processing…" : "Retry payment"}
                     </button>
@@ -347,24 +414,59 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               })}
                             </ul>
                           )}
-                          <div className="mt-3 flex flex-wrap gap-3">
-                            {!isCapacity ? (
+                          {confirmRemove === line.eventId ? (
+                            <div
+                              role="group"
+                              aria-label={`Confirm removing ${title}`}
+                              className="mt-3 rounded-lg border border-burg/30 bg-white p-3 text-xs"
+                            >
+                              <p className="font-semibold text-ink">
+                                Remove {title} from your booking? You will not get tickets for this show.
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  autoFocus
+                                  className="rounded-full bg-plum px-3 py-1.5 font-semibold text-white"
+                                  onClick={() => setConfirmRemove(null)}
+                                >
+                                  Keep show
+                                </button>
+                                <button
+                                  type="button"
+                                  className="rounded-full border border-burg/40 px-3 py-1.5 font-semibold text-burg hover:bg-burg/5"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setConfirmRemove(null);
+                                    removeLine(line.eventId);
+                                  }}
+                                >
+                                  Yes, remove
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-3 flex flex-wrap gap-3">
+                              {!isCapacity ? (
+                                <button
+                                  type="button"
+                                  className="text-xs font-bold text-plum hover:underline"
+                                  disabled={busy}
+                                  onClick={() => pickShow(line.eventId)}
+                                >
+                                  Change seats
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
-                                className="text-xs font-bold text-plum hover:underline"
-                                onClick={() => pickShow(line.eventId)}
+                                className="text-xs font-bold text-burg hover:underline"
+                                disabled={busy}
+                                onClick={() => setConfirmRemove(line.eventId)}
                               >
-                                Change seats
+                                Remove item
                               </button>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="text-xs font-bold text-burg hover:underline"
-                              onClick={() => removeLine(line.eventId)}
-                            >
-                              Remove item
-                            </button>
-                          </div>
+                            </div>
+                          )}
                         </article>
                       );
                     })}
@@ -476,7 +578,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
             {!passes?.length && !result && lines.length > 0 ? (
               <div className="shrink-0 border-t border-line bg-white/95 px-4 py-3 sm:px-6 sm:py-4">
                 <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-                  <button type="button" className={btnLine} onClick={handleClose}>
+                  <button type="button" className={btnLine} disabled={busy} onClick={handleClose}>
                     Add more shows
                   </button>
                   {needsFusionForAe ? (

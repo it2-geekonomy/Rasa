@@ -10,6 +10,14 @@ import {
 import type { BookingLine } from "@/contexts/booking-cart-context";
 import { clampRazorpayNotes, clampRazorpayText } from "@/lib/rasa/razorpay-text";
 
+/** Razorpay took the payment, but confirming it with the backend failed. */
+export class PaymentReceivedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PaymentReceivedError";
+  }
+}
+
 function loadRazorpayScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if ((window as Window & { Razorpay?: unknown }).Razorpay) return Promise.resolve();
@@ -71,6 +79,7 @@ export async function openRazorpayForBookings(
   });
 
   await new Promise<void>((resolve, reject) => {
+    let paid = false;
     const options = {
       key: checkout.keyId,
       amount: checkout.amount,
@@ -93,6 +102,7 @@ export async function openRazorpayForBookings(
         razorpay_order_id: string;
         razorpay_signature: string;
       }) => {
+        paid = true;
         try {
           await publicApi("/payments/verify", {
             method: "POST",
@@ -121,11 +131,12 @@ export async function openRazorpayForBookings(
             eventSlug: analytics?.eventSlug,
             eventSlugs: analytics?.eventSlugs,
           });
-          reject(verifyError);
+          reject(new PaymentReceivedError(message));
         }
       },
       modal: {
         ondismiss: () => {
+          if (paid) return;
           const message = "Payment was cancelled. Your tickets were not confirmed.";
           ga4PaymentFailed({
             value,

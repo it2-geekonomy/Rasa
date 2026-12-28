@@ -256,6 +256,13 @@ export class BookingsService {
   async cancelPending(dto: CancelPendingBookingsDto) {
     const email = dto.email.toLowerCase();
     return this.prisma.$transaction(async (tx) => {
+      if (dto.bookingIds.length === 0) return { cancelled: 0 };
+      await tx.$queryRaw`
+        SELECT id FROM bookings
+        WHERE id IN (${Prisma.join(dto.bookingIds.map((id) => Prisma.sql`CAST(${id} AS uuid)`))})
+        ORDER BY id
+        FOR UPDATE
+      `;
       const pending = await tx.booking.findMany({
         where: {
           id: { in: dto.bookingIds },
