@@ -1,4 +1,4 @@
-import { FusionVipPopup } from "@/components/rasa/home/FusionVipPopup";
+// import { FusionVipPopup } from "@/components/rasa/home/FusionVipPopup";
 import { HomeContent } from "@/components/rasa/home/HomeContent";
 import { HomeHeroSection } from "@/components/rasa/home/HomeHeroSection";
 import { EV } from "@/lib/rasa/catalog";
@@ -35,7 +35,7 @@ export default function HomePage() {
     <>
       <HomeHeroSection />
       <HomeContent stats={stats} />
-      <FusionVipPopup />
+      {/* <FusionVipPopup /> */}
     </>
   );
 }
