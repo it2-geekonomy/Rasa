@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef } from "react";
 import { DAYS, EV } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { useToast } from "@/contexts/toast-context";
+import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
 
 type Props = {
   mobileOpen?: boolean;
@@ -23,18 +24,11 @@ type Props = {
   onEditShow?: (eventId: string) => void;
 };
 
-function formatCountdown(msRemaining: number) {
-  const totalSec = Math.max(0, Math.floor(msRemaining / 1000));
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
 export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
   { mobileOpen, onOpenCart, onEditShow },
   ref,
 ) {
-  const { lines, cartTotal, seatCount, fusionSeatCount, earliestExpiryMs, removeLine, clearCart } = useBookingCart();
+  const { lines, cartTotal, seatCount, fusionSeatCount, removeLine, clearCart } = useBookingCart();
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
@@ -43,15 +37,6 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
   const { toast } = useToast();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!earliestExpiryMs) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [earliestExpiryMs]);
-
-  const remainingMs = earliestExpiryMs ? Math.max(0, earliestExpiryMs - now) : null;
 
   return (
     <aside
@@ -64,18 +49,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
       <div>
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display text-xl font-semibold text-plum">Your tickets</h3>
-          {remainingMs !== null ? (
-            <span
-              className={`rounded-full px-2.5 py-0.5 font-lab text-xs font-bold tabular-nums ${
-                remainingMs < 120_000
-                  ? "bg-burg/15 text-burg"
-                  : "bg-amber-100 text-amber-900"
-              }`}
-              title="Seats are held until this timer runs out"
-            >
-              Held · {formatCountdown(remainingMs)}
-            </span>
-          ) : null}
+          <CartHoldTimer />
         </div>
         {lines.length ? (
           <>

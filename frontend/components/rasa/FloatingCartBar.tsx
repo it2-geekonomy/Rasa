@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
+import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
 
 export function FloatingCartBar() {
   const { lines, seatCount, cartTotal } = useBookingCart();
@@ -19,9 +20,12 @@ export function FloatingCartBar() {
             <p className="truncate font-display text-xs font-bold text-plum">
               {seatCount} ticket{seatCount === 1 ? "" : "s"} · {lines.length} item{lines.length === 1 ? "" : "s"}
             </p>
-            <p className="font-lab text-xs font-bold text-burg tabular-nums">
-              {formatInr(cartTotal)}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="font-lab text-xs font-bold text-burg tabular-nums">
+                {formatInr(cartTotal)}
+              </p>
+              <CartHoldTimer className="!px-2 !text-[0.68rem]" />
+            </div>
           </div>
           <button
             type="button"
