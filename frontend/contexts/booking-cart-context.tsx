@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -142,6 +143,11 @@ type BookingCartContextValue = {
   ) => void;
   removeLine: (eventId: string) => void;
   clearCart: (releaseHolds?: boolean) => void;
+  /** Keep cart lines past their hold expiry until the returned release is called. */
+  pauseExpiry: () => () => void;
+  /** Lines dropped because their hold ran out, kept until the customer acknowledges them. */
+  expiredLines: BookingLine[];
+  dismissExpired: () => void;
   lineForEvent: (eventId: string) => BookingLine | undefined;
   cartTotal: number;
   seatCount: number;
@@ -199,6 +205,21 @@ function isLineExpired(line: BookingLine, now: number) {
 
 export function BookingCartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<BookingLine[]>([]);
+  const [expired, setExpired] = useState<BookingLine[]>([]);
+  const expiryPauses = useRef(0);
+  const linesRef = useRef(lines);
+
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+
+  const rememberExpired = useCallback((dropped: BookingLine[]) => {
+    if (dropped.length === 0) return;
+    setExpired((prev) => [
+      ...prev.filter((line) => !dropped.some((d) => d.eventId === line.eventId)),
+      ...dropped,
+    ]);
+  }, []);
 
   const persist = useCallback((next: BookingLine[]) => {
     try {
@@ -217,27 +238,36 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
         const now = Date.now();
         const active = parsed.filter((l) => !isLineExpired(l, now));
         setLines(active);
-        if (active.length !== parsed.length) persist(active);
+        if (active.length !== parsed.length) {
+          persist(active);
+          rememberExpired(parsed.filter((l) => isLineExpired(l, now)));
+        }
       }
     } catch {
       /* ignore */
     }
-  }, [persist]);
+  }, [persist, rememberExpired]);
 
   useEffect(() => {
     const hasExpiring = lines.some((l) => Boolean(l.holdExpiresAt));
     if (!hasExpiring) return;
     const timer = window.setInterval(() => {
+      if (expiryPauses.current > 0) return;
       const now = Date.now();
+      const current = linesRef.current;
+      const dropped = current.filter((l) => isLineExpired(l, now));
+      if (dropped.length === 0) return;
+      linesRef.current = current.filter((l) => !isLineExpired(l, now));
       setLines((prev) => {
         const active = prev.filter((l) => !isLineExpired(l, now));
         if (active.length === prev.length) return prev;
         persist(active);
         return active;
       });
+      rememberExpired(dropped);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [lines, persist]);
+  }, [lines, persist, rememberExpired]);
 
   const setEventSeats = useCallback(
     (eventId: string, seatIds: string[]) => {
@@ -277,6 +307,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
           price: s.price,
         };
       });
+      setExpired((prev) =>
+        prev.some((l) => l.eventId === eventId) ? prev.filter((l) => l.eventId !== eventId) : prev,
+      );
       setLines((prev) => {
         const old = prev.find((l) => l.eventId === eventId);
         if (releaseOld && old?.holdToken && old.holdToken !== hold?.holdToken) {
@@ -353,6 +386,7 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(
     (releaseHolds = true) => {
+      setExpired([]);
       setLines((prev) => {
         if (releaseHolds) {
           for (const line of prev) releaseLineHold(line);
@@ -362,6 +396,23 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       });
     },
     [persist],
+  );
+
+  const pauseExpiry = useCallback(() => {
+    expiryPauses.current += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      expiryPauses.current -= 1;
+    };
+  }, []);
+
+  const dismissExpired = useCallback(() => setExpired([]), []);
+
+  const expiredLines = useMemo(
+    () => expired.filter((line) => !lines.some((l) => l.eventId === line.eventId)),
+    [expired, lines],
   );
 
   const lineForEvent = useCallback(
@@ -401,6 +452,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       setCapacitySession,
       removeLine,
       clearCart,
+      pauseExpiry,
+      expiredLines,
+      dismissExpired,
       lineForEvent,
       cartTotal,
       seatCount,
@@ -414,6 +468,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       setCapacitySession,
       removeLine,
       clearCart,
+      pauseExpiry,
+      expiredLines,
+      dismissExpired,
       lineForEvent,
       cartTotal,
       seatCount,

@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
+import { useRouter } from "next/navigation";
 import { DAYS, EV } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { useToast } from "@/contexts/toast-context";
+import { CartExpiredNotice } from "@/components/rasa/booking/CartExpiredNotice";
 import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
 
 type Props = {
@@ -37,6 +39,13 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
   const { toast } = useToast();
+  const router = useRouter();
+
+  function reselectExpired(eventId: string) {
+    const ev = new CustomEvent("rasa:open-show", { detail: { eventId }, cancelable: true });
+    window.dispatchEvent(ev);
+    if (!ev.defaultPrevented) router.push(`/booking?event=${encodeURIComponent(eventId)}`);
+  }
 
   return (
     <aside
@@ -51,6 +60,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
           <h3 className="font-display text-xl font-semibold text-plum">Your tickets</h3>
           <CartHoldTimer />
         </div>
+        <CartExpiredNotice className="mt-3" onReselect={reselectExpired} solid />
         {lines.length ? (
           <>
             <p className="mt-1 text-[0.88rem] text-muted">

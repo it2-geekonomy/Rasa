@@ -35,6 +35,7 @@ export type ResolvedPublishedEvent = {
 
 export function usePublishedEvent(slug: string) {
   const [data, setData] = useState<ResolvedPublishedEvent | null>(null);
+  const [shows, setShows] = useState<PublishedShow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +46,7 @@ export function usePublishedEvent(slug: string) {
     publicApi<PublishedShow[]>("/events/published")
       .then((rows) => {
         if (cancel) return;
+        setShows(rows);
         const show = rows.find((r) => r.slug === slug);
         if (!show) {
           setData(null);
@@ -82,5 +84,5 @@ export function usePublishedEvent(slug: string) {
     };
   }, [slug]);
 
-  return { event: data, loading, error };
+  return { event: data, shows, loading, error };
 }
