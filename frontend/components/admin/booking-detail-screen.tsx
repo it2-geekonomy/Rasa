@@ -38,6 +38,7 @@ type Booking = {
     status: string;
     amount: string;
     currency: string;
+    provider?: string | null;
     razorpayOrderId: string | null;
     razorpayPaymentId: string | null;
     paidAt: string | null;
@@ -123,6 +124,12 @@ export function BookingDetailScreen({ bookingId }: { bookingId: string }) {
   );
 }
 
+function isOfflinePayment(payment: Booking["payments"][number]) {
+  if (payment.razorpayOrderId || payment.razorpayPaymentId) return false;
+  const provider = (payment.provider ?? "").toUpperCase();
+  return provider === "" || provider === "OFFLINE" || provider === "NONE";
+}
+
 function PaymentDetails({ booking }: { booking: Booking }) {
   const paid = booking.payments.filter((payment) => payment.status === "CAPTURED");
   const rows = paid.length > 0 ? paid : booking.payments;
@@ -132,16 +139,37 @@ function PaymentDetails({ booking }: { booking: Booking }) {
         <p className="text-sm text-muted">No Razorpay payment. This booking was free.</p>
       ) : (
         <div className="grid gap-3">
-          {rows.map((payment) => (
-            <div key={payment.id} className="grid gap-1 text-sm">
-              <p className="font-medium text-plum">
-                {payment.status === "CAPTURED" ? "Paid" : payment.status} · {inr(payment.amount)}
-              </p>
-              <p className="text-muted">Order {payment.razorpayOrderId || "—"}</p>
-              <p className="text-muted">Payment {payment.razorpayPaymentId || "—"}</p>
-              <p className="text-muted">{payment.paidAt ? when(payment.paidAt) : "Paid time not recorded"}</p>
-            </div>
-          ))}
+          {rows.map((payment) => {
+            const offline = isOfflinePayment(payment);
+            const complimentary = offline && Number(payment.amount) <= 0;
+            return (
+              <div key={payment.id} className="grid gap-1 text-sm">
+                <p className="font-medium text-plum">
+                  {payment.status === "CAPTURED"
+                    ? complimentary
+                      ? "Complimentary"
+                      : offline
+                        ? "Paid offline"
+                        : "Paid"
+                    : payment.status}{" "}
+                  · {inr(payment.amount)}
+                </p>
+                {offline ? (
+                  <p className="text-muted">
+                    {complimentary
+                      ? "No Razorpay order or payment ID. This booking was complimentary."
+                      : "No Razorpay order or payment ID. This booking was paid offline."}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-muted">Order {payment.razorpayOrderId || "—"}</p>
+                    <p className="text-muted">Payment {payment.razorpayPaymentId || "—"}</p>
+                  </>
+                )}
+                <p className="text-muted">{payment.paidAt ? when(payment.paidAt) : "Paid time not recorded"}</p>
+              </div>
+            );
+          })}
         </div>
       )}
     </Panel>
