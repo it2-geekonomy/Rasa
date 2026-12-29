@@ -44,7 +44,7 @@ export function BookingsScreen({
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [sessionId, setSessionId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"CONFIRMED" | "REFUNDED">("CONFIRMED");
+  const [statusFilter, setStatusFilter] = useState<"CONFIRMED" | "REFUNDED" | "CANCELLED">("CONFIRMED");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -55,8 +55,15 @@ export function BookingsScreen({
   const isWorkshop = mode === "CAPACITY_BASED";
   const isFree = mode === "FREE_ENTRY";
   const bookingStatus = isFree ? "CONFIRMED" : statusFilter;
+  const searching = search.trim().length > 0;
   const statusLabel = (status: string) =>
-    status === "REFUNDED" ? "Refunded" : isFree ? "Registered" : "Paid";
+    status === "REFUNDED"
+      ? "Refunded"
+      : status === "CANCELLED"
+        ? "Cancelled"
+        : isFree
+          ? "Registered"
+          : "Paid";
   const heading = isFree
     ? "Open registrations"
     : isWorkshop
@@ -73,14 +80,17 @@ export function BookingsScreen({
       ? "All workshops"
       : "All shows";
   const itemColumnLabel = isFree ? "Event" : isWorkshop ? "Workshop" : "Show";
-  const emptyText =
-    bookingStatus === "REFUNDED"
+  const emptyText = searching
+    ? "No bookings match that search."
+    : bookingStatus === "REFUNDED"
       ? "No refunded bookings."
-      : isFree
-        ? "No open-for-all registrations yet."
-        : isWorkshop
-          ? "No paid workshop bookings yet."
-          : "No paid bookings yet.";
+      : bookingStatus === "CANCELLED"
+        ? "No cancelled bookings."
+        : isFree
+          ? "No open-for-all registrations yet."
+          : isWorkshop
+            ? "No paid workshop bookings yet."
+            : "No paid bookings yet.";
 
   useEffect(() => {
     api<{ data: SessionOption[] }>("/sessions?limit=50", { token })
@@ -99,11 +109,11 @@ export function BookingsScreen({
     const query = new URLSearchParams({
       page: String(page),
       limit: String(pageSize),
-      bookingStatus,
       bookingMode: mode,
     });
+    if (!searching || isFree) query.set("bookingStatus", bookingStatus);
     if (sessionId) query.set("eventSessionId", sessionId);
-    if (search.trim()) query.set("search", search.trim());
+    if (searching) query.set("search", search.trim());
     const load = () => {
       api<{
         data: BookingRow[];
@@ -131,7 +141,7 @@ export function BookingsScreen({
       cancel = true;
       window.clearTimeout(handle);
     };
-  }, [search, token, mode, sessionId, page, bookingStatus]);
+  }, [search, searching, token, mode, sessionId, page, bookingStatus, isFree]);
 
   async function exportToExcel() {
     setExporting(true);
@@ -145,11 +155,11 @@ export function BookingsScreen({
         const query = new URLSearchParams({
           page: String(currentPage),
           limit: String(exportLimit),
-          bookingStatus,
           bookingMode: mode,
         });
+        if (!searching || isFree) query.set("bookingStatus", bookingStatus);
         if (sessionId) query.set("eventSessionId", sessionId);
-        if (search.trim()) query.set("search", search.trim());
+        if (searching) query.set("search", search.trim());
         const result = await api<{
           data: BookingRow[];
           meta?: { totalPages: number };
@@ -208,7 +218,9 @@ export function BookingsScreen({
       const slug = isFree ? "open-registrations" : isWorkshop ? "workshop-bookings" : "bookings";
       const a = document.createElement("a");
       a.href = url;
-      a.download = `rasa-${slug}${bookingStatus === "REFUNDED" ? "-refunded" : ""}-${stamp}.xls`;
+      a.download = `rasa-${slug}${
+        searching ? "" : bookingStatus === "REFUNDED" ? "-refunded" : bookingStatus === "CANCELLED" ? "-cancelled" : ""
+      }-${stamp}.xls`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -250,7 +262,7 @@ export function BookingsScreen({
               className={`${fieldClass} !w-auto shrink-0`}
               value={statusFilter}
               onChange={(event) => {
-                setStatusFilter(event.target.value as "CONFIRMED" | "REFUNDED");
+                setStatusFilter(event.target.value as "CONFIRMED" | "REFUNDED" | "CANCELLED");
                 setPage(1);
                 setError("");
               }}
@@ -258,6 +270,7 @@ export function BookingsScreen({
             >
               <option value="CONFIRMED">Paid</option>
               <option value="REFUNDED">Refunded</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
           )}
           <button
@@ -299,7 +312,7 @@ export function BookingsScreen({
                   <p className="text-xs text-muted">{row.session.sessionName}</p>
                 </td>
                 <td className="px-3 py-2">
-                  {row.bookingStatus === "REFUNDED" ? (
+                  {row.bookingStatus === "REFUNDED" || row.bookingStatus === "CANCELLED" ? (
                     <span
                       className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(row.bookingStatus)}`}
                     >
