@@ -269,7 +269,9 @@ function TierCell({
 
       <div className={`flex flex-1 items-center justify-center p-4 sm:p-6 ${bodyClassName}`}>
         <div
-          className={`flex w-full flex-wrap items-center justify-center gap-x-5 gap-y-4 sm:gap-x-7 sm:gap-y-5 ${scale.boxClass}`}
+          className={`flex w-full items-center justify-center gap-x-5 gap-y-4 sm:gap-x-7 sm:gap-y-5 ${
+            tier === "RHYTHM_PARTNER" ? "flex-col" : "flex-wrap"
+          } ${scale.boxClass}`}
         >
           {validItems.map((sponsor) => {
             const src = resolveSponsorLogoUrl(sponsor.logoUrl)!;
