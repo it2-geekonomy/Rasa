@@ -64,6 +64,7 @@ const paymentSelect = {
   amount: true,
   currency: true,
   status: true,
+  provider: true,
   razorpayOrderId: true,
   razorpayPaymentId: true,
   paidAt: true,
