@@ -85,7 +85,7 @@ export function BookingsScreen({
     : bookingStatus === "REFUNDED"
       ? "No refunded bookings."
       : bookingStatus === "CANCELLED"
-        ? "No cancelled bookings."
+        ? "No cancelled tickets."
         : isFree
           ? "No open-for-all registrations yet."
           : isWorkshop
