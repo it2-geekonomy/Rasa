@@ -72,6 +72,12 @@ export function BookingDetailScreen({ bookingId }: { bookingId: string }) {
           {booking?.session.event.title} · {booking?.bookingStatus} · {inr(booking?.totalAmount)} · {when(booking?.bookedAt)}
         </p>
       </div>
+      {booking?.bookingStatus === "CANCELLED" ? (
+        <Notice>This booking is cancelled. These QR tickets are no longer valid.</Notice>
+      ) : null}
+      {booking?.bookingStatus === "REFUNDED" ? (
+        <Notice>This booking is refunded. These QR tickets are no longer valid.</Notice>
+      ) : null}
       {error ? <Notice>{error}</Notice> : null}
       {booking ? <PaymentDetails booking={booking} /> : null}
       <div className="overflow-x-auto rounded-rasa border border-line bg-white">
@@ -95,7 +101,13 @@ export function BookingDetailScreen({ bookingId }: { bookingId: string }) {
                 <tr key={ticket.id} className="border-t border-line">
                   <td className="px-3 py-2">
                     {ticket.ticketNumber}
-                    <p className="text-xs text-muted">{ticket.status}</p>
+                    <p className="text-xs text-muted">
+                      {ticket.status === "CANCELLED"
+                        ? "Cancelled — QR no longer valid"
+                        : ticket.status === "USED"
+                          ? "Used"
+                          : ticket.status}
+                    </p>
                   </td>
                   <td className="px-3 py-2">
                     <p className="font-medium text-plum">{showTitle}</p>
