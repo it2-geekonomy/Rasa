@@ -31,6 +31,7 @@ type Booking = {
   bookingStatus: string;
   paymentStatus: string;
   bookedAt: string | null;
+  notes?: string | null;
   session: { sessionName: string | null; event: { title: string } };
   tickets: Ticket[];
   payments: {
@@ -78,6 +79,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: string }) {
       {booking?.bookingStatus === "REFUNDED" ? (
         <Notice>This booking is refunded. These QR tickets are no longer valid.</Notice>
       ) : null}
+      {booking?.notes ? <Notice>{booking.notes}</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
       {booking ? <PaymentDetails booking={booking} /> : null}
       <div className="overflow-x-auto rounded-rasa border border-line bg-white">
