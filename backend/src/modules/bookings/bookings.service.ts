@@ -75,10 +75,13 @@ export class BookingsService {
   async create(dto: CreateBookingDto) {
     const session = await this.prisma.eventSession.findUnique({
       where: { id: dto.eventSessionId },
-      include: { event: { select: { bookingMode: true, title: true, slug: true } } },
+      include: { event: { select: { bookingMode: true, title: true, slug: true, status: true } } },
     });
     if (!session) {
       throw new NotFoundException('Session not found');
+    }
+    if (session.event.status !== 'PUBLISHED') {
+      throw new BadRequestException(`${session.event.title} is not open for booking`);
     }
 
     if (
@@ -136,14 +139,14 @@ export class BookingsService {
           const session = await tx.eventSession.findUnique({
             where: { id: item.eventSessionId },
             include: {
-              event: { select: { id: true, slug: true, status: true, bookingMode: true } },
+              event: { select: { id: true, slug: true, title: true, status: true, bookingMode: true } },
             },
           });
           if (!session) {
             throw new NotFoundException('Session not found');
           }
           if (session.event.status !== 'PUBLISHED') {
-            throw new BadRequestException('This event is not open for booking');
+            throw new BadRequestException(`${session.event.title} is not open for booking`);
           }
           if (session.status === 'CANCELLED' || session.status === 'SOLD_OUT') {
             throw new ConflictException('This session is not available for booking');
