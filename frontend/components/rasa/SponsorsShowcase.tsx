@@ -47,26 +47,31 @@ const TIER_SCALE: Record<
   },
   WEBSITE_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
+    logoClass:
+      "h-14 w-auto max-w-[min(100%,180px)] max-lg:h-16 max-lg:max-w-[min(100%,168px)] sm:max-lg:max-w-[min(100%,200px)] lg:h-16 lg:max-w-[min(100%,200px)]",
   },
   EVENT_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
+    logoClass:
+      "h-14 w-auto max-w-[min(100%,180px)] max-lg:h-16 max-lg:max-w-[min(100%,168px)] sm:max-lg:max-w-[min(100%,200px)] lg:h-16 lg:max-w-[min(100%,200px)]",
   },
   HOSPITALITY_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
+    logoClass:
+      "h-14 w-auto max-w-[min(100%,180px)] max-lg:h-16 max-lg:max-w-[min(100%,168px)] sm:max-lg:max-w-[min(100%,200px)] lg:h-16 lg:max-w-[min(100%,200px)]",
   },
   CUSTOM_PARTNER: {
     boxClass: "min-h-[5.5rem] sm:min-h-[6.5rem]",
-    logoClass: "h-14 w-auto max-w-[min(100%,180px)] sm:h-16 sm:max-w-[min(100%,200px)]",
+    logoClass:
+      "h-14 w-auto max-w-[min(100%,180px)] max-lg:h-16 max-lg:max-w-[min(100%,168px)] sm:max-lg:max-w-[min(100%,200px)] lg:h-16 lg:max-w-[min(100%,200px)]",
   },
 };
 
 /** Square media / radio logos (e.g. Red FM) — taller than default custom partners. */
 const MEDIA_CUSTOM_SCALE = {
   boxClass: "min-h-[6.5rem] sm:min-h-[8rem]",
-  logoClass: "h-[4.25rem] w-auto max-w-[min(100%,220px)] sm:h-20 sm:max-w-[min(100%,260px)]",
+  logoClass:
+    "h-[4.25rem] w-auto max-w-[min(100%,220px)] max-lg:h-[4.75rem] max-lg:max-w-[min(100%,180px)] sm:max-lg:max-w-[min(100%,220px)] lg:h-20 lg:max-w-[min(100%,260px)]",
 };
 
 function isMediaCustomPartner(tier: SponsorTier, label: string) {
@@ -256,6 +261,7 @@ function TierCell({
   items,
   className = "",
   bodyClassName = "",
+  headerClassName = "",
 }: {
   tier: SponsorTier;
   label: string;
@@ -263,12 +269,13 @@ function TierCell({
   items: PublicSponsor[];
   className?: string;
   bodyClassName?: string;
+  headerClassName?: string;
 }) {
   const scale = resolveTierScale(tier, label);
   const validItems = items.filter((s) => Boolean(resolveSponsorLogoUrl(s.logoUrl)));
   return (
     <div className={`flex min-w-0 flex-col bg-white ${className}`}>
-      <div className="flex items-center justify-center gap-2 border-b border-line bg-tint/55 px-3 py-2.5 text-center sm:px-4 sm:py-3">
+      <div className={`flex items-center justify-center gap-2 border-b border-line bg-tint/55 px-3 py-2.5 text-center sm:px-4 sm:py-3 ${headerClassName}`}>
         <span className="inline-flex shrink-0 items-center" style={{ color: accent }}>
           <TierIcon tier={tier} label={label} />
         </span>
@@ -419,11 +426,11 @@ export function SponsorsShowcase() {
   const hasBottomSection = Boolean(raagaGroup || partnerColumns.length > 0);
   const partnerColsGrid =
     partnerColumns.length >= 5
-      ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+      ? "grid-cols-2 lg:grid-cols-5"
       : partnerColumns.length >= 4
-        ? "grid-cols-2 sm:grid-cols-4"
+        ? "grid-cols-2 lg:grid-cols-4"
         : partnerColumns.length === 3
-          ? "grid-cols-2 sm:grid-cols-3"
+          ? "grid-cols-2 lg:grid-cols-3"
           : partnerColumns.length === 2
             ? "grid-cols-2"
             : "grid-cols-1";
@@ -435,7 +442,9 @@ export function SponsorsShowcase() {
           {hasTopSection ? (
             <div
               className={`grid gap-px bg-line ${
-                hasMainLeft && hasMainRight ? "grid-cols-1 lg:grid-cols-[2fr_1.05fr]" : "grid-cols-1"
+                hasMainLeft && hasMainRight
+                  ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-[2fr_1.05fr]"
+                  : "grid-cols-1"
               }`}
             >
               {hasMainLeft ? (
@@ -508,19 +517,33 @@ export function SponsorsShowcase() {
               {partnerColumns.length > 0 ? (
                 <div className={`grid h-full gap-px bg-line ${partnerColsGrid}`}>
                   {partnerColumns.map((col, idx) => {
-                    const isOddLastMobile =
+                    const centerOddLast =
                       partnerColumns.length > 1 &&
                       partnerColumns.length % 2 === 1 &&
                       idx === partnerColumns.length - 1;
-                    return (
+                    const cell = (
                       <TierCell
                         key={col.id}
                         tier={col.tierKey}
                         label={col.label}
                         accent={col.accent}
                         items={col.sponsors}
-                        className={`h-full ${isOddLastMobile ? "max-sm:col-span-2" : ""}`}
+                        className={`h-full ${
+                          centerOddLast
+                            ? "w-[calc(50%-0.5px)] lg:w-full"
+                            : ""
+                        }`}
+                        headerClassName="min-h-[4.5rem]"
                       />
+                    );
+                    if (!centerOddLast) return cell;
+                    return (
+                      <div
+                        key={col.id}
+                        className="col-span-2 flex justify-center bg-white lg:contents"
+                      >
+                        {cell}
+                      </div>
                     );
                   })}
                 </div>
