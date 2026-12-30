@@ -95,6 +95,7 @@ const CUSTOM_PARTNER_ACCENTS = ["#665869", "#7d4e57", "#2b5c6b", "#4e6b3d"] as c
 
 function customPartnerColumnRank(label: string): number {
   const norm = label.trim().toLowerCase();
+  if (norm.includes("movement")) return 10;
   if (norm.includes("radio")) return 20;
   if (norm.includes("outreach")) return 30;
   return 50;
@@ -124,12 +125,13 @@ function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
     "aria-hidden": true as const,
   };
 
-  let kind: SponsorTier | "TRAVEL" | "FOOD" | "MEDIA" = tier;
+  let kind: SponsorTier | "TRAVEL" | "FOOD" | "MEDIA" | "MOVEMENT" = tier;
   if (tier === "CUSTOM_PARTNER") {
     const lower = label.toLowerCase();
     if (/travel|transport|flight|air|cab|mobility/.test(lower)) kind = "TRAVEL";
     else if (/food|drink|beverage|culinary|dining|cater/.test(lower)) kind = "FOOD";
     else if (/media|press|radio|broadcast|digital|social/.test(lower)) kind = "MEDIA";
+    else if (/movement|dance/.test(lower)) kind = "MOVEMENT";
     else if (/hospitality|hotel|stay|resort/.test(lower)) kind = "HOSPITALITY_PARTNER";
   }
 
@@ -197,6 +199,14 @@ function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
           <path d="M3 21h18M5 21V7l7-4 7 4v14" />
           <path d="M9.5 21v-5h5v5" />
           <path d="M9.5 10h.01M14.5 10h.01M9.5 13h.01M14.5 13h.01" />
+        </svg>
+      );
+    case "MOVEMENT":
+      return (
+        <svg {...shared}>
+          <circle cx="12" cy="5" r="2" />
+          <path d="M8 21l2.2-6.2L8 12.5 12 10l3.2 2.2L18 9" />
+          <path d="M10.2 14.8 14 16.5 15.5 21" />
         </svg>
       );
     case "TRAVEL":
@@ -367,11 +377,18 @@ export function SponsorsShowcase() {
       id: `custom-${normKey}`,
       tierKey: "CUSTOM_PARTNER",
       label: bucket.label,
-      accent: CUSTOM_PARTNER_ACCENTS[index % CUSTOM_PARTNER_ACCENTS.length],
+      accent: /movement/i.test(bucket.label)
+        ? "#b45309"
+        : CUSTOM_PARTNER_ACCENTS[index % CUSTOM_PARTNER_ACCENTS.length],
       sponsors: [...bucket.sponsors].sort((x, y) => x.displayOrder - y.displayOrder),
     }));
 
-    return [...presetCols, ...customCols];
+    const websiteCols = presetCols.filter((col) => col.tierKey === "WEBSITE_PARTNER");
+    const laterPresetCols = presetCols.filter((col) => col.tierKey !== "WEBSITE_PARTNER");
+    const movementCols = customCols.filter((col) => /movement/i.test(col.label));
+    const otherCustomCols = customCols.filter((col) => !/movement/i.test(col.label));
+
+    return [...websiteCols, ...movementCols, ...laterPresetCols, ...otherCustomCols];
   }, [sponsors]);
 
   if (sponsors === null) {
@@ -401,13 +418,15 @@ export function SponsorsShowcase() {
   const hasTopSection = hasMainLeft || hasMainRight;
   const hasBottomSection = Boolean(raagaGroup || partnerColumns.length > 0);
   const partnerColsGrid =
-    partnerColumns.length >= 4
-      ? "grid-cols-2 sm:grid-cols-4"
-      : partnerColumns.length === 3
-        ? "grid-cols-2 sm:grid-cols-3"
-        : partnerColumns.length === 2
-          ? "grid-cols-2"
-          : "grid-cols-1";
+    partnerColumns.length >= 5
+      ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+      : partnerColumns.length >= 4
+        ? "grid-cols-2 sm:grid-cols-4"
+        : partnerColumns.length === 3
+          ? "grid-cols-2 sm:grid-cols-3"
+          : partnerColumns.length === 2
+            ? "grid-cols-2"
+            : "grid-cols-1";
 
   return (
     <div className="space-y-6">
