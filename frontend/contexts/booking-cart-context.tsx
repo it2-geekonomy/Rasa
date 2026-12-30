@@ -148,6 +148,11 @@ type BookingCartContextValue = {
   /** Lines dropped because their hold ran out, kept until the customer acknowledges them. */
   expiredLines: BookingLine[];
   dismissExpired: () => void;
+  /** Lines removed because the show is no longer published. */
+  unavailableLines: BookingLine[];
+  dismissUnavailable: () => void;
+  /** Re-check the cart against currently published sessions and return the lines that can still be booked. */
+  pruneUnavailableLines: () => Promise<BookingLine[]>;
   lineForEvent: (eventId: string) => BookingLine | undefined;
   cartTotal: number;
   seatCount: number;
@@ -203,11 +208,34 @@ function isLineExpired(line: BookingLine, now: number) {
   return Number.isFinite(ms) && ms <= now;
 }
 
+type PublishedSessionRow = {
+  sessions?: Array<{ id?: string }>;
+};
+
+/** Null means the published list could not be loaded, so the cart must be left unchanged. */
+async function loadPublishedSessionIds(): Promise<Set<string> | null> {
+  try {
+    const rows = await publicApi<PublishedSessionRow[]>("/events/published");
+    if (!Array.isArray(rows)) return null;
+    const ids = new Set<string>();
+    for (const row of rows) {
+      for (const session of row.sessions ?? []) {
+        if (session?.id) ids.add(session.id);
+      }
+    }
+    return ids;
+  } catch {
+    return null;
+  }
+}
+
 export function BookingCartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<BookingLine[]>([]);
   const [expired, setExpired] = useState<BookingLine[]>([]);
+  const [unavailable, setUnavailable] = useState<BookingLine[]>([]);
   const expiryPauses = useRef(0);
   const linesRef = useRef(lines);
+  const pruneInFlight = useRef<Promise<BookingLine[]> | null>(null);
 
   useEffect(() => {
     linesRef.current = lines;
@@ -229,14 +257,49 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const rememberUnavailable = useCallback((dropped: BookingLine[]) => {
+    if (dropped.length === 0) return;
+    setUnavailable((prev) => [
+      ...prev.filter((line) => !dropped.some((d) => d.eventId === line.eventId)),
+      ...dropped,
+    ]);
+  }, []);
+
+  const pruneUnavailableLines = useCallback(async () => {
+    if (pruneInFlight.current) return pruneInFlight.current;
+    const run = (async () => {
+      const published = await loadPublishedSessionIds();
+      const current = linesRef.current;
+      if (!published) return current;
+      const dropped = current.filter((line) => Boolean(line.sessionId) && !published.has(line.sessionId!));
+      if (dropped.length === 0) return current;
+      for (const line of dropped) releaseLineHold(line);
+      const kept = current.filter((line) => !line.sessionId || published.has(line.sessionId));
+      linesRef.current = kept;
+      setLines(kept);
+      persist(kept);
+      rememberUnavailable(dropped);
+      return kept;
+    })();
+    pruneInFlight.current = run;
+    try {
+      return await run;
+    } finally {
+      if (pruneInFlight.current === run) pruneInFlight.current = null;
+    }
+  }, [persist, rememberUnavailable]);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE);
-      if (!raw) return;
+      if (!raw) {
+        return;
+      }
       const parsed = JSON.parse(raw) as BookingLine[];
       if (Array.isArray(parsed)) {
         const now = Date.now();
         const active = parsed.filter((l) => !isLineExpired(l, now));
+        linesRef.current = active;
         setLines(active);
         if (active.length !== parsed.length) {
           persist(active);
@@ -246,7 +309,8 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-  }, [persist, rememberExpired]);
+    void pruneUnavailableLines();
+  }, [persist, pruneUnavailableLines, rememberExpired]);
 
   useEffect(() => {
     const hasExpiring = lines.some((l) => Boolean(l.holdExpiresAt));
@@ -409,10 +473,16 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dismissExpired = useCallback(() => setExpired([]), []);
+  const dismissUnavailable = useCallback(() => setUnavailable([]), []);
 
   const expiredLines = useMemo(
     () => expired.filter((line) => !lines.some((l) => l.eventId === line.eventId)),
     [expired, lines],
+  );
+
+  const unavailableLines = useMemo(
+    () => unavailable.filter((line) => !lines.some((l) => l.eventId === line.eventId)),
+    [unavailable, lines],
   );
 
   const lineForEvent = useCallback(
@@ -455,6 +525,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       pauseExpiry,
       expiredLines,
       dismissExpired,
+      unavailableLines,
+      dismissUnavailable,
+      pruneUnavailableLines,
       lineForEvent,
       cartTotal,
       seatCount,
@@ -471,6 +544,9 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       pauseExpiry,
       expiredLines,
       dismissExpired,
+      unavailableLines,
+      dismissUnavailable,
+      pruneUnavailableLines,
       lineForEvent,
       cartTotal,
       seatCount,

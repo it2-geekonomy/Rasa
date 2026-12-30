@@ -17,6 +17,7 @@ import {
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { useToast } from "@/contexts/toast-context";
 import { CartExpiredNotice } from "@/components/rasa/booking/CartExpiredNotice";
+import { CartUnavailableNotice } from "@/components/rasa/booking/CartUnavailableNotice";
 import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
 
 type Props = {
@@ -60,6 +61,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
           <h3 className="font-display text-xl font-semibold text-plum">Your tickets</h3>
           <CartHoldTimer />
         </div>
+        <CartUnavailableNotice className="mt-3" solid />
         <CartExpiredNotice className="mt-3" onReselect={reselectExpired} solid />
         {lines.length ? (
           <>
