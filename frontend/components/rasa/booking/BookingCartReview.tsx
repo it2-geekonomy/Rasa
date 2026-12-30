@@ -17,6 +17,7 @@ import {
   seatLabel,
 } from "@/contexts/booking-cart-context";
 import { CartCheckoutModal } from "./CartCheckoutModal";
+import { CartUnavailableNotice } from "./CartUnavailableNotice";
 
 type Props = {
   onAddAnother: () => void;
@@ -37,6 +38,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
   if (!lines.length) {
     return (
       <div className={card}>
+        <CartUnavailableNotice className="mb-3" solid />
         <h3>Your cart is empty</h3>
         <p className="text-muted">Choose an auditorium show and pick seats to see pricing here.</p>
         <button type="button" className={`${btn} mt-4`} onClick={onAddAnother}>
@@ -48,6 +50,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
 
   return (
     <div className="space-y-6">
+      <CartUnavailableNotice solid />
       {lines.map((line) => {
         const ev = byEventId(line.eventId);
         const title = line.title ?? ev?.t ?? "Event";

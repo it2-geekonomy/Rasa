@@ -6,14 +6,15 @@ import { useBookingCart } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { CartExpiredNotice } from "@/components/rasa/booking/CartExpiredNotice";
+import { CartUnavailableNotice } from "@/components/rasa/booking/CartUnavailableNotice";
 import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
 
 export function FloatingCartBar() {
   const router = useRouter();
-  const { lines, seatCount, cartTotal, expiredLines } = useBookingCart();
+  const { lines, seatCount, cartTotal, expiredLines, unavailableLines } = useBookingCart();
   const [cartOpen, setCartOpen] = useState(false);
 
-  if (seatCount <= 0 && !cartOpen && expiredLines.length === 0) return null;
+  if (seatCount <= 0 && !cartOpen && expiredLines.length === 0 && unavailableLines.length === 0) return null;
 
   function openShow(eventId: string) {
     const ev = new CustomEvent("rasa:open-show", { detail: { eventId }, cancelable: true });
@@ -23,10 +24,11 @@ export function FloatingCartBar() {
 
   return (
     <>
-      {seatCount > 0 || expiredLines.length > 0 ? (
+      {seatCount > 0 || expiredLines.length > 0 || unavailableLines.length > 0 ? (
         <div className="pointer-events-none sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-md px-3 pb-2 lg:hidden">
           {!cartOpen ? (
             <div className="pointer-events-auto">
+              <CartUnavailableNotice className="mb-2 shadow-lg" solid />
               <CartExpiredNotice className="mb-2 shadow-lg" onReselect={openShow} solid />
             </div>
           ) : null}

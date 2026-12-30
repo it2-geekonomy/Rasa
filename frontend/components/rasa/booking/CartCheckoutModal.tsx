@@ -31,6 +31,7 @@ import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerc
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
 import { CartExpiredNotice } from "./CartExpiredNotice";
+import { CartUnavailableNotice } from "./CartUnavailableNotice";
 import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
 
@@ -52,6 +53,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
     clearCart,
     pauseExpiry,
     expiredLines,
+    pruneUnavailableLines,
   } = useBookingCart();
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
@@ -92,6 +94,11 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const checkoutTracked = useRef(false);
   const paymentInFlight = useRef(false);
   const keepBookings = useRef(false);
+
+  useEffect(() => {
+    if (!open) return;
+    void pruneUnavailableLines();
+  }, [open, pruneUnavailableLines]);
 
   useEffect(() => {
     if (!open) {
@@ -193,15 +200,20 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
       setError("Time ran out on a show in your cart. Select it again or choose to continue without it.");
       return;
     }
-    if (requiresFusionExpressForAe(lines)) {
-      const needed = missingFusionSeatsForAe(lines);
-      const ae = aeSeatCountOnThreeForces(lines);
+    const bookable = await pruneUnavailableLines();
+    if (bookable.length !== lines.length) {
+      setError("A show in your cart is no longer open for booking and was removed. Check the cart and pay again.");
+      return;
+    }
+    if (requiresFusionExpressForAe(bookable)) {
+      const needed = missingFusionSeatsForAe(bookable);
+      const ae = aeSeatCountOnThreeForces(bookable);
       setError(
         `Agam Band seats require at least ${ae} Fusion Express seat${ae === 1 ? "" : "s"} (add ${needed} more).`,
       );
       return;
     }
-    const items = lines
+    const items = bookable
       .map((line) => {
         const isCapacity = line.lineType === "capacity" || line.lineType === "free";
         return {
@@ -285,11 +297,14 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                 </button>
               </div>
               {!passes?.length && !result ? (
-                <CartExpiredNotice
-                  className="mx-auto mt-2 max-w-4xl"
-                  onReselect={pickShow}
-                  onDismiss={() => setError(null)}
-                />
+                <>
+                  <CartUnavailableNotice className="mx-auto mt-2 max-w-4xl" />
+                  <CartExpiredNotice
+                    className="mx-auto mt-2 max-w-4xl"
+                    onReselect={pickShow}
+                    onDismiss={() => setError(null)}
+                  />
+                </>
               ) : null}
               {error ? (
                 <p className="mt-2 rounded-lg border border-burg/25 bg-burg/5 px-3 py-2 text-sm font-medium text-burg">
