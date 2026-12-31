@@ -130,7 +130,7 @@ function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
     "aria-hidden": true as const,
   };
 
-  let kind: SponsorTier | "TRAVEL" | "FOOD" | "MEDIA" | "MOVEMENT" = tier;
+  let kind: SponsorTier | "TRAVEL" | "FOOD" | "MEDIA" | "MOVEMENT" | "BUSINESS" = tier;
   if (tier === "CUSTOM_PARTNER") {
     const lower = label.toLowerCase();
     if (/travel|transport|flight|air|cab|mobility/.test(lower)) kind = "TRAVEL";
@@ -138,6 +138,7 @@ function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
     else if (/media|press|radio|broadcast|digital|social/.test(lower)) kind = "MEDIA";
     else if (/movement|dance/.test(lower)) kind = "MOVEMENT";
     else if (/hospitality|hotel|stay|resort/.test(lower)) kind = "HOSPITALITY_PARTNER";
+    else if (/business|corporate|company|enterprise/.test(lower)) kind = "BUSINESS";
   }
 
   switch (kind) {
@@ -234,6 +235,15 @@ function TierIcon({ tier, label }: { tier: SponsorTier; label: string }) {
         <svg {...shared}>
           <path d="M3 11v2a1 1 0 0 0 1 1h3l7 4V6l-7 4H4a1 1 0 0 0-1 1Z" />
           <path d="M17.5 9.5a3.5 3.5 0 0 1 0 5" />
+        </svg>
+      );
+    case "BUSINESS":
+      return (
+        <svg {...shared}>
+          <rect x="3" y="8" width="18" height="12" rx="2" />
+          <path d="M8 8V6.5A1.5 1.5 0 0 1 9.5 5h5A1.5 1.5 0 0 1 16 6.5V8" />
+          <path d="M3 13h18" />
+          <path d="M12 13v2" />
         </svg>
       );
       default:
@@ -425,15 +435,11 @@ export function SponsorsShowcase() {
   const hasTopSection = hasMainLeft || hasMainRight;
   const hasBottomSection = Boolean(raagaGroup || partnerColumns.length > 0);
   const partnerColsGrid =
-    partnerColumns.length >= 5
-      ? "grid-cols-2 lg:grid-cols-5"
-      : partnerColumns.length >= 4
-        ? "grid-cols-2 lg:grid-cols-4"
-        : partnerColumns.length === 3
-          ? "grid-cols-2 lg:grid-cols-3"
-          : partnerColumns.length === 2
-            ? "grid-cols-2"
-            : "grid-cols-1";
+    partnerColumns.length >= 3
+      ? "grid-cols-2 sm:grid-cols-6"
+      : partnerColumns.length === 2
+        ? "grid-cols-2"
+        : "grid-cols-1";
 
   return (
     <div className="space-y-6">
@@ -517,10 +523,19 @@ export function SponsorsShowcase() {
               {partnerColumns.length > 0 ? (
                 <div className={`grid h-full gap-px bg-line ${partnerColsGrid}`}>
                   {partnerColumns.map((col, idx) => {
+                    const count = partnerColumns.length;
+                    const remainder = count % 3;
+                    const inLastWideRow = idx >= count - (remainder || 3);
+                    const wideSpan =
+                      count < 3
+                        ? ""
+                        : remainder === 2 && inLastWideRow
+                          ? "sm:col-span-3"
+                          : remainder === 1 && idx === count - 1
+                            ? "sm:col-span-2 sm:col-start-3"
+                            : "sm:col-span-2";
                     const centerOddLast =
-                      partnerColumns.length > 1 &&
-                      partnerColumns.length % 2 === 1 &&
-                      idx === partnerColumns.length - 1;
+                      count > 1 && count % 2 === 1 && idx === count - 1;
                     const cell = (
                       <TierCell
                         key={col.id}
@@ -528,9 +543,9 @@ export function SponsorsShowcase() {
                         label={col.label}
                         accent={col.accent}
                         items={col.sponsors}
-                        className={`h-full ${
+                        className={`h-full ${wideSpan} ${
                           centerOddLast
-                            ? "w-[calc(50%-0.5px)] lg:w-full"
+                            ? "w-[calc(50%-0.5px)] sm:w-full"
                             : ""
                         }`}
                         headerClassName="min-h-[4.5rem]"
@@ -540,7 +555,7 @@ export function SponsorsShowcase() {
                     return (
                       <div
                         key={col.id}
-                        className="col-span-2 flex justify-center bg-white lg:contents"
+                        className="col-span-2 flex justify-center bg-white sm:contents"
                       >
                         {cell}
                       </div>
