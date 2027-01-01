@@ -63,6 +63,13 @@ export class PaymentsController {
     return this.payments.handleWebhook(req.rawBody, signature, body);
   }
 
+  @Get('summary')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Captured revenue totals and per-show breakdown' })
+  summary() {
+    return this.payments.getSummary();
+  }
+
   @Get()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List payments' })
