@@ -58,6 +58,10 @@ export type CheckoutPayload = {
   notes: Record<string, string>;
 };
 
+function money(value: Prisma.Decimal | number) {
+  return Math.round(Number(value) * 100) / 100;
+}
+
 const paymentSelect = {
   id: true,
   bookingId: true,
@@ -346,6 +350,74 @@ export class PaymentsService {
       return { received: true, outcome: 'failed' };
     }
     return { received: true, ignored: true };
+  }
+
+  async getSummary() {
+    const payments = await this.prisma.payment.findMany({
+      select: {
+        amount: true,
+        status: true,
+        booking: {
+          select: {
+            session: {
+              select: {
+                event: { select: { id: true, title: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const totals = {
+      capturedRevenue: 0,
+      capturedCount: 0,
+      pendingCount: 0,
+      pendingAmount: 0,
+      failedCount: 0,
+      failedAmount: 0,
+      refundedCount: 0,
+      refundedAmount: 0,
+    };
+    const byShow = new Map<
+      string,
+      { eventId: string; title: string; capturedPayments: number; capturedRevenue: number }
+    >();
+
+    for (const payment of payments) {
+      const amount = money(payment.amount);
+      if (payment.status === 'CAPTURED') {
+        totals.capturedRevenue = money(totals.capturedRevenue + amount);
+        totals.capturedCount += 1;
+        const event = payment.booking.session.event;
+        const current = byShow.get(event.id) ?? {
+          eventId: event.id,
+          title: event.title,
+          capturedPayments: 0,
+          capturedRevenue: 0,
+        };
+        current.capturedPayments += 1;
+        current.capturedRevenue = money(current.capturedRevenue + amount);
+        byShow.set(event.id, current);
+      } else if (payment.status === 'CREATED' || payment.status === 'AUTHORIZED') {
+        totals.pendingCount += 1;
+        totals.pendingAmount = money(totals.pendingAmount + amount);
+      } else if (payment.status === 'FAILED') {
+        totals.failedCount += 1;
+        totals.failedAmount = money(totals.failedAmount + amount);
+      } else if (payment.status === 'REFUNDED') {
+        totals.refundedCount += 1;
+        totals.refundedAmount = money(totals.refundedAmount + amount);
+      }
+    }
+
+    return {
+      ...totals,
+      paymentCount: payments.length,
+      byShow: [...byShow.values()].sort(
+        (a, b) => b.capturedRevenue - a.capturedRevenue || a.title.localeCompare(b.title),
+      ),
+    };
   }
 
   async findAll(query: ListPaymentsQueryDto) {
