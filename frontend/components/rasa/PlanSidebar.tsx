@@ -8,7 +8,7 @@ import {
   AE_FUSION_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
-  FUSION_INCLUDED_EVENTS,
+  fusionIncludedShowsNeedingSeats,
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
@@ -37,10 +37,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
-  const missingFusionShows =
-    fusionSeatCount > 0
-      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
-      : [];
+  const missingFusionShows = fusionIncludedShowsNeedingSeats(lines, fusionSeatCount);
   const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
   const { toast } = useToast();
   const router = useRouter();
@@ -177,7 +174,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                       className="rounded-lg border border-emerald-600/30 bg-white px-2.5 py-1.5 text-left font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                       onClick={() => onEditShow(item.id)}
                     >
-                      + {item.shortTitle} (₹0)
+                      {item.selected > 0
+                        ? `+ ${item.remaining} more: ${item.shortTitle} (₹0)`
+                        : `+ ${item.shortTitle} (₹0)`}
                     </button>
                   ))}
                 </div>
