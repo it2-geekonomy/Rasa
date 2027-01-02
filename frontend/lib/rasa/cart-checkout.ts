@@ -7,6 +7,7 @@ import type { PassBooking } from "@/components/rasa/booking/TicketPasses";
 export type CartCheckoutItem = {
   eventSessionId: string;
   eventSeatIds?: string[];
+  complimentaryEventSeatIds?: string[];
   holdToken?: string;
   holdExpiresAt?: string;
   quantity?: number;
@@ -67,6 +68,7 @@ export async function holdAndCreateCartBookings(input: {
     holdToken?: string;
     quantity?: number;
     attendees?: Array<{ name: string; email?: string; phone?: string }>;
+    complimentaryEventSeatIds?: string[];
   }> = [];
 
   const freshHolds: Array<{ eventSessionId: string; holdToken: string }> = [];
@@ -85,6 +87,9 @@ export async function holdAndCreateCartBookings(input: {
         preparedCartItems.push({
           eventSessionId: item.eventSessionId,
           holdToken: hold.holdToken,
+          ...(item.complimentaryEventSeatIds?.length
+            ? { complimentaryEventSeatIds: item.complimentaryEventSeatIds }
+            : {}),
         });
       } else {
         // Capacity-based or free entry event

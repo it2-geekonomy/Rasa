@@ -31,8 +31,10 @@ import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
 import { CartExpiredNotice } from "./CartExpiredNotice";
 import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
+import { isFusionBogoEligibleRow, rowFromSeatKey } from "@/lib/rasa/booking-pricing";
 
 const MAX_SEATS = 10;
+const MAX_FUSION_SEATS = 20;
 
 type SeatOffer = LiveSeat & { price: number; label: string };
 
@@ -111,6 +113,7 @@ export function BookingSeatSheet({
   const isFusionIncludedShow = Boolean(
     eventId && fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(eventId),
   );
+  const isFusionShow = eventId === FUSION_EXPRESS_EVENT_ID;
   const isThreeForcesShow = eventId === THREE_FORCES_AGAM_EVENT_ID;
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
@@ -118,6 +121,8 @@ export function BookingSeatSheet({
   const [step, setStep] = useState<"seats" | "details" | "done">("seats");
   const [seats, setSeats] = useState<Map<string, SeatOffer>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [complimentary, setComplimentary] = useState<Set<string>>(new Set());
+  const [fusionPick, setFusionPick] = useState<"paid" | "free">("paid");
   const selectedAgamCount = isThreeForcesShow ? selected.size : 0;
   const fusionInCart = fusionSeatCountInCart(lines);
   const aeRequiredFusion =
@@ -176,7 +181,18 @@ export function BookingSeatSheet({
     if (openKeyRef.current !== openKey) {
       openKeyRef.current = openKey;
       setStep("seats");
-      setSelected(new Set(seatIdsFromLine(lineForEvent(eventId))));
+      const line = lineForEvent(eventId);
+      setSelected(new Set(seatIdsFromLine(line)));
+      const complimentaryKeys = new Set(
+        (line?.seats ?? []).filter((seat) => seat.complimentary).map((seat) => seat.id),
+      );
+      setComplimentary(complimentaryKeys);
+      const eligiblePaid = (line?.seats ?? []).filter(
+        (seat) => !complimentaryKeys.has(seat.id) && isFusionBogoEligibleRow(seat.row),
+      ).length;
+      setFusionPick(
+        eventId === FUSION_EXPRESS_EVENT_ID && eligiblePaid > complimentaryKeys.size ? "free" : "paid",
+      );
       setHoldToken(null);
       setResult(null);
       setPass(null);
@@ -242,25 +258,88 @@ export function BookingSeatSheet({
   }, [seats]);
 
   const picked = [...selected].map((key) => seats.get(key)).filter((seat): seat is SeatOffer => Boolean(seat));
-  const total = picked.reduce((sum, seat) => sum + seat.price, 0);
+  const paidCount = [...selected].filter((key) => !complimentary.has(key)).length;
+  const freeCount = [...selected].filter((key) => complimentary.has(key)).length;
+  const bogoPaidCount = [...selected].filter(
+    (key) => !complimentary.has(key) && isFusionBogoEligibleRow(rowFromSeatKey(key)),
+  ).length;
+  const saturdayFreeCount = isFusionIncludedShow ? Math.min(fusionSeatCount, selected.size) : 0;
+  const total = [...selected].reduce((sum, key, idx) => {
+    if (complimentary.has(key)) return sum;
+    if (isFusionIncludedShow && idx < fusionSeatCount) return sum;
+    return sum + (seats.get(key)?.price ?? 0);
+  }, 0);
 
   const toggleSeat = useCallback((id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-        setError(null);
-        return next;
+    if (selected.has(id)) {
+      const next = new Set(selected);
+      next.delete(id);
+      const nextFree = new Set(complimentary);
+      nextFree.delete(id);
+      const nextBogoPaid = [...next].filter(
+        (key) => !nextFree.has(key) && isFusionBogoEligibleRow(rowFromSeatKey(key)),
+      ).length;
+      if (nextFree.size > nextBogoPaid) {
+        for (const key of [...nextFree].slice(nextBogoPaid)) {
+          nextFree.delete(key);
+          next.delete(key);
+        }
       }
-      if (next.size >= MAX_SEATS) {
-        setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
-        return prev;
+      setSelected(next);
+      setComplimentary(nextFree);
+      if (isFusionShow) {
+        setFusionPick(nextBogoPaid > nextFree.size ? "free" : "paid");
       }
       setError(null);
-      next.add(id);
-      return next;
-    });
-  }, []);
+      return;
+    }
+    if (isFusionShow && fusionPick === "free") {
+      if (!isFusionBogoEligibleRow(rowFromSeatKey(id))) {
+        setError("₹750 seats cannot be free. Pick another seat.");
+        return;
+      }
+      if (bogoPaidCount === 0) {
+        setError("Pick a paid seat first. ₹750 seats do not get a free seat.");
+        return;
+      }
+      if (freeCount >= bogoPaidCount) {
+        setError(`You can pick ${bogoPaidCount} complimentary Fusion seat${bogoPaidCount === 1 ? "" : "s"}.`);
+        return;
+      }
+      if (selected.size >= MAX_FUSION_SEATS) {
+        setError(`You can hold up to ${MAX_FUSION_SEATS} Fusion Express seats at a time.`);
+        return;
+      }
+      const nextFreeCount = freeCount + 1;
+      setSelected(new Set(selected).add(id));
+      setComplimentary(new Set(complimentary).add(id));
+      if (nextFreeCount >= bogoPaidCount) setFusionPick("paid");
+      setError(null);
+      return;
+    }
+    const seatLimit = isFusionShow || isFusionIncludedShow ? MAX_FUSION_SEATS : MAX_SEATS;
+    if (
+      (!isFusionIncludedShow && paidCount >= MAX_SEATS) ||
+      selected.size >= seatLimit
+    ) {
+      setError(`You can hold up to ${seatLimit} seats at a time.`);
+      return;
+    }
+    setSelected(new Set(selected).add(id));
+    if (isFusionShow && isFusionBogoEligibleRow(rowFromSeatKey(id))) {
+      setFusionPick("free");
+    }
+    setError(null);
+  }, [
+    bogoPaidCount,
+    complimentary,
+    freeCount,
+    fusionPick,
+    isFusionIncludedShow,
+    isFusionShow,
+    paidCount,
+    selected,
+  ]);
 
   async function saveToCart(andCheckout: boolean) {
     if (!ev || !sessionId) return false;
@@ -275,6 +354,7 @@ export function BookingSeatSheet({
           row: key.slice(0, idx),
           col: Number(key.slice(idx + 1)),
           price: offer.price,
+          complimentary: complimentary.has(key),
         };
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -395,8 +475,11 @@ export function BookingSeatSheet({
       });
       setHoldToken(hold.holdToken);
       if (ev) {
-        const items = picked.map((seat) =>
-          ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
+        const items = [...selected].map((key) =>
+          ga4ItemFromEventId(ev.id, {
+            price: complimentary.has(key) ? 0 : (seats.get(key)?.price ?? 0),
+            quantity: 1,
+          }),
         );
         ga4BeginCheckout(items, total, {
           eventSlug,
@@ -438,6 +521,13 @@ export function BookingSeatSheet({
           customerName: name.trim(),
           customerEmail: email.trim(),
           customerPhone: phone.trim(),
+          ...(isFusionShow && freeCount > 0
+            ? {
+                complimentaryEventSeatIds: [...complimentary]
+                  .map((key) => seats.get(key)?.eventSeatId)
+                  .filter((id): id is string => Boolean(id)),
+              }
+            : {}),
         },
       });
       holdRef.current = null;
@@ -556,6 +646,54 @@ export function BookingSeatSheet({
                   onReselect={onEditShow ? (id) => void reselectExpired(id) : undefined}
                 />
               ) : null}
+              {isFusionShow ? (
+                <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                  <p>Buy 1 seat, get 1 free. ₹750 seats are not included.</p>
+                  {paidCount === 0 ? (
+                    <p className="mt-1 font-medium">Pick a paid seat, then pick your free seat.</p>
+                  ) : bogoPaidCount === 0 ? (
+                    <p className="mt-1 font-medium">
+                      ₹750 seats are paid only. Pick a higher-priced seat to get 1 free.
+                    </p>
+                  ) : freeCount < bogoPaidCount ? (
+                    <p className="mt-1 font-medium">Now pick your free seat.</p>
+                  ) : (
+                    <p className="mt-1 font-medium">Free seat added.</p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={`rounded-full px-2.5 py-1 ${fusionPick === "paid" ? "bg-plum text-white" : "bg-white text-plum"}`}
+                      onClick={() => {
+                        setFusionPick("paid");
+                        setError(null);
+                      }}
+                    >
+                      Paid seats ({paidCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded-full px-2.5 py-1 ${
+                        fusionPick === "free"
+                          ? "bg-plum text-white"
+                          : freeCount < bogoPaidCount
+                            ? "bg-white text-plum ring-2 ring-emerald-500"
+                            : "bg-white text-plum"
+                      }`}
+                      onClick={() => {
+                        setFusionPick("free");
+                        setError(
+                          bogoPaidCount === 0
+                            ? "Pick a paid seat first. ₹750 seats do not get a free seat."
+                            : null,
+                        );
+                      }}
+                    >
+                      Free seats ({freeCount}/{bogoPaidCount})
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {isFusionIncludedShow ? (
                 <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                   Complimentary with your Fusion Express pass — pick up to {fusionSeatCount} seat
@@ -607,12 +745,20 @@ export function BookingSeatSheet({
                       </p>
 
                       <ul className="mt-4 max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-white px-3 text-sm">
-                        {picked.map((seat) => (
-                          <li key={seat.eventSeatId} className="flex items-center justify-between gap-2 py-2">
-                            <span className="font-semibold text-plum">Seat {seat.label}</span>
-                            <span className="font-medium tabular-nums text-ink">{money(seat.price)}</span>
-                          </li>
-                        ))}
+                        {[...selected].map((key, idx) => {
+                          const seat = seats.get(key);
+                          if (!seat) return null;
+                          const free = complimentary.has(key) || (isFusionIncludedShow && idx < fusionSeatCount);
+                          return (
+                            <li key={seat.eventSeatId} className="flex items-center justify-between gap-2 py-2">
+                              <span className="font-semibold text-plum">
+                                Seat {seat.label}
+                                {free ? " · Complimentary" : ""}
+                              </span>
+                              <span className="font-medium tabular-nums text-ink">{money(free ? 0 : seat.price)}</span>
+                            </li>
+                          );
+                        })}
                       </ul>
 
                       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
@@ -730,14 +876,21 @@ export function BookingSeatSheet({
                   {step === "seats" ? (
                     picked.length ? (
                       <>
-                        {picked.length} seat{picked.length === 1 ? "" : "s"} · <span className="text-burg">{money(total)}</span>
+                        {picked.length} seat{picked.length === 1 ? "" : "s"}
+                        {isFusionShow && freeCount > 0 ? ` · ${freeCount} free` : ""}
+                        {isFusionIncludedShow && saturdayFreeCount > 0 ? ` · ${saturdayFreeCount} free` : ""}
+                        {" · "}
+                        <span className="text-burg">{money(total)}</span>
                       </>
                     ) : (
                       "Tap seats — drag the map to scroll"
                     )
                   ) : (
                     <span>
-                      {picked.length} seat{picked.length === 1 ? "" : "s"} · {money(total)}
+                      {picked.length} seat{picked.length === 1 ? "" : "s"}
+                      {isFusionIncludedShow && saturdayFreeCount > 0 ? ` · ${saturdayFreeCount} free` : ""}
+                      {" · "}
+                      {money(total)}
                     </span>
                   )}
                 </p>

@@ -8,10 +8,11 @@ import {
   AE_FUSION_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
-  FUSION_INCLUDED_EVENTS,
+  fusionIncludedShowsNeedingSeats,
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
+  unusedFusionBogoSeats,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
@@ -19,6 +20,7 @@ import { useToast } from "@/contexts/toast-context";
 import { CartExpiredNotice } from "@/components/rasa/booking/CartExpiredNotice";
 import { CartUnavailableNotice } from "@/components/rasa/booking/CartUnavailableNotice";
 import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
+import { FusionBogoNotice } from "@/components/rasa/booking/FusionBogoNotice";
 
 type Props = {
   mobileOpen?: boolean;
@@ -35,10 +37,8 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
-  const missingFusionShows =
-    fusionSeatCount > 0
-      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
-      : [];
+  const missingFusionShows = fusionIncludedShowsNeedingSeats(lines, fusionSeatCount);
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
   const { toast } = useToast();
   const router = useRouter();
 
@@ -92,7 +92,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                         </p>
                         {pricing.freeSeats > 0 ? (
                           <p className="mt-1 text-[0.72rem] font-semibold text-emerald-700">
-                            {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                            {line.eventId === FUSION_EXPRESS_EVENT_ID
+                              ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                              : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
                           </p>
                         ) : null}
                       </div>
@@ -149,6 +151,15 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 ) : null}
               </div>
             ) : null}
+            {onEditShow ? (
+              <FusionBogoNotice
+                remaining={unusedFreeFusionSeats}
+                onPickFreeSeats={() => onEditShow(FUSION_EXPRESS_EVENT_ID)}
+                compact
+              />
+            ) : (
+              <FusionBogoNotice remaining={unusedFreeFusionSeats} compact />
+            )}
             {missingFusionShows.length > 0 && onEditShow ? (
               <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                 <p className="font-semibold text-emerald-900">
@@ -163,7 +174,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                       className="rounded-lg border border-emerald-600/30 bg-white px-2.5 py-1.5 text-left font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                       onClick={() => onEditShow(item.id)}
                     >
-                      + {item.shortTitle} (₹0)
+                      {item.selected > 0
+                        ? `+ ${item.remaining} more: ${item.shortTitle} (₹0)`
+                        : `+ ${item.shortTitle} (₹0)`}
                     </button>
                   ))}
                 </div>

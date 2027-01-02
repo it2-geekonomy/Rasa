@@ -9,13 +9,15 @@ import {
   AE_FUSION_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
-  FUSION_INCLUDED_EVENTS,
+  fusionIncludedShowsNeedingSeats,
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
+  unusedFusionBogoSeats,
   useBookingCart,
   seatLabel,
 } from "@/contexts/booking-cart-context";
+import { FusionBogoNotice } from "./FusionBogoNotice";
 import { CartCheckoutModal } from "./CartCheckoutModal";
 import { CartUnavailableNotice } from "./CartUnavailableNotice";
 
@@ -30,10 +32,8 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
-  const missingFusionShows =
-    fusionSeatCount > 0
-      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
-      : [];
+  const missingFusionShows = fusionIncludedShowsNeedingSeats(lines, fusionSeatCount);
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
 
   if (!lines.length) {
     return (
@@ -68,7 +68,9 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             )}
             {pricing.freeSeats > 0 ? (
               <p className="mt-2 inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                {line.eventId === FUSION_EXPRESS_EVENT_ID
+                  ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                  : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
               </p>
             ) : null}
             {isCapacity ? (
@@ -86,7 +88,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             ) : (
               <ul className="mt-4 space-y-2 border-t border-line pt-4">
                 {line.seats.map((s, idx) => {
-                  const isFree = idx < pricing.freeSeats;
+                  const isFree = Boolean(s.complimentary) || (line.eventId !== FUSION_EXPRESS_EVENT_ID && idx < pricing.freeSeats);
                   return (
                     <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                       <span>
@@ -139,6 +141,11 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
         </div>
       ) : null}
 
+      <FusionBogoNotice
+        remaining={unusedFreeFusionSeats}
+        onPickFreeSeats={() => onEditSeats(FUSION_EXPRESS_EVENT_ID)}
+      />
+
       {missingFusionShows.length > 0 ? (
         <div className="rounded-rasa border border-emerald-200 bg-emerald-50/80 p-4">
           <p className="text-sm font-semibold text-emerald-900">
@@ -155,7 +162,9 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
                 className="rounded-full border border-emerald-600/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                 onClick={() => onEditSeats(item.id)}
               >
-                + Pick seats: {item.shortTitle} (₹0)
+                {item.selected > 0
+                  ? `+ Pick ${item.remaining} more seat${item.remaining === 1 ? "" : "s"}: ${item.shortTitle} (₹0)`
+                  : `+ Pick seats: ${item.shortTitle} (₹0)`}
               </button>
             ))}
           </div>

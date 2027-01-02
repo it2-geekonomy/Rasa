@@ -19,10 +19,10 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class HoldSeatsDto {
-  @ApiProperty({ type: [String], minItems: 1, maxItems: 10 })
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 20 })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(20)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   eventSeatIds: string[];

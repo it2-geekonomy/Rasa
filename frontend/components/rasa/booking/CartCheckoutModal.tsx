@@ -11,11 +11,12 @@ import {
   AE_FUSION_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
-  FUSION_INCLUDED_EVENTS,
+  fusionIncludedShowsNeedingSeats,
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
   seatLabel,
+  unusedFusionBogoSeats,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
@@ -30,6 +31,7 @@ import { PaymentReceivedError } from "@/lib/rasa/razorpay-with-ga4";
 import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
+import { FusionBogoNotice } from "./FusionBogoNotice";
 import { CartExpiredNotice } from "./CartExpiredNotice";
 import { CartUnavailableNotice } from "./CartUnavailableNotice";
 import { CartHoldTimer } from "./CartHoldTimer";
@@ -58,10 +60,8 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
-  const missingFusionShows =
-    fusionSeatCount > 0
-      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
-      : [];
+  const missingFusionShows = fusionIncludedShowsNeedingSeats(lines, fusionSeatCount);
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
 
   function pickShow(eventId: string) {
     if (paymentInFlight.current) return;
@@ -219,6 +219,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
         return {
           eventSessionId: line.sessionId ?? "",
           eventSeatIds: isCapacity ? [] : line.seats.map((s) => s.eventSeatId ?? "").filter(Boolean),
+          complimentaryEventSeatIds: isCapacity
+            ? []
+            : line.seats.filter((s) => s.complimentary).map((s) => s.eventSeatId ?? "").filter(Boolean),
           holdToken: line.holdToken,
           holdExpiresAt: line.holdExpiresAt,
           quantity: isCapacity ? line.quantity ?? 1 : undefined,
@@ -385,7 +388,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
                               {pricing.freeSeats > 0 ? (
                                 <p className="mt-1 text-xs font-semibold text-emerald-700">
-                                  {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                                  {line.eventId === FUSION_EXPRESS_EVENT_ID
+                                    ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                                    : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
                                 </p>
                               ) : null}
                             </div>
@@ -410,7 +415,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                           ) : (
                             <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white px-3 text-sm">
                               {line.seats.map((s, idx) => {
-                                const isFree = idx < pricing.freeSeats;
+                                const isFree = Boolean(s.complimentary) || (line.eventId !== FUSION_EXPRESS_EVENT_ID && idx < pricing.freeSeats);
                                 return (
                                   <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
                                     <span className="font-medium text-plum">{seatLabel(s.id)}</span>
@@ -505,6 +510,10 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         </button>
                       </div>
                     ) : null}
+                    <FusionBogoNotice
+                      remaining={unusedFreeFusionSeats}
+                      onPickFreeSeats={() => pickShow(FUSION_EXPRESS_EVENT_ID)}
+                    />
                     {missingFusionShows.length > 0 ? (
                       <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
                         <p className="font-semibold text-emerald-900">
@@ -521,7 +530,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               className="rounded-full border border-emerald-600/30 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                               onClick={() => pickShow(item.id)}
                             >
-                              + Pick seats: {item.shortTitle} (₹0)
+                              {item.selected > 0
+                                ? `+ Pick ${item.remaining} more seat${item.remaining === 1 ? "" : "s"}: ${item.shortTitle} (₹0)`
+                                : `+ Pick seats: ${item.shortTitle} (₹0)`}
                             </button>
                           ))}
                         </div>

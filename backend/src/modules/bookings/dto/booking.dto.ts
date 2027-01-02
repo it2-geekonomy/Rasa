@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsEmail,
   IsInt,
@@ -68,6 +69,18 @@ export class CreateBookingDto {
   @Type(() => AttendeeDto)
   attendees?: AttendeeDto[];
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Fusion Express seat IDs that are complimentary. One free seat per paid Fusion seat outside rows X–ZC.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  complimentaryEventSeatIds?: string[];
+
   @ApiProperty({ example: 'Asha Rao', maxLength: 150 })
   @IsString()
   @MaxLength(150)
@@ -123,6 +136,18 @@ export class CartItemDto {
   @ValidateNested({ each: true })
   @Type(() => AttendeeDto)
   attendees?: AttendeeDto[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Fusion Express seat IDs that are complimentary. One free seat per paid Fusion seat outside rows X–ZC.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  complimentaryEventSeatIds?: string[];
 }
 
 export class CreateCartBookingDto {

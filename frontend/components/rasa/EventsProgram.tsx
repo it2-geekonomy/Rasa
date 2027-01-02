@@ -193,7 +193,7 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
   return items;
 }
 
-type Props = { day: DayId };
+type Props = { day: DayId; openCartOnMount?: boolean };
 
 function isValidTypeId(id: string) {
   return TYPES.some(([t]) => t === id);
@@ -215,7 +215,7 @@ function initialSpotlightForDay(day: DayId, legacyFocus: string | null): string 
   return undefined;
 }
 
-export function EventsProgram({ day: initialDay }: Props) {
+export function EventsProgram({ day: initialDay, openCartOnMount = false }: Props) {
   const router = useRouter();
   const { day, setDay, mobilePlanOpen, closeMobilePlan } = usePlan();
   const searchParams = useSearchParams();
@@ -230,7 +230,7 @@ export function EventsProgram({ day: initialDay }: Props) {
   const [sessionsBySlug, setSessionsBySlug] = useState<Map<string, { id: string; price: number }>>(new Map());
   const [ticketEventId, setTicketEventId] = useState<string | null>(null);
   const [workshopEventId, setWorkshopEventId] = useState<string | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(openCartOnMount);
   const focusHandled = useRef(false);
   const gaListKey = useRef("");
   const gaViewedItem = useRef<string | null>(null);

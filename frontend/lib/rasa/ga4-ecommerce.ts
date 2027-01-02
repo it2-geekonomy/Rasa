@@ -215,7 +215,7 @@ export function ga4ItemsFromCartLines(lines: BookingLine[]): Ga4EcommerceItem[] 
 
         ga4ItemFromEventId(line.eventId, {
 
-          price: seat.price,
+          price: seat.complimentary ? 0 : seat.price,
 
           quantity: 1,
 
