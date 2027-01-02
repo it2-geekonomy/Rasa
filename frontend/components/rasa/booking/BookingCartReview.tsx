@@ -9,7 +9,7 @@ import {
   AE_FUSION_DISCLAIMER,
   aeSeatCountOnThreeForces,
   FUSION_EXPRESS_EVENT_ID,
-  FUSION_INCLUDED_EVENTS,
+  fusionIncludedShowsNeedingSeats,
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
@@ -32,10 +32,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
   const needsFusionForAe = requiresFusionExpressForAe(lines);
   const aeSeatCount = aeSeatCountOnThreeForces(lines);
   const missingFusionSeatCount = missingFusionSeatsForAe(lines);
-  const missingFusionShows =
-    fusionSeatCount > 0
-      ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
-      : [];
+  const missingFusionShows = fusionIncludedShowsNeedingSeats(lines, fusionSeatCount);
   const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
 
   if (!lines.length) {
@@ -165,7 +162,9 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
                 className="rounded-full border border-emerald-600/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                 onClick={() => onEditSeats(item.id)}
               >
-                + Pick seats: {item.shortTitle} (₹0)
+                {item.selected > 0
+                  ? `+ Pick ${item.remaining} more seat${item.remaining === 1 ? "" : "s"}: ${item.shortTitle} (₹0)`
+                  : `+ Pick seats: ${item.shortTitle} (₹0)`}
               </button>
             ))}
           </div>
