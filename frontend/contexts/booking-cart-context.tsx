@@ -103,6 +103,19 @@ export function requiresFusionExpressForAe(lines: BookingLine[]) {
   return missingFusionSeatsForAe(lines) > 0;
 }
 
+/** Saturday auditorium shows that still have unused complimentary seats from Fusion Express. */
+export function fusionIncludedShowsNeedingSeats(lines: BookingLine[], fusionSeatCount: number) {
+  if (fusionSeatCount <= 0) return [];
+  return FUSION_INCLUDED_EVENTS.map((item) => {
+    const selected = lines.find((line) => line.eventId === item.id)?.seats.length ?? 0;
+    return {
+      ...item,
+      selected,
+      remaining: Math.max(0, fusionSeatCount - selected),
+    };
+  }).filter((item) => item.remaining > 0);
+}
+
 /** Paid Fusion seats outside rows X–ZC that have not yet been matched with a free seat. */
 export function unusedFusionBogoSeats(lines: BookingLine[]) {
   const fusion = lines.find((line) => line.eventId === FUSION_EXPRESS_EVENT_ID);

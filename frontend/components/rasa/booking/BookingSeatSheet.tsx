@@ -317,8 +317,12 @@ export function BookingSeatSheet({
       setError(null);
       return;
     }
-    if (paidCount >= MAX_SEATS || selected.size >= (isFusionShow ? MAX_FUSION_SEATS : MAX_SEATS)) {
-      setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
+    const seatLimit = isFusionShow || isFusionIncludedShow ? MAX_FUSION_SEATS : MAX_SEATS;
+    if (
+      (!isFusionIncludedShow && paidCount >= MAX_SEATS) ||
+      selected.size >= seatLimit
+    ) {
+      setError(`You can hold up to ${seatLimit} seats at a time.`);
       return;
     }
     setSelected(new Set(selected).add(id));
@@ -326,7 +330,16 @@ export function BookingSeatSheet({
       setFusionPick("free");
     }
     setError(null);
-  }, [bogoPaidCount, complimentary, freeCount, fusionPick, isFusionShow, paidCount, selected]);
+  }, [
+    bogoPaidCount,
+    complimentary,
+    freeCount,
+    fusionPick,
+    isFusionIncludedShow,
+    isFusionShow,
+    paidCount,
+    selected,
+  ]);
 
   async function saveToCart(andCheckout: boolean) {
     if (!ev || !sessionId) return false;
