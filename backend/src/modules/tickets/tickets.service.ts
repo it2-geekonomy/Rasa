@@ -298,6 +298,9 @@ export class TicketsService {
     if (ticket.status === TicketStatus.USED) {
       return 'This ticket is already checked in';
     }
+    if (ticket.status === TicketStatus.CANCELLED) {
+      return 'This ticket was cancelled';
+    }
     if (ticket.status !== TicketStatus.ACTIVE) {
       return 'This ticket is not active';
     }

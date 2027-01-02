@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, inr, when } from "@/lib/admin/api";
 import { useAdmin } from "./admin-gate";
-import { EyeIcon, fieldClass, Notice, PaginationBar, quietButtonClass } from "./ui";
+import { EyeIcon, fieldClass, Notice, PaginationBar, quietButtonClass, statusBadgeClass } from "./ui";
 
 type BookingRow = {
   id: string;
@@ -44,6 +44,7 @@ export function BookingsScreen({
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [sessions, setSessions] = useState<SessionOption[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"CONFIRMED" | "REFUNDED" | "CANCELLED">("CONFIRMED");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -53,6 +54,16 @@ export function BookingsScreen({
   const pageSize = 10;
   const isWorkshop = mode === "CAPACITY_BASED";
   const isFree = mode === "FREE_ENTRY";
+  const bookingStatus = isFree ? "CONFIRMED" : statusFilter;
+  const searching = search.trim().length > 0;
+  const statusLabel = (status: string) =>
+    status === "REFUNDED"
+      ? "Refunded"
+      : status === "CANCELLED"
+        ? "Cancelled"
+        : isFree
+          ? "Registered"
+          : "Paid";
   const heading = isFree
     ? "Open registrations"
     : isWorkshop
@@ -69,11 +80,17 @@ export function BookingsScreen({
       ? "All workshops"
       : "All shows";
   const itemColumnLabel = isFree ? "Event" : isWorkshop ? "Workshop" : "Show";
-  const emptyText = isFree
-    ? "No open-for-all registrations yet."
-    : isWorkshop
-      ? "No paid workshop bookings yet."
-      : "No paid bookings yet.";
+  const emptyText = searching
+    ? "No bookings match that search."
+    : bookingStatus === "REFUNDED"
+      ? "No refunded bookings."
+      : bookingStatus === "CANCELLED"
+        ? "No cancelled tickets."
+        : isFree
+          ? "No open-for-all registrations yet."
+          : isWorkshop
+            ? "No paid workshop bookings yet."
+            : "No paid bookings yet.";
 
   useEffect(() => {
     api<{ data: SessionOption[] }>("/sessions?limit=50", { token })
@@ -92,11 +109,11 @@ export function BookingsScreen({
     const query = new URLSearchParams({
       page: String(page),
       limit: String(pageSize),
-      bookingStatus: "CONFIRMED",
       bookingMode: mode,
     });
+    if (!searching || isFree) query.set("bookingStatus", bookingStatus);
     if (sessionId) query.set("eventSessionId", sessionId);
-    if (search.trim()) query.set("search", search.trim());
+    if (searching) query.set("search", search.trim());
     const load = () => {
       api<{
         data: BookingRow[];
@@ -124,7 +141,7 @@ export function BookingsScreen({
       cancel = true;
       window.clearTimeout(handle);
     };
-  }, [search, token, mode, sessionId, page]);
+  }, [search, searching, token, mode, sessionId, page, bookingStatus, isFree]);
 
   async function exportToExcel() {
     setExporting(true);
@@ -138,11 +155,11 @@ export function BookingsScreen({
         const query = new URLSearchParams({
           page: String(currentPage),
           limit: String(exportLimit),
-          bookingStatus: "CONFIRMED",
           bookingMode: mode,
         });
+        if (!searching || isFree) query.set("bookingStatus", bookingStatus);
         if (sessionId) query.set("eventSessionId", sessionId);
-        if (search.trim()) query.set("search", search.trim());
+        if (searching) query.set("search", search.trim());
         const result = await api<{
           data: BookingRow[];
           meta?: { totalPages: number };
@@ -184,7 +201,7 @@ export function BookingsScreen({
           row.session.startAt ? when(row.session.startAt) : "",
           seats,
           String(row.quantity),
-          isFree ? "Registered" : "Paid",
+          statusLabel(row.bookingStatus),
           isFree ? "0" : String(row.totalAmount),
           when(row.bookedAt ?? row.createdAt),
         ];
@@ -201,7 +218,9 @@ export function BookingsScreen({
       const slug = isFree ? "open-registrations" : isWorkshop ? "workshop-bookings" : "bookings";
       const a = document.createElement("a");
       a.href = url;
-      a.download = `rasa-${slug}-${stamp}.xls`;
+      a.download = `rasa-${slug}${
+        searching ? "" : bookingStatus === "REFUNDED" ? "-refunded" : bookingStatus === "CANCELLED" ? "-cancelled" : ""
+      }-${stamp}.xls`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -238,6 +257,22 @@ export function BookingsScreen({
               </option>
             ))}
           </select>
+          {isFree ? null : (
+            <select
+              className={`${fieldClass} !w-auto shrink-0`}
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as "CONFIRMED" | "REFUNDED" | "CANCELLED");
+                setPage(1);
+                setError("");
+              }}
+              aria-label="Filter by status"
+            >
+              <option value="CONFIRMED">Paid</option>
+              <option value="REFUNDED">Refunded</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          )}
           <button
             type="button"
             className={quietButtonClass}
@@ -276,7 +311,17 @@ export function BookingsScreen({
                   {row.session.event.title}
                   <p className="text-xs text-muted">{row.session.sessionName}</p>
                 </td>
-                <td className="px-3 py-2">{isFree ? "Registered" : "Paid"}</td>
+                <td className="px-3 py-2">
+                  {row.bookingStatus === "REFUNDED" || row.bookingStatus === "CANCELLED" ? (
+                    <span
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(row.bookingStatus)}`}
+                    >
+                      {statusLabel(row.bookingStatus)}
+                    </span>
+                  ) : (
+                    statusLabel(row.bookingStatus)
+                  )}
+                </td>
                 <td className="px-3 py-2">
                   {isFree ? "Free" : inr(row.totalAmount)}
                   <p className="text-xs text-muted">{row.quantity}</p>

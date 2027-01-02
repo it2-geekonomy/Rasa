@@ -35,6 +35,8 @@ export const PROGRAMME_WORKSHOP_SLUG: Record<string, string> = {
   u5: "bharatanatyam-dikshitar-kriti",
   u6: "carving-rhythm-linocut",
   u7: "fusion-culinary-exploration",
+  /** Clubbed Amphitheatre ticket: Discussion + Nritya Naada @ ₹499 (book from u8; u9 is included) */
+  u8: "interactive-discussion-mahabharata",
 };
 
 /** Free-entry programme items that still take registration. */
@@ -44,10 +46,19 @@ export const PROGRAMME_REGISTRATION_SLUG: Record<string, string> = {
   s13: "swasti-gallery-art-exhibition",
   u2: "organic-food-breakfast",
   u3: "talk-active-health-longevity",
-  u8: "interactive-discussion-mahabharata",
-  u9: "nritya-naada",
   u12: "meet-the-rasa-artists",
 };
+
+const CATALOG_ID_TO_SLUG: Record<string, string> = {
+  ...PROGRAMME_TICKET_SLUG,
+  ...PROGRAMME_WORKSHOP_SLUG,
+  ...PROGRAMME_REGISTRATION_SLUG,
+};
+
+/** Public slug for GA4 `item_id` (programme catalogue ids). */
+export function eventSlugFromCatalogId(eventId: string): string | undefined {
+  return CATALOG_ID_TO_SLUG[eventId];
+}
 
 /** Workshop WhatsApp contact numbers keyed by workshop slug. */
 export const WORKSHOP_WHATSAPP_BY_SLUG: Record<string, string> = {

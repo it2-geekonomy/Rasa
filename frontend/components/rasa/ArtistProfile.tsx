@@ -15,7 +15,7 @@ import { wrapTight, lnk, lab } from "@/lib/rasa/ui";
 import { RasaImage } from "./RasaImage";
 import { ContactRow } from "./ContactRow";
 
-type Props = { id: string };
+type Props = { id: string; section?: "artist" | "team" };
 
 const WIDE_IMGS = new Set([
   "vk-1",
@@ -44,28 +44,39 @@ const sessionWhen = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
-export function ArtistProfile({ id }: Props) {
+export function ArtistProfile({ id, section = "artist" }: Props) {
+  const isTeam = section === "team";
+  const backHref = isTeam ? "/team" : "/artists";
+  const backLabel = isTeam ? "← Festival team" : "← All artists";
+  const allLabel = isTeam ? "All team" : "All artists";
   const local = byArtistId(id);
   const [live, setLive] = useState<PublicArtist | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancel = false;
+    setLoaded(false);
     fetchPublicArtistBySlug(id)
       .then((data) => {
         if (!cancel) setLive(data);
       })
-      .catch(() => null);
+      .catch(() => {
+        if (!cancel) setLive(null);
+      })
+      .finally(() => {
+        if (!cancel) setLoaded(true);
+      });
     return () => {
       cancel = true;
     };
   }, [id]);
 
   const a = local ?? ARTISTS[0];
-  const name = live?.name ?? local?.n ?? a.n;
-  const role = live?.designation ?? local?.r ?? a.r;
+  const name = live?.name ?? local?.n ?? "";
+  const role = live?.designation ?? local?.r ?? "";
   const bio = live?.biography
     ? live.biography.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-    : (local?.bio ?? a.bio);
+    : (local?.bio ?? []);
   const contact = live?.socialLinks
     ? {
         ig: live.socialLinks.ig ?? local?.ct?.ig,
@@ -111,11 +122,19 @@ export function ArtistProfile({ id }: Props) {
   const showGallery = useLiveMedia ? liveGalleryImgs.length > 0 : localGalleryKeys.length > 0;
   const objectPos = local?.pos || "50% 30%";
 
+  if (!local && !live) {
+    return (
+      <div className={wrapTight}>
+        <p className="py-16 text-muted">{loaded ? "Profile not found." : "Loading profile…"}</p>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="bg-plum text-white py-11 max-md:py-7">
         <div className="mx-auto max-w-[1240px] px-6 max-md:px-4">
-          <ArtistHero name={name} role={role} />
+          <ArtistHero name={name} role={role} backHref={backHref} backLabel={backLabel} />
         </div>
       </div>
 
@@ -278,8 +297,8 @@ export function ArtistProfile({ id }: Props) {
         ) : null}
 
         <p className="mt-3.5 text-[0.9rem] text-muted">
-          <Link href="/artists" className={lnk}>
-            All artists
+          <Link href={backHref} className={lnk}>
+            {allLabel}
           </Link>
         </p>
       </div>
@@ -341,12 +360,22 @@ function PortraitImage({
   return <PhotoPlaceholder />;
 }
 
-function ArtistHero({ name, role }: { name: string; role: string }) {
+function ArtistHero({
+  name,
+  role,
+  backHref,
+  backLabel,
+}: {
+  name: string;
+  role: string;
+  backHref: string;
+  backLabel: string;
+}) {
   return (
     <>
       <div className={`${lab} text-[#f2c9d0]`}>
-        <Link href="/artists" className="no-underline">
-          ← All artists
+        <Link href={backHref} className="no-underline">
+          {backLabel}
         </Link>
       </div>
       <h1 className="font-display text-[clamp(2rem,5vw,3.2rem)] font-semibold text-white">{name}</h1>

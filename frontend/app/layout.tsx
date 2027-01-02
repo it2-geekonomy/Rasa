@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
+import { AnalyticsGuardScript } from "@/components/rasa/AnalyticsGuardScript";
+import { ClarityHeadScript } from "@/components/rasa/ClarityHeadScript";
 import { Providers } from "@/components/rasa/Providers";
 import { SiteFrame } from "@/components/rasa/SiteFrame";
 import { getSiteOrigin, rasaSeo } from "@/lib/rasa/metadata";
@@ -30,26 +31,14 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <Script
-          id="gtm-loader"
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-M8KKSX3F"
-          strategy="beforeInteractive"
-        />
-        <Script
-          id="gtm-datalayer"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`,
-          }}
-        />
+        <ClarityHeadScript />
       </head>
       <body className="flex min-h-dvh flex-col font-body text-ink antialiased">
+        <AnalyticsGuardScript />
         <Suspense fallback={null}>
           <Providers>
             <SiteFrame>{children}</SiteFrame>

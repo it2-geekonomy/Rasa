@@ -8,6 +8,7 @@ import { BookingSeatSheet } from "@/components/rasa/booking/BookingSeatSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { PlanSidebar } from "@/components/rasa/PlanSidebar";
 import { PROGRAMME_TICKET_SLUG } from "@/lib/rasa/booking-events";
+import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { FUSION_INCLUDED_EVENT_IDS, useBookingCart } from "@/contexts/booking-cart-context";
 import { publicApi } from "@/lib/public-api";
 import { btn, card, lab, wrapTight } from "@/lib/rasa/ui";
@@ -80,7 +81,7 @@ export function BookingLive() {
   const searchParams = useSearchParams();
   const requestedSession = searchParams.get("session");
   const requestedEvent = searchParams.get("event");
-  const autoOpened = useRef(false);
+  const lastHandledQuery = useRef<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +113,15 @@ export function BookingLive() {
         }
         next.sort((a, b) => a.session.startAt.localeCompare(b.session.startAt));
         setOffers(next);
+        if (next.length) {
+          ga4ViewItemList(
+            "auditorium_tickets",
+            "Auditorium seat-based shows",
+            next.map((o) =>
+              ga4ItemFromEventId(o.catalogId, { price: Number(o.session.price ?? 0), quantity: 1 }),
+            ),
+          );
+        }
       })
       .catch((caught) => {
         if (!cancel) setError(caught instanceof Error ? caught.message : "Could not load shows");
@@ -125,16 +135,38 @@ export function BookingLive() {
   }, []);
 
   useEffect(() => {
-    if (autoOpened.current || (!requestedSession && !requestedEvent) || offers.length === 0) return;
+    if (!requestedSession && !requestedEvent) {
+      lastHandledQuery.current = null;
+      return;
+    }
+    if (offers.length === 0) return;
+    const queryKey = `${requestedSession ?? ""}|${requestedEvent ?? ""}`;
+    if (lastHandledQuery.current === queryKey) return;
     const match = offers.find(
       (item) =>
         (requestedSession && item.session.id === requestedSession) ||
         (requestedEvent && (item.catalogId === requestedEvent || item.slug === requestedEvent)),
     );
     if (!match) return;
-    autoOpened.current = true;
+    lastHandledQuery.current = queryKey;
     setActiveCatalogId(match.catalogId);
   }, [requestedSession, requestedEvent, offers]);
+
+  useEffect(() => {
+    function onOpenShow(ev: Event) {
+      const eventId = (ev as CustomEvent<{ eventId?: string }>).detail?.eventId;
+      if (!eventId) return;
+      const match = offers.find(
+        (item) => item.catalogId === eventId || item.slug === eventId,
+      );
+      if (!match) return;
+      ev.preventDefault();
+      setCartOpen(false);
+      setActiveCatalogId(match.catalogId);
+    }
+    window.addEventListener("rasa:open-show", onOpenShow);
+    return () => window.removeEventListener("rasa:open-show", onOpenShow);
+  }, [offers]);
 
   const sessionByCatalogId = useMemo(() => {
     const map = new Map<string, string>();
@@ -162,8 +194,6 @@ export function BookingLive() {
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-6">
-          <TicketLookup onFound={(found) => setLookupPass(found)} />
-
           {loading ? <p className="text-muted">Loading shows…</p> : null}
           {!loading && offers.length === 0 ? (
             <p className="text-muted">No auditorium shows are published yet.</p>
@@ -185,7 +215,18 @@ export function BookingLive() {
                 <button
                   key={item.session.id}
                   type="button"
-                  onClick={() => setActiveCatalogId(item.catalogId)}
+                  onClick={() => {
+                    ga4SelectItem(
+                      ga4ItemFromEventId(item.catalogId, {
+                        price: Number(item.session.price ?? 0),
+                        quantity: 1,
+                      }),
+                      "auditorium_tickets",
+                      "Auditorium seat-based shows",
+                      { eventSlug: item.slug },
+                    );
+                    setActiveCatalogId(item.catalogId);
+                  }}
                   className="group relative h-full w-full text-left [perspective:1200px] focus:outline-none"
                 >
                   <div
@@ -248,6 +289,8 @@ export function BookingLive() {
               );
             })}
           </div>
+
+          <TicketLookup onFound={(found) => setLookupPass(found)} />
         </section>
 
         <PlanSidebar
@@ -259,6 +302,11 @@ export function BookingLive() {
       <BookingSeatSheet
         eventId={activeCatalogId}
         sessionId={activeCatalogId ? sessionByCatalogId.get(activeCatalogId) ?? null : null}
+        eventSlug={
+          activeCatalogId
+            ? offers.find((o) => o.catalogId === activeCatalogId)?.slug
+            : undefined
+        }
         onClose={() => {
           setActiveCatalogId(null);
           if (requestedSession || requestedEvent) {

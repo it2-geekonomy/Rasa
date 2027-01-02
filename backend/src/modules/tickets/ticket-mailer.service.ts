@@ -1,8 +1,12 @@
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import QRCode = require('qrcode');
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { buildTicketPdfBuffer } from './ticket-pdf.builder';
+import { qrDataUrl, qrPayload } from './ticket-qr';
 
 const passInclude = {
   tickets: {
@@ -157,14 +161,7 @@ export class TicketMailer {
   }
 }
 
-export function qrPayload(token: string, siteUrl?: string) {
-  const base = (siteUrl ?? process.env.PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
-  return `${base}/ticket/${token}`;
-}
-
-export async function qrDataUrl(token: string, siteUrl?: string) {
-  return QRCode.toDataURL(qrPayload(token, siteUrl), { width: 360, margin: 1, errorCorrectionLevel: 'M' });
-}
+export { qrDataUrl, qrPayload };
 
 async function sendGroupedTicketEmail(
   bookings: PassBooking[],
@@ -187,6 +184,9 @@ async function sendGroupedTicketEmail(
   );
   const refs = bookings.map((b) => b.bookingReference).join(' · ');
   const primary = bookings[0];
+  const pdfBuffer = await buildTicketPdfBuffer(bookings, options.siteUrl);
+  const pdfFilename = `RASA-Tickets-${primary.bookingReference}.pdf`;
+  const itineraryPng = loadItineraryPng();
   const response = await fetchWithRetry('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -198,12 +198,25 @@ async function sendGroupedTicketEmail(
       to: [primary.customerEmail],
       subject: `Your RASA ${categoryLabel} ${allTickets.length === 1 ? 'ticket' : 'tickets'}: ${primary.session.event.title} · ${refs}`,
       html: groupedEmailHtml(bookings, categoryLabel),
-      attachments: images.map((item) => ({
-        filename: `${item.ticket.ticketNumber}.png`,
-        content: item.png.toString('base64'),
-        content_type: 'image/png',
-        content_id: item.ticket.ticketNumber,
-      })),
+      attachments: [
+        ...images.map((item) => ({
+          filename: `${item.ticket.ticketNumber}.png`,
+          content: item.png.toString('base64'),
+          content_type: 'image/png',
+          content_id: item.ticket.ticketNumber,
+        })),
+        {
+          filename: 'RASA-2027-Itinerary.png',
+          content: itineraryPng.toString('base64'),
+          content_type: 'image/png',
+          content_id: 'rasa-itinerary',
+        },
+        {
+          filename: pdfFilename,
+          content: pdfBuffer.toString('base64'),
+          content_type: 'application/pdf',
+        },
+      ],
     }),
   });
   if (!response.ok) {
@@ -318,10 +331,16 @@ function groupedEmailHtml(bookings: PassBooking[], categoryLabel: string) {
           </p>
         </div>
         ${cards}
-        ${festivalItineraryHtml({
-          siteUrl: (process.env.PUBLIC_SITE_URL ?? 'https://rasafestival.com').replace(/\/+$/, ''),
-          bookedTitles: bookings.map((b) => b.session.event.title),
-        })}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-collapse:separate;border-spacing:0;border:1px solid #d9c7dc;border-radius:16px;overflow:hidden;background:#ffffff;">
+          <tr>
+            <td style="padding:0;">
+              <img src="cid:rasa-itinerary" alt="RASA 2027 itinerary, 8–10 January 2027" width="600" style="display:block;width:100%;height:auto;border:0;" />
+            </td>
+          </tr>
+        </table>
+        <p style="margin:12px 0 0;text-align:center;font-size:12px;color:#7a6880;">
+          Your ticket PDF is attached. The festival itinerary is the last page.
+        </p>
         <p style="margin:16px 0 0;text-align:center;font-size:12px;color:#7a6880;">
           RASA Festival · 8–10 January 2027 · Prestige Centre for Performing Arts, Bengaluru
         </p>
@@ -329,131 +348,18 @@ function groupedEmailHtml(bookings: PassBooking[], categoryLabel: string) {
     </div>`;
 }
 
-/** Keep in sync with frontend TicketPasses FESTIVAL_ITINERARY (PDF + UI). */
-function festivalItineraryHtml(options: { siteUrl: string; bookedTitles: string[] }) {
-  const days: Array<{
-    day: string;
-    tag: string;
-    bg: string;
-    heading: string;
-    tagBg: string;
-    tagColor: string;
-    timeColor: string;
-    items: Array<[string, string, string[]]>;
-  }> = [
-    {
-      day: 'Friday, 8 January 2027',
-      tag: 'Opening Day',
-      bg: '#f3dce0',
-      heading: '#7a1728',
-      tagBg: '#e5bdc4',
-      tagColor: '#7a1728',
-      timeColor: '#7a1728',
-      items: [
-        ['4:30 PM – 6:00 PM', 'Inauguration & Dance Performances by Upcoming Artists · Amphitheatre (Open for All)', ['inauguration']],
-        ['4:30 PM onwards', 'TANDAV Art Show by Artist Bhagya Ajaikumar · Welcome Area (Open for All)', ['tandav']],
-        ['6:30 PM onwards', 'Three Forces, One Stage and Agam Band · Auditorium', ['three forces', 'agam']],
-      ],
-    },
-    {
-      day: 'Saturday, 9 January 2027',
-      tag: 'Music & Dance',
-      bg: '#ffffff',
-      heading: '#3f1441',
-      tagBg: '#f5ecf6',
-      tagColor: '#3f1441',
-      timeColor: '#3f1441',
-      items: [
-        ['10:00 AM – 4:00 PM', 'Workshops & Wellness: Kolu (Kalaripayattu), Salsa, Jive, Sound Healing, Drumming & Yoga Raaga · Studio / Banquet Hall', ['kolu', 'kalaripayattu', 'salsa', 'jive', 'sound healing', 'drumming', 'yoga raaga']],
-        ['3:30 PM – 5:45 PM', 'A Kathak Performance and Khechara Academy of Bharatanatyam · Auditorium', ['kathak', 'khechara']],
-        ['5:00 PM onwards', 'Art Exhibition by Swasti Gallery · Banquet Hall (Open for All)', ['swasti']],
-        ['5:45 PM – 7:35 PM', 'Dance Alchemy and Sri Nimishambha School of Dance · Auditorium', ['dance alchemy', 'nimishambha']],
-        ['7:45 PM onwards', 'Fusion Express · Auditorium', ['fusion express']],
-      ],
-    },
-    {
-      day: 'Sunday, 10 January 2027',
-      tag: 'Fusion & Finale',
-      bg: '#eadced',
-      heading: '#3f1441',
-      tagBg: '#d9c1df',
-      tagColor: '#3f1441',
-      timeColor: '#3f1441',
-      items: [
-        ['7:15 AM onwards', 'Wellness Morning: Dance Fitness Marathon & Organic Food Breakfast · Amphitheatre / Banquet Hall', ['dance fitness', 'organic', 'breakfast']],
-        ['8:30 AM – 9:30 AM', 'Talk on Active Health and Longevity · Amphitheatre (Open for All)', ['active health', 'longevity']],
-        ['10:00 AM – 6:00 PM', 'Workshops: Meipadam, Bharatanatyam, Carving Rhythm (Linocut) & Culinary Exploration', ['meipadam', 'dikshitar', 'bharatanatyam workshop', 'carving rhythm', 'linocut', 'culinary']],
-        ['4:30 PM – 6:00 PM', 'Interactive Discussion on Mahabharata · Amphitheatre (Open for All)', ['interactive discussion']],
-        ['6:00 PM onwards', 'Nritya Naada · Amphitheatre (Open for All)', ['nritya naada']],
-        ['7:00 PM onwards', "The Warrior's Path and Mahabharata: A Mirror to Humanity · Auditorium", ["warrior's path", 'mirror to humanity']],
-        ['Post-show', 'Meet the RASA Artists · Amphitheatre (Open for All)', ['meet the rasa artists']],
-      ],
-    },
+function loadItineraryPng(): Buffer {
+  const candidates = [
+    join(process.cwd(), 'assets', 'RASA-2027-Itinerary.png'),
+    join(process.cwd(), 'backend', 'assets', 'RASA-2027-Itinerary.png'),
+    join(__dirname, '..', '..', '..', 'assets', 'RASA-2027-Itinerary.png'),
+    join(__dirname, '..', '..', '..', '..', 'assets', 'RASA-2027-Itinerary.png'),
   ];
-
-  const normalizedTitles = options.bookedTitles.map((t) => t.toLowerCase());
-  const isBooked = (keywords: string[]) =>
-    keywords.some((kw) => normalizedTitles.some((title) => title.includes(kw)));
-
-  const blocks = days
-    .map(
-      (d) => `
-      <tr>
-        <td style="padding:14px 18px 10px;background:${d.bg};border-top:1px solid #eadfeb;">
-          <div style="font-family:Georgia,serif;font-size:15px;font-weight:700;color:${d.heading};">
-            ${escapeHtml(d.day)}
-            <span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:${d.tagBg};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${d.tagColor};">${escapeHtml(d.tag)}</span>
-          </div>
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;border-collapse:collapse;">
-            ${d.items
-              .map(([time, desc, keywords]) => {
-                const highlighted = isBooked(keywords);
-                const rowBg = highlighted ? 'background:#fef9c3;border:1px solid #fcd34d;border-left:3px solid #8f2536;' : '';
-                const timeColor = highlighted ? '#8f2536' : d.timeColor;
-                const descWeight = highlighted ? 'font-weight:600;color:#3f1441;' : 'color:#2e1c30;';
-                const bookedBadge = highlighted
-                  ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#8f2536;color:#ffffff;font-size:9px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;vertical-align:middle;">Booked</span>`
-                  : '';
-                return `
-              <tr>
-                <td colspan="2" style="padding:4px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${rowBg}border-radius:8px;">
-                    <tr>
-                      <td width="128" style="padding:6px 10px 6px ${highlighted ? '10px' : '0'};vertical-align:top;font-size:12px;font-weight:700;color:${timeColor};white-space:nowrap;">${escapeHtml(time)}</td>
-                      <td style="padding:6px ${highlighted ? '10px' : '0'} 6px 0;vertical-align:top;font-size:12px;line-height:1.45;${descWeight}">${escapeHtml(desc)}${bookedBadge}</td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>`;
-              })
-              .join('')}
-          </table>
-        </td>
-      </tr>`,
-    )
-    .join('');
-
-  const logoUrl = `${options.siteUrl}/images/logo-white.png`;
-
-  return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-collapse:separate;border-spacing:0;border:1px solid #d9c7dc;border-radius:16px;overflow:hidden;background:#ffffff;">
-      <tr>
-        <td style="background:#3f1441;padding:14px 18px;color:#ffffff;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
-            <tr>
-              <td style="vertical-align:middle;">
-                <img src="${escapeHtml(logoUrl)}" alt="RASA Festival" width="96" height="48" style="display:inline-block;vertical-align:middle;height:40px;width:auto;margin-right:10px;" />
-                <span style="display:inline-block;vertical-align:middle;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,215,122,0.4);background:rgba(255,255,255,0.1);font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#ffd77a;">Itinerary</span>
-              </td>
-              <td style="vertical-align:middle;text-align:right;font-family:Georgia,serif;font-size:13px;font-weight:700;line-height:1.35;color:#ffffff;">
-                RASA 2027<br />8–10 January<br />PCPA, Bengaluru
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-      ${blocks}
-    </table>`;
+  for (const file of candidates) {
+    if (!existsSync(file)) continue;
+    return readFileSync(file);
+  }
+  throw new Error('Festival itinerary image is missing');
 }
 
 function escapeHtml(value: string) {

@@ -14,7 +14,7 @@ type ArtistDetail = {
   designation: string | null;
   biography: string | null;
   profileImage: string | null;
-  socialLinks: Record<string, string | undefined> | null;
+  socialLinks: Record<string, string | boolean | undefined> | null;
   isActive: boolean;
   photos: { id: string; imageUrl: string }[];
 };
@@ -37,6 +37,7 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
     em: "",
     ph: "",
     isActive: true,
+    listedOnArtistsPage: true,
     photoUrls: [] as string[],
   });
 
@@ -46,18 +47,19 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
       .then((result) => {
         const a = result.data;
         const links = a.socialLinks ?? {};
-        const { ig, web, em, ph, ...rest } = links;
+        const { ig, web, em, ph, listedOnArtistsPage, ...rest } = links;
         setExtraSocial(rest);
         setForm({
           name: a.name,
           designation: a.designation ?? "",
           biography: a.biography ?? "",
           profileImage: a.profileImage ?? "",
-          ig: ig ?? "",
-          web: web ?? "",
-          em: em ?? "",
-          ph: ph ?? "",
+          ig: typeof ig === "string" ? ig : "",
+          web: typeof web === "string" ? web : "",
+          em: typeof em === "string" ? em : "",
+          ph: typeof ph === "string" ? ph : "",
           isActive: a.isActive,
+          listedOnArtistsPage: listedOnArtistsPage !== false,
           photoUrls: a.photos.map((p) => p.imageUrl),
         });
         setReady(true);
@@ -75,6 +77,7 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
       ...(form.web.trim() ? { web: form.web.trim() } : {}),
       ...(form.em.trim() ? { em: form.em.trim() } : {}),
       ...(form.ph.trim() ? { ph: form.ph.trim() } : {}),
+      listedOnArtistsPage: form.listedOnArtistsPage,
     };
     const body = {
       name: form.name,
@@ -206,6 +209,18 @@ export function ArtistFormScreen({ artistId }: { artistId?: string }) {
             />
             Active artist
           </label>
+          <label className="flex items-center gap-2 py-1 text-sm text-ink md:col-span-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-plum"
+              checked={form.listedOnArtistsPage}
+              onChange={(event) => setForm({ ...form, listedOnArtistsPage: event.target.checked })}
+            />
+            Show on Artists page
+          </label>
+          <p className="text-xs text-muted md:col-span-2">
+            Uncheck this for a team profile. The page stays under Team, and linked events still show the name.
+          </p>
           <div className="md:col-span-2">
             <GalleryUploadField
               label="Gallery photos"

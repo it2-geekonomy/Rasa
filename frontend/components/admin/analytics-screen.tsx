@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, clearAdminApiCache } from "@/lib/admin/api";
 import { useAdmin } from "./admin-gate";
+import { TopEventsEngagementPanel, TopPagesEngagementPanel } from "./analytics-engagement";
 import { Notice, Panel, primaryButtonClass, quietButtonClass } from "./ui";
 
 type RangeKey = "today" | "7d" | "28d" | "90d";
@@ -51,6 +52,16 @@ type Ga4Payload = {
     averageSessionDuration: number;
     bounceRate: number;
   }>;
+  pagesAndScreens?: Array<{
+    pagePath: string;
+    activeUsers: number;
+    screenPageViews: number;
+  }>;
+  topEvents?: Array<{
+    eventName: string;
+    totalUsers: number;
+    eventCount: number;
+  }>;
   channels?: Array<{
     channel: string;
     sessions: number;
@@ -67,6 +78,29 @@ type Ga4Payload = {
     country: string;
     activeUsers: number;
     sessions: number;
+  }>;
+  bookingFunnel?: Array<{
+    eventName: string;
+    count: number;
+    realtimeCount: number;
+  }>;
+  itemFunnel?: Array<{
+    itemId: string;
+    itemName: string;
+    clicked: number;
+    viewed: number;
+    addedToCart: number;
+    checkedOut: number;
+    purchased: number;
+    revenue: number;
+  }>;
+  eventUrlFunnel?: Array<{
+    slug: string;
+    opened: number;
+    checkout: number;
+    payment: number;
+    completed: number;
+    users: number;
   }>;
 };
 
@@ -100,23 +134,29 @@ function fmtShortDate(iso: string) {
 
 export function AnalyticsScreen() {
   const { token } = useAdmin();
-  const [range, setRange] = useState<RangeKey>("28d");
+  const [range, setRange] = useState<RangeKey>("today");
   const [data, setData] = useState<Ga4Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
+  const fetchReport = useCallback(
+    async (selectedRange: RangeKey, forceRefresh = false) => {
+      if (forceRefresh) clearAdminApiCache();
+      const qs = `range=${selectedRange}${forceRefresh ? "&refresh=1" : ""}`;
+      return api<{ data: Ga4Payload }>(`/admin/analytics/ga4?${qs}`, {
+        token,
+        fresh: forceRefresh,
+      });
+    },
+    [token],
+  );
 
   const load = useCallback(
     async (selectedRange: RangeKey, forceRefresh = false) => {
       setLoading(true);
       setError("");
       try {
-        if (forceRefresh) clearAdminApiCache();
-        const qs = `range=${selectedRange}${forceRefresh ? "&refresh=1" : ""}`;
-        const res = await api<{ data: Ga4Payload }>(`/admin/analytics/ga4?${qs}`, {
-          token,
-          fresh: forceRefresh,
-        });
+        const res = await fetchReport(selectedRange, forceRefresh);
         setData(res.data);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Could not load analytics data");
@@ -124,12 +164,35 @@ export function AnalyticsScreen() {
         setLoading(false);
       }
     },
-    [token],
+    [fetchReport],
   );
 
   useEffect(() => {
-    void load(range, false);
-  }, [range, load]);
+    let cancelled = false;
+    void fetchReport(range, false)
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        setData(res.data);
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        setError(caught instanceof Error ? caught.message : "Could not load analytics data");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, fetchReport]);
+
+  const handleRangeChange = (nextRange: RangeKey) => {
+    if (nextRange === range) return;
+    setLoading(true);
+    setError("");
+    setRange(nextRange);
+  };
 
   const daily = data?.daily ?? [];
   const hasHistorical = daily.length > 0 || (data?.totals?.screenPageViews ?? 0) > 0;
@@ -194,21 +257,55 @@ export function AnalyticsScreen() {
     [data?.channels],
   );
 
+  const rangeLabel = RANGES.find((r) => r.id === range)?.label ?? range;
+
+  const pagesAndScreens = useMemo(() => {
+    const rows =
+      (data?.pagesAndScreens ?? []).length > 0
+        ? (data?.pagesAndScreens ?? [])
+        : (data?.topPages ?? []).map((p) => ({
+            pagePath: p.path,
+            activeUsers: p.activeUsers,
+            screenPageViews: p.screenPageViews,
+          }));
+    return rows.filter((r) => !r.pagePath.startsWith("/admin"));
+  }, [data?.pagesAndScreens, data?.topPages]);
+
+  const topEvents = useMemo(() => {
+    if ((data?.topEvents ?? []).length > 0) {
+      return data?.topEvents ?? [];
+    }
+    return (data?.realtime?.events ?? []).map((e) => ({
+      eventName: e.eventName,
+      totalUsers: 0,
+      eventCount: e.count,
+    }));
+  }, [data?.topEvents, data?.realtime?.events]);
+
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-lab text-xs tracking-[0.16em] text-muted uppercase">
-            Google Analytics 4 · {data?.gtmContainerId ?? "GTM-M8KKSX3F"}
+            Live website analytics · GA4 · {data?.gtmContainerId ?? "GTM-M8KKSX3F"}
           </p>
-          <h1 className="font-display text-3xl text-plum">Traffic &amp; GA4 Analytics</h1>
+          <h1 className="font-display text-3xl text-plum">Website insights</h1>
           {data?.propertyId ? (
             <p className="mt-0.5 text-xs text-muted">
-              GA4 Property {data.propertyId} · Updated{" "}
+              Property {data.propertyId} · {rangeLabel} · Updated{" "}
               {new Date(data.fetchedAt).toLocaleTimeString("en-IN", {
                 hour: "numeric",
                 minute: "2-digit",
               })}
+              {" · "}
+              <a
+                href={`https://analytics.google.com/analytics/web/#/p${data.propertyId}/reports/explorer`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-plum underline"
+              >
+                Open in GA4
+              </a>
             </p>
           ) : null}
         </div>
@@ -219,7 +316,7 @@ export function AnalyticsScreen() {
               <button
                 key={r.id}
                 type="button"
-                onClick={() => setRange(r.id)}
+                onClick={() => handleRangeChange(r.id)}
                 className={`rounded-[9px] px-3 py-1.5 font-medium transition ${
                   range === r.id ? "bg-plum text-white" : "text-muted hover:text-plum"
                 }`}
@@ -316,31 +413,44 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
       {data?.configured && data.totals ? (
         <>
           {/* Realtime bar */}
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-rasa border border-emerald-200 bg-white px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className="relative flex size-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-emerald-600" />
-              </span>
-              <span className="text-sm font-medium text-plum">
-                <strong className="font-display text-lg text-emerald-700 tabular-nums">
-                  {fmtNum(data.realtime?.activeUsers ?? 0)}
-                </strong>{" "}
-                active visitors right now
-              </span>
-            </div>
-            {data.realtime?.activePages.length ? (
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {data.realtime.activePages.slice(0, 4).map((p) => (
-                  <span
-                    key={p.page}
-                    className="rounded-full border border-line bg-tint px-2.5 py-0.5 text-plum"
-                  >
-                    {p.page} · <strong>{p.activeUsers}</strong>
-                  </span>
-                ))}
+          <section className="overflow-hidden rounded-rasa border border-emerald-200/90 bg-gradient-to-r from-white via-emerald-50/40 to-white px-4 py-4 md:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="relative flex size-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                  <span className="relative inline-flex size-3 rounded-full bg-emerald-600 ring-4 ring-emerald-100" />
+                </span>
+                <div>
+                  <p className="font-lab text-[11px] font-semibold tracking-wider text-emerald-800 uppercase">
+                    Live right now
+                  </p>
+                  <p className="text-sm text-plum">
+                    <strong className="font-display text-2xl text-emerald-700 tabular-nums">
+                      {fmtNum(data.realtime?.activeUsers ?? 0)}
+                    </strong>{" "}
+                    people on the site
+                  </p>
+                </div>
               </div>
-            ) : null}
+              {data.realtime?.activePages.length ? (
+                <div className="min-w-0 flex-1 md:max-w-[55%]">
+                  <p className="mb-1.5 text-[10px] font-medium tracking-wide text-muted uppercase">
+                    Current pages
+                  </p>
+                  <ul className="grid gap-1">
+                    {data.realtime.activePages.slice(0, 6).map((p) => (
+                      <li
+                        key={p.page}
+                        className="font-mono text-[11px] leading-snug break-all text-plum"
+                      >
+                        {p.page}{" "}
+                        <span className="tabular-nums text-emerald-700">· {p.activeUsers}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
           </section>
 
           {/* KPI cards */}
@@ -389,8 +499,7 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             />
           </div>
 
-          {/* Traffic Chart (Daily History or Live 30m Timeline) */}
-          <Panel title={hasHistorical ? "Daily Traffic" : "Live Activity (Last 30 Minutes)"}>
+          <Panel title={hasHistorical ? "Visits over time" : "Live activity (last 30 minutes)"}>
             {chartPoints.length === 0 ? (
               <p className="text-sm text-muted">No traffic recorded yet.</p>
             ) : (
@@ -450,9 +559,14 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             )}
           </Panel>
 
+          <div className="grid gap-4">
+            <TopPagesEngagementPanel pages={pagesAndScreens} rangeLabel={rangeLabel} />
+            <TopEventsEngagementPanel events={topEvents} rangeLabel={rangeLabel} />
+          </div>
+
           {/* Channels + Devices + Locations */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title={hasHistorical ? "Traffic Channels" : "Live Events (Last 30 Minutes)"}>
+            <Panel title="How people find you">
               {hasHistorical && (data.channels ?? []).length > 0 ? (
                 <ul className="grid gap-2.5 text-sm">
                   {(data.channels ?? []).map((ch) => {
@@ -475,31 +589,8 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
                     );
                   })}
                 </ul>
-              ) : (data.realtime?.events ?? []).length > 0 ? (
-                <ul className="grid gap-2.5 text-sm">
-                  {(data.realtime?.events ?? []).map((ev) => {
-                    const maxEv = Math.max(
-                      1,
-                      ...(data.realtime?.events ?? []).map((x) => x.count),
-                    );
-                    const pct = Math.round((ev.count / maxEv) * 100);
-                    return (
-                      <li key={ev.eventName} className="grid gap-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-plum">
-                            {ev.eventName.replace(/_/g, " ")}
-                          </span>
-                          <span className="text-muted tabular-nums">{fmtNum(ev.count)} events</span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-tint">
-                          <div className="h-full rounded-full bg-plum" style={{ width: `${pct}%` }} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
               ) : (
-                <p className="text-sm text-muted">No channel attribution or event data yet.</p>
+                <p className="text-sm text-muted">No channel data for this range yet.</p>
               )}
             </Panel>
 
@@ -569,73 +660,6 @@ GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\
             </Panel>
           </div>
 
-          {/* Top Pages */}
-          <Panel title={hasHistorical ? "Top Pages" : "Top Pages (Live · Last 30 Minutes)"}>
-            {(data.topPages ?? []).length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-xs text-muted">
-                      <th className="py-2 pr-3 font-medium">Page</th>
-                      <th className="py-2 px-3 text-right font-medium">Views</th>
-                      <th className="py-2 px-3 text-right font-medium">Users</th>
-                      <th className="py-2 px-3 text-right font-medium">Avg. time</th>
-                      <th className="py-2 pl-3 text-right font-medium">Bounce</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {(data.topPages ?? []).map((p) => (
-                      <tr key={`${p.path}-${p.title}`}>
-                        <td className="py-2.5 pr-3">
-                          <p className="font-medium text-plum">{p.path}</p>
-                          <p className="line-clamp-1 text-xs text-muted">{p.title}</p>
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-plum tabular-nums">
-                          {fmtNum(p.screenPageViews)}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-muted tabular-nums">
-                          {fmtNum(p.activeUsers)}
-                        </td>
-                        <td className="px-3 py-2.5 text-right text-muted tabular-nums">
-                          {fmtDuration(p.averageSessionDuration)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-muted tabular-nums">
-                          {fmtPercent(p.bounceRate)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (data.realtime?.activePages ?? []).length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[460px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-xs text-muted">
-                      <th className="py-2 pr-3 font-medium">Page title</th>
-                      <th className="py-2 px-3 text-right font-medium">Views (30m)</th>
-                      <th className="py-2 pl-3 text-right font-medium">Active users</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {(data.realtime?.activePages ?? []).map((p) => (
-                      <tr key={p.page}>
-                        <td className="py-2.5 pr-3 font-medium text-plum">{p.page}</td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-plum tabular-nums">
-                          {fmtNum(p.screenPageViews)}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right text-muted tabular-nums">
-                          {fmtNum(p.activeUsers)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-sm text-muted">No page view data recorded yet.</p>
-            )}
-          </Panel>
         </>
       ) : null}
     </div>
@@ -652,10 +676,10 @@ function MetricCard({
   muted?: boolean;
 }) {
   return (
-    <div className="rounded-rasa border border-line bg-white p-3.5">
-      <p className="text-xs text-muted">{label}</p>
+    <div className="rounded-rasa border border-line bg-gradient-to-br from-white to-tint/50 p-3.5 shadow-xs">
+      <p className="text-[11px] font-medium tracking-wide text-muted uppercase">{label}</p>
       <p
-        className={`mt-1 font-display tabular-nums ${
+        className={`mt-1.5 font-display tabular-nums ${
           muted ? "text-base text-muted" : "text-2xl text-plum"
         }`}
       >

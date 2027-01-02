@@ -14,7 +14,9 @@ import { WhatsAppIconLink } from "@/components/rasa/WhatsAppIconLink";
 import { parseBannerImages } from "@/lib/rasa/banner-images";
 import { formatInr } from "@/lib/rasa/booking-pricing";
 import type { DayId } from "@/lib/rasa/types";
+import { ga4ItemFromEventId, ga4SelectItem, ga4ViewItemList } from "@/lib/rasa/ga4-ecommerce";
 import { programmeBrowseHref, stashProgrammeFocus } from "@/lib/rasa/programme-link";
+import { publicProfileHref } from "@/lib/rasa/standalone-profiles";
 import { WorkshopBookingSheet } from "@/components/rasa/booking/WorkshopBookingSheet";
 import { CartCheckoutModal } from "@/components/rasa/booking/CartCheckoutModal";
 import { PlanSidebar } from "@/components/rasa/PlanSidebar";
@@ -159,6 +161,13 @@ export function WorkshopsGrid() {
 
         setComboSession(combo);
         setWorkshops(items);
+        if (items.length) {
+          ga4ViewItemList(
+            "workshops_page",
+            "Festival workshops",
+            items.map((w) => ga4ItemFromEventId(w.id, { price: w.price, quantity: 1 })),
+          );
+        }
       })
       .catch(() => null)
       .finally(() => {
@@ -274,7 +283,7 @@ export function WorkshopsGrid() {
                   {e.artists.length ? (
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
                       {e.artists.map((a) => (
-                        <Link key={a.slug} href={`/artists/${a.slug}`} className={lnk}>
+                        <Link key={a.slug} href={publicProfileHref(a.slug)} className={lnk}>
                           About {a.name}
                         </Link>
                       ))}
@@ -286,7 +295,15 @@ export function WorkshopsGrid() {
                       className={`min-h-9 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.82rem] font-bold text-white transition-colors ${
                         ticketCount > 0 ? "bg-plum hover:bg-plum/90" : "bg-burg hover:bg-burg-d"
                       }`}
-                      onClick={() => setBookingItem(e)}
+                      onClick={() => {
+                        ga4SelectItem(
+                          ga4ItemFromEventId(e.id, { price: e.price, quantity: 1 }),
+                          "workshops_page",
+                          "Festival workshops",
+                          { eventSlug: e.slug },
+                        );
+                        setBookingItem(e);
+                      }}
                     >
                       {ticketCount > 0
                         ? `In cart (${ticketCount})`

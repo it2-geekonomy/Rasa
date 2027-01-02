@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { DAYS, EV, TYPES, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
 import {
+  eventSlugFromCatalogId,
   isAuditoriumTicketEvent,
   PROGRAMME_REGISTRATION_SLUG,
   PROGRAMME_TICKET_SLUG,
@@ -18,6 +19,12 @@ import {
   programmeFilterType,
   programmeTypeForFocusId,
 } from "@/lib/rasa/programme-link";
+import {
+  ga4ItemFromFestivalEvent,
+  ga4SelectItem,
+  ga4ViewItem,
+  ga4ViewItemList,
+} from "@/lib/rasa/ga4-ecommerce";
 import type { DayId, FestivalEvent } from "@/lib/rasa/types";
 import { wrapTight } from "@/lib/rasa/ui";
 import { publicApi } from "@/lib/public-api";
@@ -52,12 +59,25 @@ type PublishedEventRow = {
   }>;
   artists: Array<{
     role: string | null;
+    sortOrder: number;
     artist: {
       id: string;
       slug: string;
       name: string;
       designation: string | null;
       profileImage: string | null;
+    };
+  }>;
+  teamMembers: Array<{
+    role: string | null;
+    sortOrder: number;
+    teamMember: {
+      id: string;
+      slug: string;
+      name: string;
+      pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
+      artistSlug: string | null;
+      roleLabel: string;
     };
   }>;
 };
@@ -71,7 +91,14 @@ type LiveProgrammeItem = {
   capacity: number | null;
   totalCapacity: number | null;
   bannerImage: string | null;
-  artists: Array<{ slug: string; name: string }>;
+  artists: Array<{ slug: string; name: string; sortOrder: number }>;
+  teamMembers: Array<{
+    slug: string;
+    name: string;
+    pageKind: "TEAM_PROFILE" | "ARTIST_LINK";
+    artistSlug: string | null;
+    sortOrder: number;
+  }>;
 };
 
 const SLUG_TO_CATALOG_ID: Record<string, string> = {
@@ -148,14 +175,25 @@ function toLiveProgrammeItems(rows: PublishedEventRow[]): LiveProgrammeItem[] {
       capacity: session.remaining !== undefined ? session.remaining : (session.capacity ?? null),
       totalCapacity: session.capacity ?? null,
       bannerImage: row.bannerImage,
-      artists: row.artists.map((a) => ({ slug: a.artist.slug, name: a.artist.name })),
+      artists: row.artists.map((a, index) => ({
+        slug: a.artist.slug,
+        name: a.artist.name,
+        sortOrder: a.sortOrder ?? index,
+      })),
+      teamMembers: (row.teamMembers ?? []).map((t, index) => ({
+        slug: t.teamMember.slug,
+        name: t.teamMember.name,
+        pageKind: t.teamMember.pageKind,
+        artistSlug: t.teamMember.artistSlug,
+        sortOrder: t.sortOrder ?? index,
+      })),
     });
   }
   items.sort((a, b) => a.event.s - b.event.s || a.event.t.localeCompare(b.event.t));
   return items;
 }
 
-type Props = { day: DayId };
+type Props = { day: DayId; openCartOnMount?: boolean };
 
 function isValidTypeId(id: string) {
   return TYPES.some(([t]) => t === id);
@@ -177,7 +215,8 @@ function initialSpotlightForDay(day: DayId, legacyFocus: string | null): string 
   return undefined;
 }
 
-export function EventsProgram({ day: initialDay }: Props) {
+export function EventsProgram({ day: initialDay, openCartOnMount = false }: Props) {
+  const router = useRouter();
   const { day, setDay, mobilePlanOpen, closeMobilePlan } = usePlan();
   const searchParams = useSearchParams();
   const legacyFocusRef = useRef<string | null>(searchParams.get("focus"));
@@ -187,13 +226,14 @@ export function EventsProgram({ day: initialDay }: Props) {
   const [type, setType] = useState(() => (bootFocus ? programmeTypeForFocusId(bootFocus) : "all"));
   const [venues, setVenues] = useState<string[]>([]);
   const planAsideRef = useRef<HTMLElement>(null);
-  const router = useRouter();
   const [liveItems, setLiveItems] = useState<LiveProgrammeItem[] | null>(null);
   const [sessionsBySlug, setSessionsBySlug] = useState<Map<string, { id: string; price: number }>>(new Map());
   const [ticketEventId, setTicketEventId] = useState<string | null>(null);
   const [workshopEventId, setWorkshopEventId] = useState<string | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(openCartOnMount);
   const focusHandled = useRef(false);
+  const gaListKey = useRef("");
+  const gaViewedItem = useRef<string | null>(null);
   const [spotlightId, setSpotlightId] = useState<string | undefined>(() => bootFocus);
 
   useLayoutEffect(() => {
@@ -266,6 +306,18 @@ export function EventsProgram({ day: initialDay }: Props) {
   );
 
   useEffect(() => {
+    if (!list.length) return;
+    const key = `${day}:${type}:${list.map((e) => e.id).join("|")}`;
+    if (gaListKey.current === key) return;
+    gaListKey.current = key;
+    ga4ViewItemList(
+      `programme_${day}_${type}`,
+      `Programme ${dayOf(day as DayId).long} (${type})`,
+      list.map((e) => ga4ItemFromFestivalEvent(e)),
+    );
+  }, [day, type, list]);
+
+  useEffect(() => {
     const id = spotlightId;
     if (!id || focusHandled.current) return;
     if (!list.some((e) => e.id === id)) return;
@@ -276,6 +328,19 @@ export function EventsProgram({ day: initialDay }: Props) {
     clearProgrammeFocus();
   }, [spotlightId, list]);
 
+  useEffect(() => {
+    if (!spotlightId) return;
+    const match = list.find((e) => e.id === spotlightId);
+    if (!match) return;
+    if (gaViewedItem.current === spotlightId) return;
+    gaViewedItem.current = spotlightId;
+    const live = liveByEventId.get(match.id);
+    ga4ViewItem(
+      ga4ItemFromFestivalEvent(match, { price: live?.price }),
+      live?.price,
+    );
+  }, [spotlightId, list, liveItems]);
+
   const selectedTicketSessionId = ticketEventId
     ? liveByEventId.get(ticketEventId)?.sessionId ?? sessionIdFor(ticketEventId, sessionsBySlug) ?? null
     : null;
@@ -285,6 +350,9 @@ export function EventsProgram({ day: initialDay }: Props) {
       ? { id: selectedWorkshopLive.sessionId, price: selectedWorkshopLive.price }
       : workshopSessionFor(workshopEventId, sessionsBySlug)
     : undefined;
+
+  const slugForCatalogId = (id: string) =>
+    liveByEventId.get(id)?.slug ?? eventSlugFromCatalogId(id) ?? undefined;
 
   const handleEditItem = (id: string) => {
     const live = liveByEventId.get(id);
@@ -298,6 +366,19 @@ export function EventsProgram({ day: initialDay }: Props) {
       setWorkshopEventId(id);
     }
   };
+
+  useEffect(() => {
+    function onOpenShow(ev: Event) {
+      const eventId = (ev as CustomEvent<{ eventId?: string }>).detail?.eventId;
+      if (!eventId) return;
+      ev.preventDefault();
+      setCartOpen(false);
+      handleEditItem(eventId);
+    }
+    window.addEventListener("rasa:open-show", onOpenShow);
+    return () => window.removeEventListener("rasa:open-show", onOpenShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveByEventId, sessionsBySlug, sourceEvents]);
 
   return (
     <>
@@ -385,19 +466,32 @@ export function EventsProgram({ day: initialDay }: Props) {
                     : workshopSessionFor(e.id, sessionsBySlug);
                 const sessionId = liveSession?.id ?? null;
                 const unitPrice = liveSession?.price ?? 0;
-                const onPickTickets = isSeatBased
-                  ? sessionId
-                    ? () => setTicketEventId(e.id)
-                    : undefined
-                  : sessionId
-                    ? () => setWorkshopEventId(e.id)
-                    : undefined;
+                const slug =
+                  live?.slug ??
+                  eventSlugFromCatalogId(e.id) ??
+                  PROGRAMME_TICKET_SLUG[e.id] ??
+                  PROGRAMME_WORKSHOP_SLUG[e.id] ??
+                  PROGRAMME_REGISTRATION_SLUG[e.id];
+                const onPickTickets = sessionId
+                  ? () => {
+                      ga4SelectItem(
+                        ga4ItemFromFestivalEvent(e),
+                        `programme_${day}_${type}`,
+                        `Programme ${d.long}`,
+                        { eventSlug: slug },
+                      );
+                      if (isSeatBased) setTicketEventId(e.id);
+                      else setWorkshopEventId(e.id);
+                    }
+                  : undefined;
                 return (
                   <EventCard
                     key={e.id}
                     event={e}
                     bannerImage={live?.bannerImage ?? null}
                     liveArtists={live?.artists}
+                    liveTeamMembers={live?.teamMembers}
+                    liveEventSlug={live?.slug}
                     defaultOpen={spotlightId === e.id}
                     onPickTickets={onPickTickets}
                     sessionId={sessionId}
@@ -426,6 +520,7 @@ export function EventsProgram({ day: initialDay }: Props) {
       <BookingSeatSheet
         eventId={ticketEventId}
         sessionId={selectedTicketSessionId}
+        eventSlug={ticketEventId ? slugForCatalogId(ticketEventId) : undefined}
         onClose={() => setTicketEventId(null)}
         onOpenCart={() => setCartOpen(true)}
         onEditShow={handleEditItem}
@@ -448,6 +543,7 @@ export function EventsProgram({ day: initialDay }: Props) {
               }
             : null
         }
+        eventSlug={workshopEventId ? slugForCatalogId(workshopEventId) : undefined}
         onClose={() => setWorkshopEventId(null)}
         onOpenCart={() => setCartOpen(true)}
       />

@@ -47,11 +47,24 @@ type BookingRow = {
   session: { id: string; sessionName: string | null; startAt: string; event: { title: string } };
 };
 
-type PaymentRow = {
-  id: string;
-  amount: string;
-  status: string;
-  createdAt: string;
+type ShowRevenueRow = {
+  eventId: string;
+  title: string;
+  capturedPayments: number;
+  capturedRevenue: number;
+};
+
+type PaymentSummary = {
+  capturedRevenue: number;
+  capturedCount: number;
+  pendingCount: number;
+  pendingAmount: number;
+  failedCount: number;
+  failedAmount: number;
+  refundedCount: number;
+  refundedAmount: number;
+  paymentCount: number;
+  byShow: ShowRevenueRow[];
 };
 
 type VenueRow = {
@@ -78,16 +91,15 @@ type DashboardData = {
   sessionsTotal: number;
   bookings: BookingRow[];
   bookingsTotal: number;
-  payments: PaymentRow[];
-  paymentsTotal: number;
+  payments: PaymentSummary;
   venuesTotal: number;
   inventories: SessionInventory[];
   loadedAt: string;
 };
 
-async function fetchPaged<T>(path: string, token: string, maxPages = 5) {
+async function fetchPaged<T>(path: string, token: string) {
   const first = await api<{ data: T[]; meta: PageMeta }>(`${path}?limit=100&page=1`, { token });
-  const pagesToFetch = Math.min(first.meta.totalPages, maxPages);
+  const pagesToFetch = first.meta.totalPages;
   if (pagesToFetch <= 1) {
     return { data: first.data, total: first.meta.total };
   }
@@ -107,7 +119,7 @@ async function fetchDashboard(token: string): Promise<DashboardData> {
     fetchPaged<EventRow>("/events", token),
     fetchPaged<SessionRow>("/sessions", token),
     fetchPaged<BookingRow>("/bookings", token),
-    fetchPaged<PaymentRow>("/payments", token),
+    api<{ data: PaymentSummary }>("/payments/summary", { token }),
     api<{ data: VenueRow[]; meta: PageMeta }>("/venues?limit=20&page=1", { token }),
   ]);
 
@@ -127,7 +139,6 @@ async function fetchDashboard(token: string): Promise<DashboardData> {
     bookings: bookingsRes.data,
     bookingsTotal: bookingsRes.total,
     payments: paymentsRes.data,
-    paymentsTotal: paymentsRes.total,
     venuesTotal: venuesRes.meta.total,
     inventories,
     loadedAt: new Date().toISOString(),
@@ -173,6 +184,7 @@ export function OverviewScreen() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [revenueOpen, setRevenueOpen] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -203,31 +215,15 @@ export function OverviewScreen() {
 
     const publishedEvents = data.events.filter((e) => e.status === "PUBLISHED").length;
 
-    let capturedRevenue = 0;
-    let capturedCount = 0;
-    let pendingPayCount = 0;
-    let pendingPayAmount = 0;
-    let failedPayCount = 0;
-    let failedPayAmount = 0;
-    let refundedPayCount = 0;
-    let refundedPayAmount = 0;
-
-    for (const p of data.payments) {
-      const amt = Number(p.amount) || 0;
-      if (p.status === "CAPTURED") {
-        capturedRevenue += amt;
-        capturedCount += 1;
-      } else if (p.status === "CREATED" || p.status === "AUTHORIZED") {
-        pendingPayCount += 1;
-        pendingPayAmount += amt;
-      } else if (p.status === "FAILED") {
-        failedPayCount += 1;
-        failedPayAmount += amt;
-      } else if (p.status === "REFUNDED") {
-        refundedPayCount += 1;
-        refundedPayAmount += amt;
-      }
-    }
+    const capturedRevenue = data.payments.capturedRevenue;
+    const capturedCount = data.payments.capturedCount;
+    const pendingPayCount = data.payments.pendingCount;
+    const pendingPayAmount = data.payments.pendingAmount;
+    const failedPayCount = data.payments.failedCount;
+    const failedPayAmount = data.payments.failedAmount;
+    const refundedPayCount = data.payments.refundedCount;
+    const refundedPayAmount = data.payments.refundedAmount;
+    const showRevenue = data.payments.byShow;
 
     let confirmedBookings = 0;
     let pendingBookings = 0;
@@ -313,6 +309,7 @@ export function OverviewScreen() {
       failedPayAmount,
       refundedPayCount,
       refundedPayAmount,
+      showRevenue,
       confirmedBookings,
       pendingBookings,
       cancelledBookings,
@@ -363,8 +360,14 @@ export function OverviewScreen() {
         <KpiCard
           label="Captured revenue"
           value={summary ? inr(summary.capturedRevenue) : "—"}
-          detail={summary ? `${summary.capturedCount} captured ${summary.capturedCount === 1 ? "payment" : "payments"}` : "Loading…"}
+          detail={
+            summary
+              ? `${summary.capturedCount} captured ${summary.capturedCount === 1 ? "payment" : "payments"} · Click for show breakdown`
+              : "Loading…"
+          }
           tone="burg"
+          onClick={summary ? () => setRevenueOpen((open) => !open) : undefined}
+          expanded={revenueOpen}
         />
         <KpiCard
           label="Confirmed bookings"
@@ -393,6 +396,45 @@ export function OverviewScreen() {
           tone="muted"
         />
       </div>
+
+      {summary && revenueOpen ? (
+        <Panel title="Captured revenue by show">
+          <p className="-mt-2 mb-3 text-sm text-muted">
+            Every captured payment, grouped by show. This total matches the card above.
+          </p>
+          {summary.showRevenue.length === 0 ? (
+            <p className="text-sm text-muted">No captured payments yet.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-rasa border border-line">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-tint2 text-plum">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Show</th>
+                    <th className="px-3 py-2 font-medium">Captured payments</th>
+                    <th className="px-3 py-2 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.showRevenue.map((row) => (
+                    <tr key={row.eventId} className="border-t border-line">
+                      <td className="px-3 py-2 font-medium text-ink">{row.title}</td>
+                      <td className="px-3 py-2 tabular-nums text-muted">{row.capturedPayments}</td>
+                      <td className="px-3 py-2 text-right font-medium tabular-nums text-ink">{inr(row.capturedRevenue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-line bg-tint/50">
+                    <td className="px-3 py-2 font-semibold text-plum">All shows</td>
+                    <td className="px-3 py-2 font-semibold tabular-nums text-plum">{summary.capturedCount}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-burg">{inr(summary.capturedRevenue)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </Panel>
+      ) : null}
 
       {summary ? (
         <>
@@ -518,19 +560,34 @@ function KpiCard({
   value,
   detail,
   tone,
+  onClick,
+  expanded,
 }: {
   label: string;
   value: string;
   detail: string;
   tone: "plum" | "burg" | "muted";
+  onClick?: () => void;
+  expanded?: boolean;
 }) {
   const accent =
     tone === "burg" ? "text-burg" : tone === "plum" ? "text-plum" : "text-ink";
-  return (
-    <div className="rounded-rasa border border-line bg-white p-4">
+  const className = `rounded-rasa border bg-white p-4 text-left ${
+    expanded ? "border-burg" : "border-line"
+  } ${onClick ? "cursor-pointer transition hover:border-plum" : ""}`;
+  const body = (
+    <>
       <p className="font-lab text-xs font-semibold tracking-wider text-muted uppercase">{label}</p>
       <p className={`mt-1.5 font-display text-3xl leading-none font-semibold ${accent} tabular-nums`}>{value}</p>
       <p className="mt-2 text-xs text-muted">{detail}</p>
-    </div>
+    </>
   );
+  if (onClick) {
+    return (
+      <button type="button" className={className} onClick={onClick} aria-expanded={expanded}>
+        {body}
+      </button>
+    );
+  }
+  return <div className={className}>{body}</div>;
 }

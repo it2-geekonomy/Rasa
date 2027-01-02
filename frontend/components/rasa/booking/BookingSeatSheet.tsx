@@ -19,9 +19,22 @@ import {
 } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
 import { AuditoriumSeatMap, type LiveSeat } from "./AuditoriumSeatMap";
+import {
+  ga4BeginCheckout,
+  ga4ItemFromEventId,
+  ga4Purchase,
+  ga4ViewItem,
+} from "@/lib/rasa/ga4-ecommerce";
+import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
+import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
+import { openRazorpayForBookings } from "@/lib/rasa/razorpay-with-ga4";
+import { CartExpiredNotice } from "./CartExpiredNotice";
+import { CartHoldTimer } from "./CartHoldTimer";
 import { TicketPasses, type PassBooking } from "./TicketPasses";
+import { isFusionBogoEligibleRow, rowFromSeatKey } from "@/lib/rasa/booking-pricing";
 
 const MAX_SEATS = 10;
+const MAX_FUSION_SEATS = 20;
 
 type SeatOffer = LiveSeat & { price: number; label: string };
 
@@ -64,6 +77,8 @@ type Props = {
   onClose: () => void;
   onOpenCart?: () => void;
   onEditShow?: (eventId: string) => void;
+  /** Public slug for GA4 funnel paths (popup flow stays on programme URL). */
+  eventSlug?: string;
 };
 
 function money(value: number) {
@@ -75,12 +90,30 @@ function money(value: number) {
   }).format(value);
 }
 
-export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEditShow }: Props) {
+export function BookingSeatSheet({
+  eventId,
+  sessionId,
+  onClose,
+  onOpenCart,
+  onEditShow,
+  eventSlug,
+}: Props) {
   const reduced = useReducedMotion();
   const { setSessionSeats, lineForEvent, seatCount, fusionSeatCount, lines } = useBookingCart();
+
+  const closeSheet = useCallback(() => {
+    const cartCheckoutPath = funnelPathForCartLines(lines, "add_to_cart");
+    if (cartCheckoutPath && lines.length > 0) {
+      syncBookingFunnelUrl(cartCheckoutPath);
+    } else {
+      restoreBookingFunnelUrl();
+    }
+    onClose();
+  }, [onClose, lines]);
   const isFusionIncludedShow = Boolean(
     eventId && fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(eventId),
   );
+  const isFusionShow = eventId === FUSION_EXPRESS_EVENT_ID;
   const isThreeForcesShow = eventId === THREE_FORCES_AGAM_EVENT_ID;
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
@@ -88,6 +121,8 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   const [step, setStep] = useState<"seats" | "details" | "done">("seats");
   const [seats, setSeats] = useState<Map<string, SeatOffer>>(new Map());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [complimentary, setComplimentary] = useState<Set<string>>(new Set());
+  const [fusionPick, setFusionPick] = useState<"paid" | "free">("paid");
   const selectedAgamCount = isThreeForcesShow ? selected.size : 0;
   const fusionInCart = fusionSeatCountInCart(lines);
   const aeRequiredFusion =
@@ -110,10 +145,20 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   const [result, setResult] = useState<BookingResult | null>(null);
   const [pass, setPass] = useState<PassBooking | null>(null);
   const holdRef = useRef<string | null>(null);
+  const gaViewedEvent = useRef<string | null>(null);
+  const openKeyRef = useRef<string | null>(null);
+  const [loadSessionId, setLoadSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     holdRef.current = holdToken;
   }, [holdToken]);
+
+  useEffect(() => {
+    if (!open || !eventId || !ev) return;
+    if (gaViewedEvent.current === eventId) return;
+    gaViewedEvent.current = eventId;
+    ga4ViewItem(ga4ItemFromEventId(eventId, { quantity: 1 }), undefined, { eventSlug });
+  }, [open, eventId, ev, eventSlug]);
 
   const release = useCallback(async (token: string, id: string) => {
     await publicApi(`/sessions/${id}/holds/release`, {
@@ -123,20 +168,39 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   }, []);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!open || !eventId || !sessionId) {
+      if (!open) {
+        openKeyRef.current = null;
+        setLoadSessionId(null);
+      }
+      return;
+    }
+
+    const openKey = `${eventId}:${sessionId}`;
+    setLoadSessionId(sessionId);
+    if (openKeyRef.current !== openKey) {
+      openKeyRef.current = openKey;
+      setStep("seats");
+      const line = lineForEvent(eventId);
+      setSelected(new Set(seatIdsFromLine(line)));
+      setComplimentary(new Set((line?.seats ?? []).filter((seat) => seat.complimentary).map((seat) => seat.id)));
+      setFusionPick("paid");
+      setHoldToken(null);
+      setResult(null);
+      setPass(null);
+      setError(null);
+    }
+  }, [open, eventId, sessionId, lineForEvent]);
+
+  useEffect(() => {
+    if (!loadSessionId || !eventId) return;
     let cancel = false;
-    setStep("seats");
-    setSelected(new Set(eventId ? seatIdsFromLine(lineForEvent(eventId)) : []));
-    setHoldToken(null);
-    setResult(null);
-    setPass(null);
-    setError(null);
     setBusy(true);
-    publicApi<Availability>(`/sessions/${sessionId}/availability`)
+    const ownSeatIds = new Set(seatIdsFromLine(lineForEvent(eventId)));
+    publicApi<Availability>(`/sessions/${loadSessionId}/availability`)
       .then((layout) => {
         if (cancel) return;
         const map = new Map<string, SeatOffer>();
-        const ownSeatIds = new Set(eventId ? seatIdsFromLine(lineForEvent(eventId)) : []);
         for (const section of layout.sections ?? []) {
           for (const seat of section.seats) {
             const key = `${seat.rowLabel}-${seat.seatNumber}`;
@@ -162,9 +226,10 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     return () => {
       cancel = true;
       const token = holdRef.current;
-      if (token) void release(token, sessionId);
+      if (token) void release(token, loadSessionId);
     };
-  }, [sessionId, release]);
+    // lineForEvent read at fetch time only; omit from deps so cart updates do not re-fetch / release holds.
+  }, [loadSessionId, eventId, release]);
 
   useEffect(() => {
     if (!open) return;
@@ -185,25 +250,75 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
   }, [seats]);
 
   const picked = [...selected].map((key) => seats.get(key)).filter((seat): seat is SeatOffer => Boolean(seat));
-  const total = picked.reduce((sum, seat) => sum + seat.price, 0);
+  const paidCount = [...selected].filter((key) => !complimentary.has(key)).length;
+  const freeCount = [...selected].filter((key) => complimentary.has(key)).length;
+  const bogoPaidCount = [...selected].filter(
+    (key) => !complimentary.has(key) && isFusionBogoEligibleRow(rowFromSeatKey(key)),
+  ).length;
+  const saturdayFreeCount = isFusionIncludedShow ? Math.min(fusionSeatCount, selected.size) : 0;
+  const total = [...selected].reduce((sum, key, idx) => {
+    if (complimentary.has(key)) return sum;
+    if (isFusionIncludedShow && idx < fusionSeatCount) return sum;
+    return sum + (seats.get(key)?.price ?? 0);
+  }, 0);
 
-  const toggleSeat = useCallback(
-    (id: string) => {
-      const seat = seats.get(id);
-      setSelected((prev) => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else if (seat?.bookable && next.size < MAX_SEATS) next.add(id);
-        return next;
-      });
-      if (seat?.bookable && !selected.has(id) && selected.size >= MAX_SEATS) {
-        setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
-      } else {
-        setError(null);
+  const toggleSeat = useCallback((id: string) => {
+    if (selected.has(id)) {
+      const next = new Set(selected);
+      next.delete(id);
+      const nextFree = new Set(complimentary);
+      nextFree.delete(id);
+      const nextBogoPaid = [...next].filter(
+        (key) => !nextFree.has(key) && isFusionBogoEligibleRow(rowFromSeatKey(key)),
+      ).length;
+      if (nextFree.size > nextBogoPaid) {
+        for (const key of [...nextFree].slice(nextBogoPaid)) {
+          nextFree.delete(key);
+          next.delete(key);
+        }
       }
-    },
-    [seats, selected],
-  );
+      setSelected(next);
+      setComplimentary(nextFree);
+      if (isFusionShow) {
+        setFusionPick(nextBogoPaid > nextFree.size ? "free" : "paid");
+      }
+      setError(null);
+      return;
+    }
+    if (isFusionShow && fusionPick === "free") {
+      if (!isFusionBogoEligibleRow(rowFromSeatKey(id))) {
+        setError("₹750 seats cannot be free. Pick another seat.");
+        return;
+      }
+      if (bogoPaidCount === 0) {
+        setError("Pick a paid seat first. ₹750 seats do not get a free seat.");
+        return;
+      }
+      if (freeCount >= bogoPaidCount) {
+        setError(`You can pick ${bogoPaidCount} complimentary Fusion seat${bogoPaidCount === 1 ? "" : "s"}.`);
+        return;
+      }
+      if (selected.size >= MAX_FUSION_SEATS) {
+        setError(`You can hold up to ${MAX_FUSION_SEATS} Fusion Express seats at a time.`);
+        return;
+      }
+      const nextFreeCount = freeCount + 1;
+      setSelected(new Set(selected).add(id));
+      setComplimentary(new Set(complimentary).add(id));
+      if (nextFreeCount >= bogoPaidCount) setFusionPick("paid");
+      setError(null);
+      return;
+    }
+    if (paidCount >= MAX_SEATS || selected.size >= (isFusionShow ? MAX_FUSION_SEATS : MAX_SEATS)) {
+      setError(`You can hold up to ${MAX_SEATS} seats at a time.`);
+      return;
+    }
+    setSelected(new Set(selected).add(id));
+    if (isFusionShow && isFusionBogoEligibleRow(rowFromSeatKey(id))) {
+      setFusionPick("free");
+    }
+    setError(null);
+  }, [bogoPaidCount, complimentary, freeCount, fusionPick, isFusionShow, paidCount, selected]);
 
   async function saveToCart(andCheckout: boolean) {
     if (!ev || !sessionId) return false;
@@ -218,13 +333,14 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
           row: key.slice(0, idx),
           col: Number(key.slice(idx + 1)),
           price: offer.price,
+          complimentary: complimentary.has(key),
         };
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     if (mapped.length === 0) {
       setSessionSeats(ev.id, sessionId, []);
-      onClose();
+      closeSheet();
       return true;
     }
 
@@ -253,7 +369,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
         false,
       );
       toast(`Reserved ${mapped.length} seat${mapped.length === 1 ? "" : "s"} in cart`);
-      onClose();
+      closeSheet();
       if (andCheckout) onOpenCart?.();
       return true;
     } catch (caught) {
@@ -288,13 +404,23 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     }
   }
 
+  async function reselectExpired(id: string) {
+    if (!onEditShow || busy) return;
+    if (picked.length > 0) {
+      if (!(await saveToCart(false))) return;
+    } else {
+      closeSheet();
+    }
+    onEditShow(id);
+  }
+
   function close() {
     const token = holdToken;
     const id = sessionId;
     setHoldToken(null);
     holdRef.current = null;
     if (token && id) void release(token, id);
-    onClose();
+    closeSheet();
   }
 
   async function holdAndContinue() {
@@ -327,6 +453,18 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
         body: { eventSeatIds: picked.map((seat) => seat.eventSeatId) },
       });
       setHoldToken(hold.holdToken);
+      if (ev) {
+        const items = [...selected].map((key) =>
+          ga4ItemFromEventId(ev.id, {
+            price: complimentary.has(key) ? 0 : (seats.get(key)?.price ?? 0),
+            quantity: 1,
+          }),
+        );
+        ga4BeginCheckout(items, total, {
+          eventSlug,
+          eventSlugs: eventSlugsFromCartLines(lines),
+        });
+      }
       setStep("details");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not hold those seats");
@@ -349,6 +487,10 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
     if (!sessionId || !holdToken) return;
     setBusy(true);
     setError(null);
+    const analyticsItems =
+      ev?.id
+        ? picked.map((seat) => ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }))
+        : [];
     try {
       const created = await publicApi<BookingResult>("/bookings", {
         method: "POST",
@@ -358,6 +500,13 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
           customerName: name.trim(),
           customerEmail: email.trim(),
           customerPhone: phone.trim(),
+          ...(isFusionShow && freeCount > 0
+            ? {
+                complimentaryEventSeatIds: [...complimentary]
+                  .map((key) => seats.get(key)?.eventSeatId)
+                  .filter((id): id is string => Boolean(id)),
+              }
+            : {}),
         },
       });
       holdRef.current = null;
@@ -369,11 +518,24 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
       );
       setStep("done");
       if (created.checkout) {
-        openCheckout(created, {
-          onPaid: () => loadPasses(created.booking.id, created.booking.customerEmail),
-          onError: (message) => setError(message),
-        });
+        try {
+          await openRazorpayForBookings([created], {
+            items: analyticsItems,
+            eventSlug,
+            eventSlugs: eventSlugsFromCartLines(lines),
+          });
+          await loadPasses(created.booking.id, created.booking.customerEmail);
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
+        }
       } else {
+        ga4Purchase({
+          transactionId: created.booking.bookingReference,
+          value: Number(created.booking.totalAmount ?? 0),
+          items: analyticsItems,
+          eventSlug,
+          eventSlugs: eventSlugsFromCartLines(lines),
+        });
         await loadPasses(created.booking.id, created.booking.customerEmail);
       }
     } catch (caught) {
@@ -413,6 +575,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                   <h2 id="seat-sheet-title" className="font-display text-[0.95rem] leading-snug text-plum sm:text-xl">
                     {ev.t}
                   </h2>
+                  {step === "seats" ? <CartHoldTimer className="mt-1.5 inline-block" /> : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <ol className="hidden items-center gap-1.5 text-xs font-semibold sm:flex" aria-label="Booking steps">
@@ -455,6 +618,61 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                   </button>
                 </div>
               </div>
+              {step === "seats" ? (
+                <CartExpiredNotice
+                  className="mt-2"
+                  currentEventId={eventId}
+                  onReselect={onEditShow ? (id) => void reselectExpired(id) : undefined}
+                />
+              ) : null}
+              {isFusionShow ? (
+                <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                  <p>Buy 1 seat, get 1 free. ₹750 seats are not included.</p>
+                  {paidCount === 0 ? (
+                    <p className="mt-1 font-medium">Pick a paid seat, then pick your free seat.</p>
+                  ) : bogoPaidCount === 0 ? (
+                    <p className="mt-1 font-medium">
+                      ₹750 seats are paid only. Pick a higher-priced seat to get 1 free.
+                    </p>
+                  ) : freeCount < bogoPaidCount ? (
+                    <p className="mt-1 font-medium">Now pick your free seat.</p>
+                  ) : (
+                    <p className="mt-1 font-medium">Free seat added.</p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={`rounded-full px-2.5 py-1 ${fusionPick === "paid" ? "bg-plum text-white" : "bg-white text-plum"}`}
+                      onClick={() => {
+                        setFusionPick("paid");
+                        setError(null);
+                      }}
+                    >
+                      Paid seats ({paidCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded-full px-2.5 py-1 ${
+                        fusionPick === "free"
+                          ? "bg-plum text-white"
+                          : freeCount < bogoPaidCount
+                            ? "bg-white text-plum ring-2 ring-emerald-500"
+                            : "bg-white text-plum"
+                      }`}
+                      onClick={() => {
+                        setFusionPick("free");
+                        setError(
+                          bogoPaidCount === 0
+                            ? "Pick a paid seat first. ₹750 seats do not get a free seat."
+                            : null,
+                        );
+                      }}
+                    >
+                      Free seats ({freeCount}/{bogoPaidCount})
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {isFusionIncludedShow ? (
                 <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
                   Complimentary with your Fusion Express pass — pick up to {fusionSeatCount} seat
@@ -497,7 +715,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                       <div className="flex items-center justify-between gap-2">
                         <span className={`${lab} text-xs text-burg`}>Selected seats</span>
                         <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.7rem] font-semibold text-amber-900">
-                          Held for 10 mins
+                          Held for 12 mins
                         </span>
                       </div>
                       <p className="mt-1 font-display text-lg font-semibold text-plum">{ev.t}</p>
@@ -506,12 +724,20 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                       </p>
 
                       <ul className="mt-4 max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-white px-3 text-sm">
-                        {picked.map((seat) => (
-                          <li key={seat.eventSeatId} className="flex items-center justify-between gap-2 py-2">
-                            <span className="font-semibold text-plum">Seat {seat.label}</span>
-                            <span className="font-medium tabular-nums text-ink">{money(seat.price)}</span>
-                          </li>
-                        ))}
+                        {[...selected].map((key, idx) => {
+                          const seat = seats.get(key);
+                          if (!seat) return null;
+                          const free = complimentary.has(key) || (isFusionIncludedShow && idx < fusionSeatCount);
+                          return (
+                            <li key={seat.eventSeatId} className="flex items-center justify-between gap-2 py-2">
+                              <span className="font-semibold text-plum">
+                                Seat {seat.label}
+                                {free ? " · Complimentary" : ""}
+                              </span>
+                              <span className="font-medium tabular-nums text-ink">{money(free ? 0 : seat.price)}</span>
+                            </li>
+                          );
+                        })}
                       </ul>
 
                       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
@@ -566,6 +792,9 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                             onChange={(item) => setPhone(item.target.value)}
                             className={inputClass}
                           />
+                          <span className="mt-1.5 block text-xs font-normal text-muted">
+                            Use your WhatsApp number so we can share your tickets on WhatsApp.
+                          </span>
                         </label>
                       </div>
                     </form>
@@ -590,12 +819,28 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                     <button
                       type="button"
                       className={`${btn} mt-5`}
-                      onClick={() =>
-                        openCheckout(result, {
-                          onPaid: () => loadPasses(result.booking.id, result.booking.customerEmail),
-                          onError: (message) => setError(message),
-                        })
-                      }
+                      onClick={() => {
+                        void (async () => {
+                          try {
+                            const items =
+                              ev?.id
+                                ? picked.map((seat) =>
+                                    ga4ItemFromEventId(ev.id, { price: seat.price, quantity: 1 }),
+                                  )
+                                : [];
+                            await openRazorpayForBookings([result], {
+                              items,
+                              eventSlug,
+                              eventSlugs: eventSlugsFromCartLines(lines),
+                            });
+                            await loadPasses(result.booking.id, result.booking.customerEmail);
+                          } catch (caught) {
+                            setError(
+                              caught instanceof Error ? caught.message : "Payment could not be confirmed",
+                            );
+                          }
+                        })();
+                      }}
                     >
                       Open payment
                     </button>
@@ -610,14 +855,21 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                   {step === "seats" ? (
                     picked.length ? (
                       <>
-                        {picked.length} seat{picked.length === 1 ? "" : "s"} · <span className="text-burg">{money(total)}</span>
+                        {picked.length} seat{picked.length === 1 ? "" : "s"}
+                        {isFusionShow && freeCount > 0 ? ` · ${freeCount} free` : ""}
+                        {isFusionIncludedShow && saturdayFreeCount > 0 ? ` · ${saturdayFreeCount} free` : ""}
+                        {" · "}
+                        <span className="text-burg">{money(total)}</span>
                       </>
                     ) : (
                       "Tap seats — drag the map to scroll"
                     )
                   ) : (
                     <span>
-                      {picked.length} seat{picked.length === 1 ? "" : "s"} · {money(total)}
+                      {picked.length} seat{picked.length === 1 ? "" : "s"}
+                      {isFusionIncludedShow && saturdayFreeCount > 0 ? ` · ${saturdayFreeCount} free` : ""}
+                      {" · "}
+                      {money(total)}
                     </span>
                   )}
                 </p>
@@ -681,7 +933,7 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
                             onClick={() => {
                               if (picked.length > 0) saveToCart(true);
                               else {
-                                onClose();
+                                closeSheet();
                                 onOpenCart();
                               }
                             }}
@@ -723,60 +975,3 @@ export function BookingSeatSheet({ eventId, sessionId, onClose, onOpenCart, onEd
 }
 
 const inputClass = "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal text-ink";
-
-type RazorpayHandler = {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-};
-
-function openCheckout(
-  result: BookingResult,
-  handlers: { onPaid: () => Promise<void>; onError: (message: string) => void },
-) {
-  const checkout = result.checkout;
-  if (!checkout || typeof window === "undefined") return;
-  const start = () => {
-    const Razorpay = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
-    if (!Razorpay) return;
-    const client = new Razorpay({
-      key: checkout.keyId,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      order_id: checkout.orderId,
-      name: "RASA Festival 2027",
-      description:
-        checkout.description ?? `RASA · ${result.booking.bookingReference}`,
-      notes: checkout.notes ?? {
-        source: "rasa",
-        project: "RASA Festival",
-        bookingId: result.booking.id,
-        bookingReference: result.booking.bookingReference,
-      },
-      handler: async (response: RazorpayHandler) => {
-        try {
-          await publicApi("/payments/verify", {
-            method: "POST",
-            body: {
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            },
-          });
-          await handlers.onPaid();
-        } catch (caught) {
-          handlers.onError(caught instanceof Error ? caught.message : "Payment could not be confirmed");
-        }
-      },
-    });
-    client.open();
-  };
-  if ((window as Window & { Razorpay?: unknown }).Razorpay) {
-    start();
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = "https://checkout.razorpay.com/v1/checkout.js";
-  script.onload = start;
-  document.body.appendChild(script);
-}

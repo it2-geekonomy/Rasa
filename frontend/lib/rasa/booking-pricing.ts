@@ -24,6 +24,18 @@ export const ROW_PRICE_BANDS: readonly PriceBand[] = [
   { id: "xzc", label: "Rows X–ZC", rows: ["X", "Y", "Z", "ZA", "ZB", "ZC"], priceInr: 750 },
 ];
 
+/** Fusion Express buy-one-get-one does not apply to the ₹750 rear rows. */
+export const FUSION_BOGO_EXCLUDED_ROWS = new Set(["X", "Y", "Z", "ZA", "ZB", "ZC"]);
+
+export function isFusionBogoEligibleRow(row: string): boolean {
+  return !FUSION_BOGO_EXCLUDED_ROWS.has(row);
+}
+
+export function rowFromSeatKey(key: string): string {
+  const idx = key.lastIndexOf("-");
+  return idx >= 0 ? key.slice(0, idx) : key;
+}
+
 const PRICE_BY_ROW = new Map<string, number>(
   ROW_PRICE_BANDS.flatMap((b) => b.rows.map((r) => [r, b.priceInr] as const)),
 );

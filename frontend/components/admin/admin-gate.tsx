@@ -37,6 +37,8 @@ const LINKS = [
   { href: "/admin/events", label: "Events", icon: TicketIcon },
   { href: "/admin/sessions", label: "Sessions", icon: ClockIcon },
   { href: "/admin/artists", label: "Artists", icon: UsersIcon },
+  { href: "/admin/team-members", label: "Team members", icon: UsersIcon },
+  { href: "/admin/sponsors", label: "Sponsors & Partners", icon: AwardIcon },
   { href: "/admin/venues", label: "Venues", icon: PinIcon },
   { href: "/admin/bookings", label: "Bookings", icon: BookIcon },
   { href: "/admin/workshop-bookings", label: "Workshop bookings", icon: BookIcon },
@@ -162,11 +164,7 @@ function Sidebar({
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Admin">
         {LINKS.filter((item) =>
           session.user.role === "BOOKINGS_VIEWER"
-            ? item.href === "/admin" ||
-              item.href === "/admin/analytics" ||
-              item.href === "/admin/bookings" ||
-              item.href === "/admin/workshop-bookings" ||
-              item.href === "/admin/open-registrations"
+            ? BOOKINGS_VIEWER_PATHS.some((p) => p === item.href)
             : true,
         ).map((item) => {
           const active = item.href === "/admin" ? pathname === item.href : pathname.startsWith(item.href);
@@ -275,6 +273,15 @@ function ChartIcon() {
       <rect x="6" y="12" width="3" height="5" rx="0.5" />
       <rect x="11" y="8" width="3" height="9" rx="0.5" />
       <rect x="16" y="5" width="3" height="12" rx="0.5" />
+    </svg>
+  );
+}
+
+function AwardIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="9" r="5" />
+      <path d="M9 13.5V21l3-1.8 3 1.8v-7.5" />
     </svg>
   );
 }

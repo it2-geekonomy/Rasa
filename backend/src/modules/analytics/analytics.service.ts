@@ -60,6 +60,18 @@ export type Ga4DashboardPayload = {
     averageSessionDuration: number;
     bounceRate: number;
   }>;
+  /** GA4 page path report (pagePath dimension, full URLs). */
+  pagesAndScreens?: Array<{
+    pagePath: string;
+    activeUsers: number;
+    screenPageViews: number;
+  }>;
+  /** GA4 Reports → Engagement → Events → Top events. */
+  topEvents?: Array<{
+    eventName: string;
+    totalUsers: number;
+    eventCount: number;
+  }>;
   channels?: Array<{
     channel: string;
     sessions: number;
@@ -77,7 +89,46 @@ export type Ga4DashboardPayload = {
     activeUsers: number;
     sessions: number;
   }>;
+  /** Ecommerce funnel events pushed from the Next.js site via GTM dataLayer. */
+  bookingFunnel?: Array<{
+    eventName: string;
+    count: number;
+    realtimeCount: number;
+  }>;
+  /** Per-show / workshop ecommerce breakdown from GA4 item metrics. */
+  itemFunnel?: Array<{
+    itemId: string;
+    itemName: string;
+    clicked: number;
+    viewed: number;
+    addedToCart: number;
+    checkedOut: number;
+    purchased: number;
+    revenue: number;
+  }>;
+  /** Event-wise funnel grouped from nested /events/{slug}/... virtual URLs. */
+  eventUrlFunnel?: Array<{
+    slug: string;
+    opened: number;
+    checkout: number;
+    payment: number;
+    completed: number;
+    users: number;
+  }>;
 };
+
+const DAY_ROUTE_SLUGS = new Set(['fri', 'sat', 'sun', 'all']);
+
+export const GA4_BOOKING_FUNNEL_EVENTS = [
+  'view_item_list',
+  'view_item',
+  'select_item',
+  'add_to_cart',
+  'begin_checkout',
+  'payment_initiated',
+  'payment_failed',
+  'purchase',
+] as const;
 
 const RANGE_TO_START: Record<Ga4RangeKey, string> = {
   today: 'today',
@@ -87,6 +138,23 @@ const RANGE_TO_START: Record<Ga4RangeKey, string> = {
 };
 
 const CACHE_TTL_MS = 3 * 60 * 1000;
+
+/** Staff/admin UI must not appear in public traffic reports. */
+function excludeAdminPathDimensionFilter(fieldName: string) {
+  return {
+    notExpression: {
+      filter: {
+        fieldName,
+        stringFilter: { matchType: 'BEGINS_WITH' as const, value: '/admin' },
+      },
+    },
+  };
+}
+
+function isPublicSitePath(path: string): boolean {
+  const p = path.split('?')[0];
+  return !p.startsWith('/admin');
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -99,6 +167,7 @@ export class AnalyticsService {
 
   constructor(private readonly config: ConfigService) {}
 
+  /** GA4 Data API for admin traffic reports. */
   async getGa4Report(rangeInput?: string, forceRefresh = false): Promise<Ga4DashboardPayload> {
     const range: Ga4RangeKey =
       rangeInput === 'today' || rangeInput === '7d' || rangeInput === '28d' || rangeInput === '90d'
@@ -139,8 +208,14 @@ export class AnalyticsService {
         realtimeLocationsRes,
         realtimeTimelineRes,
         realtimeEventsRes,
+        realtimeBookingFunnelRes,
+        bookingFunnelRes,
+        ecommerceItemsRes,
+        eventPathsRes,
         dailyRes,
         pagesRes,
+        pagesAndScreensRes,
+        topEventsRes,
         channelsRes,
         devicesRes,
         locationsRes,
@@ -148,7 +223,7 @@ export class AnalyticsService {
         this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
           dimensions: [{ name: 'unifiedScreenName' }],
           metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }],
-          limit: 12,
+          limit: 25,
         }).catch(() => null),
         this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
           dimensions: [{ name: 'deviceCategory' }],
@@ -166,8 +241,67 @@ export class AnalyticsService {
         this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
           dimensions: [{ name: 'eventName' }],
           metrics: [{ name: 'eventCount' }],
-          limit: 12,
+          limit: 25,
         }).catch(() => null),
+        this.postGa4(`${baseUrl}:runRealtimeReport`, accessToken, {
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          dimensionFilter: {
+            filter: {
+              fieldName: 'eventName',
+              inListFilter: { values: [...GA4_BOOKING_FUNNEL_EVENTS] },
+            },
+          },
+          limit: 20,
+        }).catch(() => null),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          dimensionFilter: {
+            filter: {
+              fieldName: 'eventName',
+              inListFilter: { values: [...GA4_BOOKING_FUNNEL_EVENTS] },
+            },
+          },
+        }).catch(() => ({ rows: [] as Ga4Row[] })),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'itemId' }, { name: 'itemName' }],
+          metrics: [
+            { name: 'itemsClickedInList' },
+            { name: 'itemsViewed' },
+            { name: 'itemsAddedToCart' },
+            { name: 'itemsCheckedOut' },
+            { name: 'itemsPurchased' },
+            { name: 'itemRevenue' },
+          ],
+          orderBys: [{ metric: { metricName: 'itemsViewed' }, desc: true }],
+          limit: 40,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 ecommerce items report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
+        }),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'pagePath' }],
+          metrics: [{ name: 'screenPageViews' }, { name: 'activeUsers' }],
+          dimensionFilter: {
+            filter: {
+              fieldName: 'pagePath',
+              stringFilter: { matchType: 'BEGINS_WITH', value: '/events/' },
+            },
+          },
+          orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+          limit: 120,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 nested event paths report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
+        }),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
           dimensions: [{ name: 'date' }],
@@ -192,8 +326,34 @@ export class AnalyticsService {
             { name: 'averageSessionDuration' },
             { name: 'bounceRate' },
           ],
+          dimensionFilter: excludeAdminPathDimensionFilter('pagePath'),
           orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
           limit: 12,
+        }),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'pagePath' }],
+          metrics: [{ name: 'activeUsers' }, { name: 'screenPageViews' }],
+          dimensionFilter: excludeAdminPathDimensionFilter('pagePath'),
+          orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+          limit: 50,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 pages and screens report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
+        }),
+        this.postGa4(`${baseUrl}:runReport`, accessToken, {
+          dateRanges: [{ startDate, endDate: 'today' }],
+          dimensions: [{ name: 'eventName' }],
+          metrics: [{ name: 'totalUsers' }, { name: 'eventCount' }],
+          orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+          limit: 25,
+        }).catch((err) => {
+          this.logger.warn(
+            `GA4 top events report skipped: ${err instanceof Error ? err.message : 'failed'}`,
+          );
+          return null;
         }),
         this.postGa4(`${baseUrl}:runReport`, accessToken, {
           dateRanges: [{ startDate, endDate: 'today' }],
@@ -226,11 +386,13 @@ export class AnalyticsService {
         screenPageViews: num(row.metricValues?.[4]?.value),
       }));
 
-      const realtimePages = (realtimeRes?.rows ?? []).map((row) => ({
-        page: row.dimensionValues?.[0]?.value || '(unknown)',
-        activeUsers: num(row.metricValues?.[0]?.value),
-        screenPageViews: num(row.metricValues?.[1]?.value),
-      }));
+      const realtimePages = (realtimeRes?.rows ?? [])
+        .map((row) => ({
+          page: row.dimensionValues?.[0]?.value || '(unknown)',
+          activeUsers: num(row.metricValues?.[0]?.value),
+          screenPageViews: num(row.metricValues?.[1]?.value),
+        }))
+        .filter((row) => !String(row.page).includes('/admin'));
       const realtimeDevices = (realtimeDevicesRes?.rows ?? []).map((row) => ({
         device: row.dimensionValues?.[0]?.value || 'unknown',
         activeUsers: num(row.metricValues?.[0]?.value),
@@ -270,6 +432,102 @@ export class AnalyticsService {
       const countEvent = (name: string) =>
         realtimeEvents.find((e) => e.eventName === name)?.count ?? 0;
 
+      const historicalBookingCounts = new Map<string, number>();
+      for (const row of bookingFunnelRes.rows ?? []) {
+        const name = row.dimensionValues?.[0]?.value;
+        if (name) historicalBookingCounts.set(name, num(row.metricValues?.[0]?.value));
+      }
+      const realtimeBookingCounts = new Map<string, number>();
+      for (const row of realtimeBookingFunnelRes?.rows ?? []) {
+        const name = row.dimensionValues?.[0]?.value;
+        if (name) realtimeBookingCounts.set(name, num(row.metricValues?.[0]?.value));
+      }
+      const bookingFunnel = GA4_BOOKING_FUNNEL_EVENTS.map((eventName) => ({
+        eventName,
+        count: historicalBookingCounts.get(eventName) ?? 0,
+        realtimeCount: realtimeBookingCounts.get(eventName) ?? 0,
+      }));
+      const itemFunnel = (ecommerceItemsRes?.rows ?? [])
+        .map((row) => ({
+          itemId: row.dimensionValues?.[0]?.value || '(not set)',
+          itemName: row.dimensionValues?.[1]?.value || '(not set)',
+          clicked: num(row.metricValues?.[0]?.value),
+          viewed: num(row.metricValues?.[1]?.value),
+          addedToCart: num(row.metricValues?.[2]?.value),
+          checkedOut: num(row.metricValues?.[3]?.value),
+          purchased: num(row.metricValues?.[4]?.value),
+          revenue: num(row.metricValues?.[5]?.value),
+        }))
+        .filter(
+          (item) =>
+            item.itemName !== '(not set)' ||
+            item.itemId !== '(not set)' ||
+            item.clicked > 0 ||
+            item.viewed > 0 ||
+            item.addedToCart > 0 ||
+            item.checkedOut > 0 ||
+            item.purchased > 0,
+        );
+      const eventUrlMap = new Map<
+        string,
+        {
+          slug: string;
+          opened: number;
+          checkout: number;
+          payment: number;
+          completed: number;
+          users: number;
+        }
+      >();
+      const ensureEventUrl = (slug: string) => {
+        const existing = eventUrlMap.get(slug);
+        if (existing) return existing;
+        const created = { slug, opened: 0, checkout: 0, payment: 0, completed: 0, users: 0 };
+        eventUrlMap.set(slug, created);
+        return created;
+      };
+      for (const row of eventPathsRes?.rows ?? []) {
+        const rawPath = (row.dimensionValues?.[0]?.value || '').split('?')[0].replace(/\/+$/, '');
+        const views = num(row.metricValues?.[0]?.value);
+        const users = num(row.metricValues?.[1]?.value);
+
+        const multiMatch = rawPath.match(
+          /^\/events\/(checkout|payment|payment-confirmation)\/([^/]+)$/,
+        );
+        if (multiMatch) {
+          const [, stage, rawSlugs] = multiMatch;
+          for (const part of rawSlugs.split(',')) {
+            const slug = decodeURIComponent(part.trim());
+            if (!slug || DAY_ROUTE_SLUGS.has(slug.toLowerCase())) continue;
+            const entry = ensureEventUrl(slug);
+            if (stage === 'checkout') entry.checkout += views;
+            else if (stage === 'payment') entry.payment += views;
+            else if (stage === 'payment-confirmation') entry.completed += views;
+            entry.users = Math.max(entry.users, users);
+          }
+          continue;
+        }
+
+        const singleMatch = rawPath.match(
+          /^\/events\/([^/]+)(?:\/(checkout|payment|payment-confirmation))?$/,
+        );
+        if (!singleMatch) continue;
+        const [, rawSlug, stage] = singleMatch;
+        for (const part of rawSlug.split(',')) {
+          const slug = decodeURIComponent(part.trim());
+          if (!slug || (!stage && DAY_ROUTE_SLUGS.has(slug.toLowerCase()))) continue;
+          const entry = ensureEventUrl(slug);
+          if (!stage) entry.opened += views;
+          else if (stage === 'checkout') entry.checkout += views;
+          else if (stage === 'payment') entry.payment += views;
+          else if (stage === 'payment-confirmation') entry.completed += views;
+          entry.users = Math.max(entry.users, users);
+        }
+      }
+      const eventUrlFunnel = Array.from(eventUrlMap.values()).sort(
+        (a, b) => b.opened + b.checkout - (a.opened + a.checkout),
+      );
+
       const payload: Ga4DashboardPayload = {
         configured: true,
         gtmContainerId,
@@ -299,13 +557,27 @@ export class AnalyticsService {
           bounceRate: num(totalRow[6]?.value),
         },
         daily,
-        topPages: (pagesRes.rows ?? []).map((row) => ({
-          path: row.dimensionValues?.[0]?.value || '/',
-          title: row.dimensionValues?.[1]?.value || '(not set)',
-          screenPageViews: num(row.metricValues?.[0]?.value),
-          activeUsers: num(row.metricValues?.[1]?.value),
-          averageSessionDuration: num(row.metricValues?.[2]?.value),
-          bounceRate: num(row.metricValues?.[3]?.value),
+        topPages: (pagesRes.rows ?? [])
+          .map((row) => ({
+            path: row.dimensionValues?.[0]?.value || '/',
+            title: row.dimensionValues?.[1]?.value || '(not set)',
+            screenPageViews: num(row.metricValues?.[0]?.value),
+            activeUsers: num(row.metricValues?.[1]?.value),
+            averageSessionDuration: num(row.metricValues?.[2]?.value),
+            bounceRate: num(row.metricValues?.[3]?.value),
+          }))
+          .filter((row) => isPublicSitePath(row.path)),
+        pagesAndScreens: (pagesAndScreensRes?.rows ?? [])
+          .map((row) => ({
+            pagePath: row.dimensionValues?.[0]?.value || '/',
+            activeUsers: num(row.metricValues?.[0]?.value),
+            screenPageViews: num(row.metricValues?.[1]?.value),
+          }))
+          .filter((row) => isPublicSitePath(row.pagePath)),
+        topEvents: (topEventsRes?.rows ?? []).map((row) => ({
+          eventName: row.dimensionValues?.[0]?.value || '(not set)',
+          totalUsers: num(row.metricValues?.[0]?.value),
+          eventCount: num(row.metricValues?.[1]?.value),
         })),
         channels: (channelsRes.rows ?? []).map((row) => ({
           channel: row.dimensionValues?.[0]?.value || 'Unassigned',
@@ -324,6 +596,9 @@ export class AnalyticsService {
           activeUsers: num(row.metricValues?.[0]?.value),
           sessions: num(row.metricValues?.[1]?.value),
         })),
+        bookingFunnel,
+        itemFunnel,
+        eventUrlFunnel,
       };
 
       this.reportCache.set(range, { data: payload, expiresAt: Date.now() + CACHE_TTL_MS });

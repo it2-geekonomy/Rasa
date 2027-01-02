@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { byEventId, dayOf } from "@/lib/rasa/catalog";
 import { fmtMinutes } from "@/lib/rasa/time";
@@ -9,6 +9,9 @@ import { sheetBackdrop, sheetPanel, duration, easeOut } from "@/lib/rasa/motion"
 import { publicApi } from "@/lib/public-api";
 import { useBookingCart } from "@/contexts/booking-cart-context";
 import { useToast } from "@/contexts/toast-context";
+import { ga4ItemFromEventId, ga4ViewItem } from "@/lib/rasa/ga4-ecommerce";
+import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
+import { funnelPathForCartLines } from "@/lib/rasa/event-routes";
 
 type CapacityAvailability = {
   bookingMode: string;
@@ -31,6 +34,7 @@ type Props = {
   combo?: ComboOption | null;
   onClose: () => void;
   onOpenCart?: () => void;
+  eventSlug?: string;
 };
 
 function money(value: number) {
@@ -49,12 +53,23 @@ export function WorkshopBookingSheet({
   combo,
   onClose,
   onOpenCart,
+  eventSlug,
 }: Props) {
   const reduced = useReducedMotion();
   const { lines, seatCount, setCapacitySession, lineForEvent } = useBookingCart();
   const { toast } = useToast();
   const ev = eventId ? byEventId(eventId) : undefined;
   const open = Boolean(eventId && sessionId && ev);
+  const gaViewedEvent = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !eventId) return;
+    if (gaViewedEvent.current === eventId) return;
+    gaViewedEvent.current = eventId;
+    ga4ViewItem(ga4ItemFromEventId(eventId, { price: unitPrice, quantity: 1 }), unitPrice, {
+      eventSlug,
+    });
+  }, [open, eventId, unitPrice, eventSlug]);
 
   const existingSingleLine = eventId ? lineForEvent(eventId) : undefined;
   const existingComboLine = combo?.sessionId ? lineForEvent(`combo-${combo.sessionId}`) : undefined;
@@ -115,8 +130,14 @@ export function WorkshopBookingSheet({
   }, [sessionId, combo?.sessionId]);
 
   const close = useCallback(() => {
+    const cartCheckoutPath = funnelPathForCartLines(lines, "add_to_cart");
+    if (cartCheckoutPath && lines.length > 0) {
+      syncBookingFunnelUrl(cartCheckoutPath);
+    } else {
+      restoreBookingFunnelUrl();
+    }
     onClose();
-  }, [onClose]);
+  }, [onClose, lines]);
 
   useEffect(() => {
     if (!open) return;

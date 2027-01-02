@@ -90,6 +90,7 @@ export class ArtistsService {
     const category = query.category?.trim().toLowerCase();
     const where: Prisma.ArtistWhereInput = {
       isActive: true,
+      slug: { notIn: ['dr-bs-ajaikumar'] },
       ...(category && category !== 'all'
         ? { socialLinks: { path: ['category'], equals: category } }
         : {}),
@@ -102,7 +103,7 @@ export class ArtistsService {
           }
         : {}),
     };
-    const [data, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.prisma.artist.findMany({
         where,
         skip,
@@ -133,6 +134,10 @@ export class ArtistsService {
       }),
       this.prisma.artist.count({ where }),
     ]);
+    const data = rows.filter((artist) => {
+      const links = artist.socialLinks as { listedOnArtistsPage?: boolean } | null;
+      return links?.listedOnArtistsPage !== false;
+    });
     return { data, meta: pageMeta(total, page, limit) };
   }
 

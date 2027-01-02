@@ -14,7 +14,7 @@ const LINKS = [
   ["faq", "FAQ and policies"],
   ["about", "Why RASA"],
   ["team", "Team"],
-  ["sponsors", "Sponsors"],
+  ["sponsors", "Sponsors & Partners"],
   ["partners", "Make a difference"],
 ] as const;
 
