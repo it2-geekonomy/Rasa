@@ -19,6 +19,7 @@ import {
   selectableAllocation,
 } from "@/lib/rasa/auditorium-seats";
 import {
+  isFusionBogoEligibleRow,
   priceForRow,
   tierForAllocation,
   type TicketTier,
@@ -59,6 +60,7 @@ export type BookedSeat = {
   allocation: SeatAllocation;
   tier: TicketTier;
   price: number;
+  complimentary?: boolean;
 };
 
 export type BookingLine = {
@@ -108,6 +110,22 @@ export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
     return { subtotal, discount: 0, total: subtotal, freeSeats: 0 };
   }
   const subtotal = line.seats.reduce((sum, s) => sum + s.price, 0);
+  if (line.eventId === FUSION_EXPRESS_EVENT_ID) {
+    const eligiblePaid = line.seats.filter(
+      (seat) => !seat.complimentary && isFusionBogoEligibleRow(seat.row),
+    ).length;
+    let remaining = eligiblePaid;
+    let discount = 0;
+    let freeSeats = 0;
+    for (const seat of line.seats) {
+      if (seat.complimentary && isFusionBogoEligibleRow(seat.row) && remaining > 0) {
+        discount += seat.price;
+        remaining -= 1;
+        freeSeats += 1;
+      }
+    }
+    return { subtotal, discount, total: Math.max(0, subtotal - discount), freeSeats };
+  }
   if (fusionSeatCount > 0 && FUSION_INCLUDED_EVENT_IDS.has(line.eventId)) {
     const freeSeats = Math.min(fusionSeatCount, line.seats.length);
     const discount = line.seats.slice(0, freeSeats).reduce((sum, s) => sum + s.price, 0);
@@ -122,6 +140,7 @@ type SessionSeatInput = {
   row: string;
   col: number;
   price: number;
+  complimentary?: boolean;
 };
 
 type BookingCartContextValue = {
@@ -206,6 +225,26 @@ function isLineExpired(line: BookingLine, now: number) {
   if (!line.holdExpiresAt) return false;
   const ms = Date.parse(line.holdExpiresAt);
   return Number.isFinite(ms) && ms <= now;
+}
+
+function sanitizeFusionComplimentarySeats(seats: BookedSeat[]): BookedSeat[] {
+  const eligiblePaid = seats.filter(
+    (seat) => !seat.complimentary && isFusionBogoEligibleRow(seat.row),
+  ).length;
+  let remaining = eligiblePaid;
+  return seats.map((seat) => {
+    if (!seat.complimentary) return seat;
+    if (isFusionBogoEligibleRow(seat.row) && remaining > 0) {
+      remaining -= 1;
+      return seat;
+    }
+    return { ...seat, complimentary: false };
+  });
+}
+
+function sanitizeFusionLine(line: BookingLine): BookingLine {
+  if (line.eventId !== FUSION_EXPRESS_EVENT_ID) return line;
+  return { ...line, seats: sanitizeFusionComplimentarySeats(line.seats) };
 }
 
 type PublishedSessionRow = {
@@ -298,10 +337,11 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       const parsed = JSON.parse(raw) as BookingLine[];
       if (Array.isArray(parsed)) {
         const now = Date.now();
-        const active = parsed.filter((l) => !isLineExpired(l, now));
+        const unexpired = parsed.filter((l) => !isLineExpired(l, now));
+        const active = unexpired.map(sanitizeFusionLine);
         linesRef.current = active;
         setLines(active);
-        if (active.length !== parsed.length) {
+        if (active.length !== parsed.length || JSON.stringify(active) !== JSON.stringify(unexpired)) {
           persist(active);
           rememberExpired(parsed.filter((l) => isLineExpired(l, now)));
         }
@@ -357,20 +397,23 @@ export function BookingCartProvider({ children }: { children: ReactNode }) {
       hold?: { holdToken: string; expiresAt: string },
       releaseOld = true,
     ) => {
-      const mapped: BookedSeat[] = seats.map((s) => {
-        const meta = seatById.get(s.id);
-        const allocation = meta?.allocation ?? "available";
-        const tier = tierForAllocation(allocation) ?? "standard";
-        return {
-          id: s.id,
-          eventSeatId: s.eventSeatId,
-          row: s.row,
-          col: s.col,
-          allocation,
-          tier,
-          price: s.price,
-        };
-      });
+      const mapped: BookedSeat[] = sanitizeFusionComplimentarySeats(
+        seats.map((s) => {
+          const meta = seatById.get(s.id);
+          const allocation = meta?.allocation ?? "available";
+          const tier = tierForAllocation(allocation) ?? "standard";
+          return {
+            id: s.id,
+            eventSeatId: s.eventSeatId,
+            row: s.row,
+            col: s.col,
+            allocation,
+            tier,
+            price: s.price,
+            complimentary: eventId === FUSION_EXPRESS_EVENT_ID ? Boolean(s.complimentary) : false,
+          };
+        }),
+      );
       setExpired((prev) =>
         prev.some((l) => l.eventId === eventId) ? prev.filter((l) => l.eventId !== eventId) : prev,
       );

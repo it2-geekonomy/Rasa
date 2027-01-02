@@ -68,7 +68,9 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             )}
             {pricing.freeSeats > 0 ? (
               <p className="mt-2 inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                {line.eventId === FUSION_EXPRESS_EVENT_ID
+                  ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                  : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
               </p>
             ) : null}
             {isCapacity ? (
@@ -86,7 +88,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
             ) : (
               <ul className="mt-4 space-y-2 border-t border-line pt-4">
                 {line.seats.map((s, idx) => {
-                  const isFree = idx < pricing.freeSeats;
+                  const isFree = Boolean(s.complimentary) || (line.eventId !== FUSION_EXPRESS_EVENT_ID && idx < pricing.freeSeats);
                   return (
                     <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                       <span>

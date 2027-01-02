@@ -92,7 +92,9 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                         </p>
                         {pricing.freeSeats > 0 ? (
                           <p className="mt-1 text-[0.72rem] font-semibold text-emerald-700">
-                            {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                            {line.eventId === FUSION_EXPRESS_EVENT_ID
+                              ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                              : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
                           </p>
                         ) : null}
                       </div>

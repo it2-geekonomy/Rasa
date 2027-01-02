@@ -219,6 +219,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
         return {
           eventSessionId: line.sessionId ?? "",
           eventSeatIds: isCapacity ? [] : line.seats.map((s) => s.eventSeatId ?? "").filter(Boolean),
+          complimentaryEventSeatIds: isCapacity
+            ? []
+            : line.seats.filter((s) => s.complimentary).map((s) => s.eventSeatId ?? "").filter(Boolean),
           holdToken: line.holdToken,
           holdExpiresAt: line.holdExpiresAt,
           quantity: isCapacity ? line.quantity ?? 1 : undefined,
@@ -385,7 +388,9 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                               <h3 className="font-display text-lg font-semibold text-plum">{title}</h3>
                               {pricing.freeSeats > 0 ? (
                                 <p className="mt-1 text-xs font-semibold text-emerald-700">
-                                  {pricing.freeSeats} seat{pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express
+                                  {line.eventId === FUSION_EXPRESS_EVENT_ID
+                                    ? `${pricing.freeSeats} complimentary Fusion Express seat${pricing.freeSeats === 1 ? "" : "s"}`
+                                    : `${pricing.freeSeats} seat${pricing.freeSeats === 1 ? "" : "s"} complimentary with Fusion Express`}
                                 </p>
                               ) : null}
                             </div>
@@ -410,7 +415,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                           ) : (
                             <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-white px-3 text-sm">
                               {line.seats.map((s, idx) => {
-                                const isFree = idx < pricing.freeSeats;
+                                const isFree = Boolean(s.complimentary) || (line.eventId !== FUSION_EXPRESS_EVENT_ID && idx < pricing.freeSeats);
                                 return (
                                   <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
                                     <span className="font-medium text-plum">{seatLabel(s.id)}</span>
