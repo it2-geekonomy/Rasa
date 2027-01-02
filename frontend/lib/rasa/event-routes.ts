@@ -88,6 +88,20 @@ function joinFunnelSlugs(slugs: string[]): string {
   return slugs.map((slug) => encodeURIComponent(slug)).join(",");
 }
 
+/** Split a funnel path segment such as `show-a,show-b` back into slugs. */
+export function parseFunnelSlugs(segment: string): string[] {
+  return segment
+    .split(",")
+    .map((slug) => {
+      try {
+        return decodeURIComponent(slug.trim());
+      } catch {
+        return slug.trim();
+      }
+    })
+    .filter(Boolean);
+}
+
 /**
  * Virtual funnel URL for GA4 / address bar.
  * Single show: /events/{slug}/checkout/

@@ -4,8 +4,10 @@ import { EventsRoute } from "@/components/rasa/EventsRoute";
 import { EventSlugDetail } from "@/components/rasa/event/EventSlugDetail";
 import { PageBody } from "@/components/rasa/motion/PageBody";
 import { PageHero } from "@/components/rasa/PageHero";
-import { isProgrammeDaySegment } from "@/lib/rasa/event-routes";
+import { CartFunnelResume } from "@/components/rasa/event/CartFunnelResume";
+import { isProgrammeDaySegment, parseFunnelSlugs } from "@/lib/rasa/event-routes";
 import { eventSegmentStaticParams } from "@/lib/rasa/event-slugs";
+import { notFound } from "next/navigation";
 import { rasaSeo } from "@/lib/rasa/metadata";
 import type { DayId } from "@/lib/rasa/types";
 
@@ -36,6 +38,12 @@ async function EventSegmentContent({ params }: PageProps) {
 
   if (isProgrammeDaySegment(segment)) {
     return <EventsRoute initialDay={segment as DayId} />;
+  }
+
+  if (segment.includes(",")) {
+    const slugs = parseFunnelSlugs(segment);
+    if (!slugs.length) notFound();
+    return <CartFunnelResume slugs={slugs} openCart={false} />;
   }
 
   return (

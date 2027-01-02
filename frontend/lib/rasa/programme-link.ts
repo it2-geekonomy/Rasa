@@ -46,6 +46,12 @@ export function catalogueFocusIdFromSlug(slug: string): string {
   return SLUG_TO_CATALOG_ID[slug] ?? slug;
 }
 
+export function programmeDayForSlug(slug: string): DayId {
+  const catalogId = catalogueFocusIdFromSlug(slug);
+  const match = EV.find((event) => event.id === catalogId);
+  return match?.d ?? "fri";
+}
+
 export function programmeBrowseHref(day: DayId): string {
   return `/events/${day}`;
 }
