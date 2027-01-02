@@ -16,6 +16,7 @@ import {
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
   seatLabel,
+  unusedFusionBogoSeats,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
@@ -30,6 +31,7 @@ import { PaymentReceivedError } from "@/lib/rasa/razorpay-with-ga4";
 import { ga4BeginCheckout, ga4ItemsFromCartLines } from "@/lib/rasa/ga4-ecommerce";
 import { restoreBookingFunnelUrl, syncBookingFunnelUrl } from "@/lib/rasa/booking-url-sync";
 import { eventSlugsFromCartLines, funnelPathForCartLines } from "@/lib/rasa/event-routes";
+import { FusionBogoNotice } from "./FusionBogoNotice";
 import { CartExpiredNotice } from "./CartExpiredNotice";
 import { CartUnavailableNotice } from "./CartUnavailableNotice";
 import { CartHoldTimer } from "./CartHoldTimer";
@@ -62,6 +64,7 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
 
   function pickShow(eventId: string) {
     if (paymentInFlight.current) return;
@@ -510,6 +513,10 @@ export function CartCheckoutModal({ open, onClose, onEditShow }: Props) {
                         </button>
                       </div>
                     ) : null}
+                    <FusionBogoNotice
+                      remaining={unusedFreeFusionSeats}
+                      onPickFreeSeats={() => pickShow(FUSION_EXPRESS_EVENT_ID)}
+                    />
                     {missingFusionShows.length > 0 ? (
                       <div className="rounded-rasa border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs">
                         <p className="font-semibold text-emerald-900">

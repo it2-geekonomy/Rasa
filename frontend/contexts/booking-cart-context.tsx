@@ -103,6 +103,19 @@ export function requiresFusionExpressForAe(lines: BookingLine[]) {
   return missingFusionSeatsForAe(lines) > 0;
 }
 
+/** Paid Fusion seats outside rows X–ZC that have not yet been matched with a free seat. */
+export function unusedFusionBogoSeats(lines: BookingLine[]) {
+  const fusion = lines.find((line) => line.eventId === FUSION_EXPRESS_EVENT_ID);
+  if (!fusion) return 0;
+  const eligiblePaid = fusion.seats.filter(
+    (seat) => !seat.complimentary && isFusionBogoEligibleRow(seat.row),
+  ).length;
+  const claimedFree = fusion.seats.filter(
+    (seat) => seat.complimentary && isFusionBogoEligibleRow(seat.row),
+  ).length;
+  return Math.max(0, eligiblePaid - claimedFree);
+}
+
 export function getLinePricing(line: BookingLine, fusionSeatCount: number) {
   const isCapacity = line.lineType === "capacity" || line.lineType === "free";
   if (isCapacity) {
