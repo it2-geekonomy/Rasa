@@ -183,8 +183,16 @@ export function BookingSeatSheet({
       setStep("seats");
       const line = lineForEvent(eventId);
       setSelected(new Set(seatIdsFromLine(line)));
-      setComplimentary(new Set((line?.seats ?? []).filter((seat) => seat.complimentary).map((seat) => seat.id)));
-      setFusionPick("paid");
+      const complimentaryKeys = new Set(
+        (line?.seats ?? []).filter((seat) => seat.complimentary).map((seat) => seat.id),
+      );
+      setComplimentary(complimentaryKeys);
+      const eligiblePaid = (line?.seats ?? []).filter(
+        (seat) => !complimentaryKeys.has(seat.id) && isFusionBogoEligibleRow(seat.row),
+      ).length;
+      setFusionPick(
+        eventId === FUSION_EXPRESS_EVENT_ID && eligiblePaid > complimentaryKeys.size ? "free" : "paid",
+      );
       setHoldToken(null);
       setResult(null);
       setPass(null);

@@ -13,9 +13,11 @@ import {
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
+  unusedFusionBogoSeats,
   useBookingCart,
   seatLabel,
 } from "@/contexts/booking-cart-context";
+import { FusionBogoNotice } from "./FusionBogoNotice";
 import { CartCheckoutModal } from "./CartCheckoutModal";
 import { CartUnavailableNotice } from "./CartUnavailableNotice";
 
@@ -34,6 +36,7 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
 
   if (!lines.length) {
     return (
@@ -140,6 +143,11 @@ export function BookingCartReview({ onAddAnother, onEditSeats }: Props) {
           </div>
         </div>
       ) : null}
+
+      <FusionBogoNotice
+        remaining={unusedFreeFusionSeats}
+        onPickFreeSeats={() => onEditSeats(FUSION_EXPRESS_EVENT_ID)}
+      />
 
       {missingFusionShows.length > 0 ? (
         <div className="rounded-rasa border border-emerald-200 bg-emerald-50/80 p-4">

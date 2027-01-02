@@ -12,6 +12,7 @@ import {
   getLinePricing,
   missingFusionSeatsForAe,
   requiresFusionExpressForAe,
+  unusedFusionBogoSeats,
   useBookingCart,
 } from "@/contexts/booking-cart-context";
 import { formatInr } from "@/lib/rasa/booking-pricing";
@@ -19,6 +20,7 @@ import { useToast } from "@/contexts/toast-context";
 import { CartExpiredNotice } from "@/components/rasa/booking/CartExpiredNotice";
 import { CartUnavailableNotice } from "@/components/rasa/booking/CartUnavailableNotice";
 import { CartHoldTimer } from "@/components/rasa/booking/CartHoldTimer";
+import { FusionBogoNotice } from "@/components/rasa/booking/FusionBogoNotice";
 
 type Props = {
   mobileOpen?: boolean;
@@ -39,6 +41,7 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
     fusionSeatCount > 0
       ? FUSION_INCLUDED_EVENTS.filter((item) => !lines.some((l) => l.eventId === item.id))
       : [];
+  const unusedFreeFusionSeats = unusedFusionBogoSeats(lines);
   const { toast } = useToast();
   const router = useRouter();
 
@@ -151,6 +154,15 @@ export const PlanSidebar = forwardRef<HTMLElement, Props>(function PlanSidebar(
                 ) : null}
               </div>
             ) : null}
+            {onEditShow ? (
+              <FusionBogoNotice
+                remaining={unusedFreeFusionSeats}
+                onPickFreeSeats={() => onEditShow(FUSION_EXPRESS_EVENT_ID)}
+                compact
+              />
+            ) : (
+              <FusionBogoNotice remaining={unusedFreeFusionSeats} compact />
+            )}
             {missingFusionShows.length > 0 && onEditShow ? (
               <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                 <p className="font-semibold text-emerald-900">
